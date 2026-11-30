@@ -13,6 +13,12 @@ import ControlMonto from './ControlMonto';
 
 const FONDOS = ['main', 'footer', '.rotulo', '.panel-gatillo'];
 
+/* Todos los gatillos [data-abrir-pedido] —incluido el HTML estático del nav—
+   reflejan el estado del panel. Es lo mismo que hacía el script original. */
+function sincronizarGatillos(estado: 'true' | 'false') {
+  document.querySelectorAll('[data-abrir-pedido]').forEach(b => b.setAttribute('aria-expanded', estado));
+}
+
 function Renglon({ p, linea }: { p: Producto; linea: Linea }) {
   return (
     <div class="renglon" data-id={p.id}>
@@ -89,6 +95,7 @@ export default function Pedido() {
       panel.setAttribute('aria-hidden', 'false');
       panel.removeAttribute('inert');
       FONDOS.forEach(s => document.querySelector(s)?.setAttribute('inert', ''));
+      sincronizarGatillos('true');
       document.body.style.overflow = 'hidden';
       const t = setTimeout(() => document.getElementById('btnCerrarPanel')?.focus(), 80);
       return () => {
@@ -102,6 +109,7 @@ export default function Pedido() {
     panel.setAttribute('aria-hidden', 'true');
     panel.setAttribute('inert', '');
     FONDOS.forEach(s => document.querySelector(s)?.removeAttribute('inert'));
+    sincronizarGatillos('false');
     document.body.style.overflow = '';
     const t = setTimeout(() => {
       if (panel$.get() !== 'abierto') fondo.hidden = true;

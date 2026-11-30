@@ -183,6 +183,8 @@ const server = http.createServer((req, res) => {
   check('el panel se abre', await page.locator('.panel').isVisible());
   check('el gatillo queda con aria-expanded',
     (await page.locator('.panel-gatillo').getAttribute('aria-expanded')) === 'true');
+  check('el gatillo del nav del rótulo refleja aria-expanded al abrir',
+    (await page.locator('.rotulo-nav [data-abrir-pedido]').getAttribute('aria-expanded')) === 'true');
   check('mientras está abierto, el fondo queda inert (foco atrapado)',
     await page.evaluate(() => document.querySelector('main').hasAttribute('inert')));
 
@@ -249,6 +251,8 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(450);
   check('Escape cierra el panel',
     !(await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto'))));
+  check('al cerrar, el gatillo del nav del rótulo vuelve a aria-expanded=false',
+    (await page.locator('.rotulo-nav [data-abrir-pedido]').getAttribute('aria-expanded')) === 'false');
   check('al cerrar se restaura el scroll del fondo',
     (await page.evaluate(() => document.body.style.overflow)) === '');
   check('al cerrar el fondo vuelve a quedar interactivo',
