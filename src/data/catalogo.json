@@ -1,0 +1,140 @@
+{
+  "productos": [
+    {
+      "id": "c1",
+      "nombre": "Carne molida de res",
+      "cat": "Carnes",
+      "precio": 890,
+      "unidad": "por kilo",
+      "stock": 12
+    },
+    {
+      "id": "c2",
+      "nombre": "Pechuga de pollo",
+      "cat": "Carnes",
+      "precio": 750,
+      "unidad": "por kilo",
+      "stock": 8
+    },
+    {
+      "id": "c3",
+      "nombre": "Costilla de res",
+      "cat": "Carnes",
+      "precio": 1290,
+      "unidad": "por kilo",
+      "stock": 3
+    },
+    {
+      "id": "c4",
+      "nombre": "Chuleta de cerdo",
+      "cat": "Carnes",
+      "precio": 980,
+      "unidad": "por kilo",
+      "stock": 0
+    },
+    {
+      "id": "v1",
+      "nombre": "Arroz blanco 1 kg",
+      "cat": "Víveres",
+      "precio": 120,
+      "unidad": "por bolsa",
+      "stock": 40
+    },
+    {
+      "id": "v2",
+      "nombre": "Aceite vegetal 1 L",
+      "cat": "Víveres",
+      "precio": 340,
+      "unidad": "por botella",
+      "stock": 15
+    },
+    {
+      "id": "v3",
+      "nombre": "Espagueti",
+      "cat": "Víveres",
+      "precio": 95,
+      "unidad": "por paquete",
+      "stock": 22
+    },
+    {
+      "id": "v4",
+      "nombre": "Harina de maíz",
+      "cat": "Víveres",
+      "precio": 150,
+      "unidad": "por paquete",
+      "stock": 5
+    },
+    {
+      "id": "f1",
+      "nombre": "Jamón de pierna",
+      "cat": "Fiambres",
+      "precio": 1150,
+      "unidad": "por kilo",
+      "stock": 6
+    },
+    {
+      "id": "f2",
+      "nombre": "Queso blanco",
+      "cat": "Fiambres",
+      "precio": 980,
+      "unidad": "por kilo",
+      "stock": 4
+    },
+    {
+      "id": "f3",
+      "nombre": "Salchicha frankfurt",
+      "cat": "Fiambres",
+      "precio": 420,
+      "unidad": "por unidad",
+      "stock": 18
+    },
+    {
+      "id": "b1",
+      "nombre": "Agua mineral 1.5 L",
+      "cat": "Bebidas",
+      "precio": 65,
+      "unidad": "por botella",
+      "stock": 30
+    },
+    {
+      "id": "b2",
+      "nombre": "Refresco 2 L",
+      "cat": "Bebidas",
+      "precio": 280,
+      "unidad": "por botella",
+      "stock": 12
+    },
+    {
+      "id": "b3",
+      "nombre": "Jugo de naranja 1 L",
+      "cat": "Bebidas",
+      "precio": 190,
+      "unidad": "por botella",
+      "stock": 0
+    },
+    {
+      "id": "l1",
+      "nombre": "Detergente en polvo",
+      "cat": "Limpieza",
+      "precio": 310,
+      "unidad": "por paquete",
+      "stock": 9
+    },
+    {
+      "id": "l2",
+      "nombre": "Papel higiénico",
+      "cat": "Limpieza",
+      "precio": 240,
+      "unidad": "por paquete",
+      "stock": 14
+    }
+  ],
+  "categorias": [
+    "Todos",
+    "Carnes",
+    "Víveres",
+    "Fiambres",
+    "Bebidas",
+    "Limpieza"
+  ]
+}

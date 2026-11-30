@@ -8,6 +8,10 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
+/* --dist: probar el build de Astro (dist/) en vez del mkys.html original */
+const SOLO_DIST = process.argv.includes('--dist');
+const SERVIDOR = SOLO_DIST ? path.join(ROOT, 'dist') : ROOT;
+const PAGINA = SOLO_DIST ? '' : 'mkys.html';
 const REVIEW = path.join(ROOT, '.impeccable', 'review');
 const results = [];
 function check(nombre, ok, extra) {
@@ -18,7 +22,7 @@ const soloNumero = s => (s || '').replace(/[^\d.,]/g, '');
 
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]);
-  const file = path.join(ROOT, rel === '/' ? 'mkys.html' : rel);
+  const file = path.join(SERVIDOR, rel === '/' ? (PAGINA || 'index.html') : rel);
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; res.end('no encontrado'); return; }
     const ext = path.extname(file).toLowerCase();
@@ -47,7 +51,7 @@ const server = http.createServer((req, res) => {
     window.print = () => { window.__print = true; };
   });
 
-  await page.goto(`${base}/mkys.html`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
 
   /* ---------- 0. Cargador de puertas de contenedor ---------- */
   const c0 = await page.evaluate(() => ({
@@ -84,7 +88,7 @@ const server = http.createServer((req, res) => {
 
   const ctxRM = await browser.newContext({ reducedMotion: 'reduce' });
   const pRM = await ctxRM.newPage();
-  await pRM.goto(`${base}/mkys.html`, { waitUntil: 'domcontentloaded' });
+  await pRM.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
   const rm = await pRM.evaluate(() => ({
     display: getComputedStyle(document.getElementById('cargador')).display,
     clase: document.documentElement.className,
@@ -98,7 +102,7 @@ const server = http.createServer((req, res) => {
   const ctxLento = await browser.newContext();
   const pLento = await ctxLento.newPage();
   await pLento.route('**/*.woff2', async r => { await new Promise(x => setTimeout(x, 6000)); await r.continue(); });
-  await pLento.goto(`${base}/mkys.html`, { waitUntil: 'domcontentloaded' });
+  await pLento.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
   const tLento = Date.now();
   await pLento.waitForFunction(() => !document.getElementById('cargador'), null, { timeout: 9000 });
   const msLento = Date.now() - tLento;

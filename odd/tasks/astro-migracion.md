@@ -1,0 +1,87 @@
+# Migración de mkys.html a Astro + Preact + Nano Stores
+
+- **Objetivo**: llevar la landing del Bodegón MYKS de un HTML monolítico a Astro con islas Preact y Nano Stores, sin romper los estilos definidos ni la coherencia de los datos del carrito; Fase 1 solo front, Fase 2 Supabase.
+- **Rama**: `master` (sin remoto) · **Delivery strategy**: `exception-ok` (sin PR: repositorio local, commits por fase).
+- **Test runner**: `node test/verificar.js` → gate de regresión (hoy: 45/45 en el baseline `7ff2853`).
+
+## Specs
+
+### S1 — Preservación visual (no romper los estilos ya definidos)
+La migración conserva el mundo visual "Rótulo de almacén" sin cambios: tokens `--papel`, `--tinta`, `--sello`, `--grano`, roles tipográficos (Anton ≥30px, etiquetas a Atkinson 700), y las animaciones existentes (cargador de puertas, `.sello-marca.puesto`, `.abierto` del panel).
+- Aceptación: los 45 checks de `test/verificar.js` en verde tras cada paso, y las capturas base de `.impeccable/review/` siguen coincidiendo en estructura y estilo.
+- Verificación: `node test/verificar.js`.
+
+### S2 — Coherencia de datos del carrito
+La clave de `localStorage` sigue siendo exactamente `"myks-carrito"` y su forma sigue siendo `{ [id]: {modo:"peso"|"monto"|"unidad", valor:number} }`, con la migración del formato legado (número suelto) intacta. Un carrito guardado antes de la migración debe seguir funcionando después.
+- Aceptación: F5 conserva el carrito; el formato legado se lee sin pérdida.
+- Verificación: checks del gate + prueba manual con un carrito pre-existente en `localStorage`.
+
+### S3 — Stack acordado: Astro + Preact + Nano Stores
+Astro genera el HTML estático; solo 3 bloques son islas Preact: `Badge` (`client:load`), `Catalogo` (`client:visible`), `Pedido` (`client:load`). El estado compartido vive en módulos de `src/stores/*` (Nano Stores) que las 3 islas importan del mismo chunk. El cargador y las secciones siguen siendo `.astro` puros (vanilla, un solo escritor por nodo).
+- Aceptación: agregar un producto actualiza a la vez badge del header y panel, sin recargar; ninguna delegación global en `document` queda en el código de las islas.
+
+### S4 — Fase 1: solo front, sin DB
+El catálogo sale de `src/data/catalogo.json` a través de `lib/catalogo.ts` con firma `cargarCatalogo(): Promise<Producto[]>` (async desde el día uno). `productos$` y `estadoCatalogo$` modelan `cargando | listo | error` aunque hoy cargue síncrono.
+- Aceptación: los 16 productos, precios, unidades, stock y categorías son idénticos a los del array `CATALOGO` de `mkys.html`.
+
+### S5 — Costura para Supabase (definida ahora, implementada en Fase 2)
+El único archivo que cambia al migrar la data es `src/lib/catalogo.ts`. La Fase 2 agrega `supabase/schema.sql` con RLS (lectura pública de `productos`, sin policy de select para anon en `pedidos`), `POST /api/orders` con `prerender = false` que recalcula precios en servidor, y Docker multi-stage con `@astrojs/node`.
+- Aceptación (Fase 2): editar un precio en Supabase se refleja en <1s; la orden queda `pending` antes de abrir WhatsApp; `SUPABASE_SERVICE_KEY` no aparece en el bundle ni en el HTML.
+
+### S6 — Commit por fase
+Cada fase de este documento cierra con su propio commit Conventional Commit, con tests y docs junto al comportamiento. Sin `Co-Authored-By` ni atribución a IA.
+
+### S7 — Sin optimización en la Fase 1
+No se agrega SSR en el HTML, ni API, ni webhook, ni `<ClientRouter/>`, ni reescritura de estilos. La optimización y la extensión se piden aparte.
+
+## Tasks
+
+| ID | Spec | Ruta | Estado | Commit |
+|----|------|------|--------|--------|
+| T0 | S1 | inline | done | `7ff2853` baseline (45/45) |
+| T1 | S6 | inline | done | — estructura Astro + Preact + Nano Stores (6 dependencias) |
+| T2 | S1 | inline | done | — CSS partido en `src/styles/*.css` (5 archivos) |
+| T3 | S1 | inline | done | — `index.astro` + 9 componentes + 3 scripts `is:inline` |
+| T4 | S2, S4 | inline | done | — `tipos.ts`, `data/catalogo.json` (16 productos), `lib/catalogo.ts` async |
+| T5 | S3 | inline | done | — stores `carrito$`, `productos$`, `panel$`, `borradores$` + acciones |
+| T6 | S3 | inline | done | — islas `ControlMonto`, `Catalogo`, `BotonPedido` |
+| T7 | S3 | inline | done | — isla `Pedido` (panel, talonario, form, WhatsApp); borrado `public/js/app.js` |
+| T8 | S3, S1 | inline | done | — valores estáticos de `CONFIG` renderizados en el build; `Donde`/`Pie` con su propio script |
+| T9 | S1 | inline | done | — verificación completa (ver E3) |
+| F2 | S5 | inline | pending | — |
+
+Ruta justificada: todas las tareas son escritura de una unidad entendida en un árbol ya mapeado, con gate de regresión propio → escritura inline (sin trigger de delegación). Los estados se cierran con observación, nunca por intención.
+
+### Contrato de edición de la Fase 1
+
+- Un nodo, un escritor. Cargador y secciones son `.astro` puros; dentro de `Catalogo.tsx`/`Pedido.tsx` sólo escribe Preact.
+- Único oyente de mando documental: el de la isla `Pedido` (`[data-abrir-pedido]` y `Escape`), porque el botón del nav del rótulo sigue siendo HTML estático. `abrirPanel()` es idempotente.
+- Ninguna mutación directa a `$.set()` desde componentes: sólo acciones.
+- Sin `<ClientRouter/>`, sin SSR en el HTML, sin API, sin webhook.
+
+## Log
+
+- **L1** (petición original, verbatim): "tueve una discusion con gemini del stack a usar ... Quiero evaluar la viabilidad técnica de migrar/montar nuestro HTML, CSS y animaciones existentes sobre **Astro** (usando islas interactivas ligeras con Preact/React y **Nano Stores** para el carrito) en lugar de usar Next.js u otro meta-framework pesado ... No me des teoría genérica ni me sugieras cambiar a Next.js. Sé directo, evalúa la viabilidad de esta arquitectura para nuestro caso exacto y dame un plan de implementación paso a paso. o que opinarias para migarr todo lo que tenemos a un stack TENIENDO EN CUENTA que lo moveremos a un VPS dockerizado"
+- **L2** (decisión de stack): "usa lo que creas mejor y sea mas rapido en terminos de rendimiento asi que usemos preact + nano stores PERO explicamelos primero que hace y cual es el plan final no optimizacion POR AHORA seguiremos usando solo front, y luego migraremos a supabase TODA la data necesaria pero por ahora dbemos definir bien como funcionara esta store"
+- **L3** (aprobación del diseño de store): "ah listo asi si , PERFECTO integremos esto ya , dame denuevo el plan final de integracion front y el plan futuro para migrar a supabase"
+- **L4** (autorización de implementación): "hermoso recuerda no romper los estilos que ya definimos y la coherencia de los datos en la migracion a astro, solo editamos para la optimizacion y extension , con eso dicho vamos a ello fase a fase tiene su propio commit"
+- **E1** (evidencia baseline): `7ff2853` — `node test/verificar.js` → **45/45 OK**. El archivo es UTF-8 sin BOM; el mojibake en consola es solo decodificación ANSI de PowerShell 5.1.
+- **E2** (auditoría previa): 0 `IntersectionObserver` en `mkys.html`; animaciones 100% CSS keyframes por toggle de clases + `rAF` del loader. 3 `<script>` (937 fuentes/listo, 993 loader, 1407 app).
+- **E3** (verificación de Fase 1, todo observado):
+  - `npx tsc --noEmit` → 0 errores.
+  - `npm run build` → 1 página, 947 ms.
+  - `node test/verificar.js --dist` → **45/45 comprobaciones OK**.
+  - `node test/verificar.js` (mkys.html original) → **45/45** → el gate original sigue intacto.
+  - Comparador de estilos (32 selectores × 22 propiedades + 6 cajas, original vs build): **SIN DIFERENCIAS**; `astro-island` tiene `display: contents` (no altera el layout).
+  - Test S2 de coherencia de datos (scratch en temp, 8 checks): formato vigente, migración del formato legado (número suelto), modo monto, ids muertos fuera, total recalculado, F5 → **8/8 OK**.
+  - Estructura: el `aside` nace con `inert`, el fondo con `hidden`, la fila de horarios no nace oculta, RIF/horarios/pago renderizados en el build, sprite íntegro, sin `app.js`.
+  - La store persistente del carrito vive en **un solo chunk** (`jsxRuntime.*.js`): las 3 islas comparten instancia.
+- **E4** (decisiones técnicas de la Fase 1):
+  - `client:load` también para `Catalogo`: con `client:visible` los tiles no se hidratarían hasta scrollear y el gate (y un usuario con JS que llega directo a `#precios`) se quedaría sin catálogo.
+  - El script de arranque va como `<script is:inline>`: corre antes del primer pintado y no se convierte en módulo diferido (si no, `DOMContentLoaded` ya habría disparado y el cargador quedaría pegado).
+  - Las 6 rutas de `url()` de fuentes pasaron a absolutas (`/assets/fonts/...`): CSS empaquetado se sirve desde `/_astro/`, las relativas se romperían.
+  - El botón del nav del rótulo conserva `data-abrir-pedido` y lo atiende el oyente único de la isla `Pedido`.
+  - `Donde.astro` y `Pie.astro` renderizan `CONFIG` en el build (cero JS para RIF/horarios/pago/wa.me); el año se calcula en el cliente para no quedar congelado.
+  - Sólo el comprobante (`#comprobante`) se escribe imperativamente desde la isla: nodo fuera del árbol de Preact, un solo escritor.
+- **E5** (pendiente de registro): el hash del commit de Fase 1 se anota en el Log al abrir Fase 2 (para no autoreferenciar el commit dentro de sí mismo).
+- **P1** (riesgo conocido T3): los `<script>` de Astro son módulos diferidos → `DOMContentLoaded` ya disparó; usar guard de `readyState`.

@@ -1,0 +1,119 @@
+/* Lógica de dominio pura: sin DOM, sin Preact, sin Astro.
+   Puerta de entrada de los cálculos que antes vivían en public/js/app.js. */
+import type {
+  Carrito, Entrega, EstadoMonto, EstadoStock, Item, Linea, Modo, Producto,
+} from './tipos';
+import { CONFIG } from '../config';
+import { UMBRAL_ULTIMAS } from './catalogo';
+
+const num = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 0 });
+export const money = (n: number) => `${CONFIG.moneda} ${num.format(n)}`;
+
+/** Escapa para interpolación en strings HTML (sólo el comprobante). */
+const ent = (codigo: string) => `&${codigo};`;
+
+const MAPA_ENTIDADES: Record<string, string> = {
+  '&': ent('amp'),
+  '<': ent('lt'),
+  '>': ent('gt'),
+  '"': ent('quot'),
+  "'": ent('#39'),
+};
+export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => MAPA_ENTIDADES[c]);
+
+/** Se compra por kilo, por monto o por unidades enteras. */
+export const esFlexible = (p: Producto) => /kilo/i.test(p.unidad);
+
+export function fmtKg(v: number): string {
+  const s = (Math.round(v * 100) / 100).toFixed(2);
+  return s.replace(/\.?0+$/, '') || '0';
+}
+
+export function pasoDe(p: Producto, modo: Modo): number {
+  if (modo === 'unidad') return 1;
+  if (modo === 'peso') return 0.1;
+  return Math.max(10, Math.round((p.precio * 0.1) / 10) * 10); // el equivalente en Bs. de 0.1 kg
+}
+
+export function kilosDe(p: Producto, l: Linea): number {
+  if (l.modo === 'monto') return p.precio > 0 ? l.valor / p.precio : 0;
+  return l.valor;
+}
+
+export function totalDe(p: Producto, l: Linea): number {
+  if (l.modo === 'monto') return l.valor;
+  return p.precio * l.valor;
+}
+
+export function textoMonto(p: Producto, l: Linea): string {
+  if (l.modo === 'monto') return money(l.valor);
+  if (l.modo === 'peso') return `${fmtKg(l.valor)} kg`;
+  return `${l.valor} ${l.valor === 1 ? 'unidad' : 'unidades'}`;
+}
+
+/** Cambia de modo conservando el valor equivalente. */
+export function aModo(p: Producto, l: Linea, modo: Modo): number {
+  if (l.modo === modo) return l.valor;
+  if (modo === 'monto') return Math.round(totalDe(p, l));
+  return kilosDe(p, l);
+}
+
+export function estadoStock(p: Producto): EstadoStock {
+  if (p.stock <= 0) return { cls: 'agotado', txt: 'Agotado', icono: '#i-alerta' };
+  if (p.stock <= UMBRAL_ULTIMAS) return { cls: 'ultimas', txt: `Quedan ${p.stock}`, icono: '#i-alerta' };
+  return { cls: 'disponible', txt: 'Disponible', icono: '#i-check' };
+}
+
+export function estadoMonto(p: Producto, l: Linea): EstadoMonto {
+  if (!isFinite(l.valor) || l.valor <= 0) {
+    return { ok: false, msg: 'Pon una cantidad mayor que cero.' };
+  }
+  const k = kilosDe(p, l);
+  if (k > p.stock + 1e-9) {
+    const disp = esFlexible(p) ? `${fmtKg(p.stock)} kg` : `${p.stock} unidades`;
+    return { ok: false, msg: `Solo quedan ${disp} de ${p.nombre}.` };
+  }
+  if (l.modo === 'monto') return { ok: true, msg: `Equivale a ${fmtKg(k)} kg` };
+  if (l.modo === 'peso') return { ok: true, msg: `Hasta ${fmtKg(p.stock)} kg disponibles` };
+  return { ok: true, msg: `Hasta ${p.stock} disponibles` };
+}
+
+/** Borrador inicial de una etiqueta: listo para agregar sin fricción. */
+export function borradorDe(p: Producto): Linea {
+  return { modo: esFlexible(p) ? 'peso' : 'unidad', valor: 1 };
+}
+
+/** Une el carrito con el catálogo y descarta lo que ya no existe. */
+export function itemsDe(carrito: Carrito, productos: Producto[]): Item[] {
+  return Object.entries(carrito)
+    .map(([id, l]) => ({ p: productos.find(x => x.id === id), l }))
+    .filter((x): x is Item => !!x.p && !!x.l && isFinite(x.l.valor));
+}
+
+export const totalItems = (items: Item[]) => items.reduce((s, x) => s + totalDe(x.p, x.l), 0);
+
+/** Migración del formato legado (número suelto) y de ids fuera del catálogo. */
+export function normalizarCarrito(carrito: Carrito, productos: Producto[]): Carrito {
+  const salida: Carrito = {};
+  for (const [id, v] of Object.entries(carrito)) {
+    const p = productos.find(x => x.id === id);
+    if (!p) continue;
+    if (typeof v === 'number') {
+      salida[id] = { modo: esFlexible(p) ? 'peso' : 'unidad', valor: v };
+    } else if (v && typeof v.valor === 'number') {
+      salida[id] = { modo: v.modo, valor: v.valor };
+    }
+  }
+  return salida;
+}
+
+/** Texto de una línea del mensaje de WhatsApp. */
+export function lineaTexto(p: Producto, l: Linea): string {
+  const t = money(totalDe(p, l));
+  if (l.modo === 'monto') return `• ${money(l.valor)} en ${p.nombre} (${fmtKg(kilosDe(p, l))} kg) — ${t}`;
+  if (l.modo === 'peso') return `• ${fmtKg(l.valor)} kg de ${p.nombre} — ${t}`;
+  return `• ${l.valor} × ${p.nombre} — ${t}`;
+}
+
+export const textoEntrega = (entrega: Entrega, direccion: string) =>
+  entrega === 'delivery' ? `Delivery — ${direccion}` : 'Retiro en el local';

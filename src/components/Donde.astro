@@ -1,0 +1,95 @@
+---
+import { CONFIG, urlMaps, urlMapaEmbebido } from '../config';
+---
+<!-- ===================== DÓNDE ESTAMOS ===================== -->
+<section id="donde" aria-labelledby="tit-donde">
+  <div class="envoltorio">
+    <h2 id="tit-donde">Dónde estamos</h2>
+    <p class="intro">Estamos dentro de la urbanización. Pasa a retirar o pide que te lo llevemos.</p>
+
+    <div class="donde-cuerpo">
+      <div>
+        <ul class="datos-dire">
+          <li>
+            <svg aria-hidden="true"><use href="#i-pin"/></svg>
+            <span><strong>Bodegón MYKS</strong><span>Av. Principal, Urbanización Don Perucho</span></span>
+          </li>
+          <li>
+            <svg aria-hidden="true"><use href="#i-chat"/></svg>
+            <span><strong>WhatsApp</strong><span id="datoWhats">{CONFIG.whatsappVisible}</span></span>
+          </li>
+          <li>
+            <svg aria-hidden="true"><use href="#i-local"/></svg>
+            <span><strong>RIF</strong><span id="datoRif">{CONFIG.rif}</span></span>
+          </li>
+          {CONFIG.horarios && (
+            <li id="filaHorarios">
+              <svg aria-hidden="true"><use href="#i-reloj"/></svg>
+              <span><strong>Horarios</strong><span id="datoHorarios">{CONFIG.horarios}</span></span>
+            </li>
+          )}
+          {CONFIG.mediosPago && (
+            <li id="filaPagos">
+              <svg aria-hidden="true"><use href="#i-check"/></svg>
+              <span><strong>Medios de pago</strong><span id="datoPagos">{CONFIG.mediosPago}</span></span>
+            </li>
+          )}
+        </ul>
+
+        <div class="acciones-mapa">
+          <a class="btn btn-primario" id="btnMaps" href={urlMaps} target="_blank" rel="noopener">
+            <svg aria-hidden="true"><use href="#i-mapa"/></svg>
+            Abrir en Google Maps
+          </a>
+          <button type="button" class="btn btn-contorno" id="btnCompartir">
+            <svg aria-hidden="true"><use href="#i-compartir"/></svg>
+            Compartir dirección
+          </button>
+        </div>
+      </div>
+
+      <div class="mapa">
+        <div class="mapa-caja">
+          <svg aria-hidden="true"><use href="#i-pin"/></svg>
+          <strong>Urbanización Don Perucho</strong>
+          <span>Av. Principal. Si el mapa no carga, usa «Abrir en Google Maps».</span>
+        </div>
+        <iframe id="mapaFrame"
+          title="Mapa de la Urbanización Don Perucho, Av. Principal"
+          src={urlMapaEmbebido}
+          loading="eager" referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen></iframe>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  /* Compartir la dirección: script propio de la sección (un nodo, un escritor). */
+  import { CONFIG, urlMaps } from '../config';
+
+  const btn = document.getElementById('btnCompartir');
+  btn?.addEventListener('click', async () => {
+    const datos = {
+      title: CONFIG.nombre,
+      text: `${CONFIG.nombre} — ${CONFIG.direccion}`,
+      url: urlMaps,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(datos);
+        return;
+      } catch (err) {
+        if (err && (err as Error).name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${datos.text}\n${urlMaps}`);
+      const original = btn.innerHTML;
+      btn.innerHTML = `<svg aria-hidden="true"><use href="#i-check"/></svg> Dirección copiada`;
+      setTimeout(() => { btn.innerHTML = original; }, 2200);
+    } catch {
+      window.open(urlMaps, '_blank', 'noopener');
+    }
+  });
+</script>

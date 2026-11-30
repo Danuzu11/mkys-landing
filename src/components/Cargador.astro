@@ -1,0 +1,141 @@
+---
+---
+<!-- ===================== CARGADOR — PUERTAS DE CONTENEDOR ===================== -->
+<div class="cargador" id="cargador" role="status" aria-label="Cargando la página">
+  <div class="cargador-luz" aria-hidden="true"></div>
+
+  <div class="cargador-puerta cargador-puerta--izq" aria-hidden="true">
+    <span class="puerta-bisagra puerta-bisagra--1"></span>
+    <span class="puerta-bisagra puerta-bisagra--2"></span>
+    <span class="puerta-bisagra puerta-bisagra--3"></span>
+    <span class="puerta-traba puerta-traba--a"><span class="puerta-manija"></span></span>
+    <span class="puerta-traba puerta-traba--b"><span class="puerta-manija"></span></span>
+    <div class="puerta-logo"><img src="myks-logo.png" alt="" width="144" height="144"></div>
+    <span class="puerta-rotulo">Av. Principal · Don Perucho</span>
+  </div>
+
+  <div class="cargador-puerta cargador-puerta--der" aria-hidden="true">
+    <span class="puerta-bisagra puerta-bisagra--1"></span>
+    <span class="puerta-bisagra puerta-bisagra--2"></span>
+    <span class="puerta-bisagra puerta-bisagra--3"></span>
+    <span class="puerta-traba puerta-traba--a"><span class="puerta-manija"></span></span>
+    <span class="puerta-traba puerta-traba--b"><span class="puerta-manija"></span></span>
+    <div class="puerta-logo"><img src="myks-logo.png" alt="" width="144" height="144"></div>
+    <span class="puerta-rotulo">Delivery · Retiro en el local</span>
+  </div>
+
+  <span class="cargador-costura" aria-hidden="true"></span>
+
+  <div class="cargador-centro">
+    <div class="prog-pista"><span class="prog-barra" id="cargBarra"></span></div>
+    <p class="prog-txt"><span id="cargPct" aria-hidden="true">0</span>% · Cargando el local</p>
+  </div>
+</div>
+<script is:inline>
+/* ============================================================
+   Secuencia del cargador
+   fases: carga → destrabado → apertura → retiro
+   ============================================================ */
+(function(){
+  const html = document.documentElement;
+  if(!html.classList.contains("cargando")) return;   // sin JS o con movimiento reducido
+
+  const MIN = 1200, MAX = 2000, T_DESTRABAR = 420, T_ABRIR = 1200;
+  const FONDOS = ["header.rotulo","main","footer",".panel",".panel-gatillo",".comprobante"];
+  const barra = document.getElementById("cargBarra");
+  const pct   = document.getElementById("cargPct");
+  const caja  = document.getElementById("cargador");
+
+  let listo = false, t0 = 0, pActual = 0, terminado = false, quietos = [];
+  let domListo = document.readyState !== "loading", fuentesListas = false;
+
+  /* "Listo" = DOM parseado + fuentes embebidas cargadas. No se espera a
+     window.load: acá lo domina el iframe de Google Maps, que está bajo la
+     línea de flotación y hacía variar la duración total entre 3 s y 6 s.
+     Si algo se cuelga, el tope duro de MAX lo fuerza. */
+  function revisar(){ if(domListo && fuentesListas) listo = true; }
+  function marcarListo(){ listo = true; }
+  function pinta(p){
+    p = Math.max(0, Math.min(100, p));
+    if(barra) barra.style.width = p + "%";
+    if(pct) pct.textContent = String(Math.round(p));
+  }
+  /* Sólo se inmoviliza lo que no lo estaba ya (el panel del pedido nace
+     inert): al terminar se devuelve exactamente el estado anterior. */
+  function fondos(quieta){
+    if(!quieta){
+      quietos.forEach(el=>el.removeAttribute("inert"));
+      quietos = [];
+      return;
+    }
+    FONDOS.forEach(s => Array.prototype.forEach.call(document.querySelectorAll(s), el=>{
+      if(el.hasAttribute("inert")) return;
+      el.setAttribute("inert","");
+      quietos.push(el);
+    }));
+  }
+  function limpiar(){
+    if(terminado) return;
+    terminado = true;
+    fondos(false);
+    html.classList.remove("cargando","f-destrabar","f-abriendo");
+    if(window.__cargadorRescate){ clearTimeout(window.__cargadorRescate); window.__cargadorRescate = null; }
+    if(caja && caja.parentNode) caja.parentNode.removeChild(caja);
+  }
+
+  t0 = performance.now();
+  if(document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", ()=>fondos(true), {once:true});
+  }else{
+    fondos(true);
+  }
+
+  if(!domListo) document.addEventListener("DOMContentLoaded", ()=>{ domListo = true; revisar(); }, {once:true});
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(()=>{ fuentesListas = true; revisar(); },
+                              ()=>{ fuentesListas = true; revisar(); });
+  }else{
+    fuentesListas = true;
+  }
+  revisar();
+
+  function bucle(){
+    const t = performance.now() - t0;
+    if(!listo && t >= MAX) marcarListo();            // tope duro: nunca se queda colgado
+
+    if(!listo){
+      pActual = Math.max(pActual, Math.min(92, 92 * (1 - Math.exp(-t / 950))));
+      pinta(pActual);
+      requestAnimationFrame(bucle);
+      return;
+    }
+    if(performance.now() - t0 < MIN){ pinta(pActual); requestAnimationFrame(bucle); return; }
+
+    const r0 = performance.now();
+    (function remate(){
+      const k = Math.min(1, (performance.now() - r0) / 320);
+      pActual = 92 + 8 * k;
+      pinta(pActual);
+      if(k < 1) requestAnimationFrame(remate);
+      else setTimeout(destrabar, 180);
+    })();
+  }
+
+  function destrabar(){
+    if(terminado) return;
+    html.classList.add("f-destrabar");
+    setTimeout(abrir, T_DESTRABAR);
+  }
+  function abrir(){
+    if(terminado) return;
+    html.classList.add("f-abriendo");
+    setTimeout(limpiar, T_ABRIR);
+  }
+
+  /* Vuelta desde la caché del navegador: si la página se restaura a
+     mitad de carga, se retira el cargador sin repetir la secuencia. */
+  window.addEventListener("pageshow", e=>{ if(e.persisted) limpiar(); });
+
+  requestAnimationFrame(bucle);
+})();
+</script>

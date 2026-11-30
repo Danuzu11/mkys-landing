@@ -1,0 +1,22 @@
+---
+import Catalogo from './islas/Catalogo';
+---
+<!-- ===================== PRECIOS ===================== -->
+<section class="precios" id="precios" aria-labelledby="tit-precios">
+  <div class="envoltorio">
+    <h2 id="tit-precios">Precios del día</h2>
+    <p class="intro">
+      Todo lo que hay en el local, con el precio por unidad y si queda en existencias.
+      Sumas lo que quieres y el pedido se arma solo.
+    </p>
+
+    <!-- <p class="nota-ejemplo">
+      <svg aria-hidden="true"><use href="#i-info"/></svg>
+      <span><strong>Precios de ejemplo.</strong> Están cargados para probar cómo funciona el pedido.
+      Se reemplazan por la lista real del local antes de compartir la página.</span>
+    </p> -->
+
+    <div class="riel" aria-hidden="true"></div>
+    <Catalogo client:load />
+  </div>
+</section>

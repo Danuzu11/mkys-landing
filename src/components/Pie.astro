@@ -1,0 +1,29 @@
+---
+import { CONFIG } from '../config';
+---
+<!-- ===================== PIE ===================== -->
+<footer>
+  <div class="envoltorio">
+    <div class="pie-int">
+      <div class="pie-marca">
+        <img src="myks-logo.png" alt="" width="44" height="44">
+        <strong>Bodegón MYKS</strong>
+      </div>
+      <div class="pie-txt">
+        <p>Av. Principal, Urbanización Don Perucho</p>
+        <p id="pieWhats">WhatsApp {CONFIG.whatsappVisible}</p>
+        <p>Carnes, víveres, fiambres, bebidas y limpieza. Delivery dentro de la urbanización y retiro en el local.</p>
+      </div>
+    </div>
+    <div class="pie-legal">
+      <p>© <span id="anio"></span> Bodegón MYKS · RIF <span id="pieRif">{CONFIG.rif}</span></p>
+      <p>Los documentos que se generan desde esta página son comprobantes de pedido y no constituyen una factura fiscal.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  /* El año se calcula en el cliente para no quedar congelado en el build. */
+  const anio = document.getElementById('anio');
+  if (anio) anio.textContent = String(new Date().getFullYear());
+</script>
