@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T00:00:00.000Z",
+  "title": "Design System: Bodegón MYKS",
+  "extensions": {
+    "colorMeta": {
+      "sello": {
+        "role": "primary",
+        "displayName": "Oxide Seal",
+        "canonical": "#C2321F",
+        "tonalRamp": ["oklch(20% 0.06 35)", "oklch(30% 0.10 35)", "oklch(40% 0.15 35)", "oklch(48% 0.19 35)", "oklch(53% 0.21 35)", "oklch(63% 0.17 35)", "oklch(76% 0.11 35)", "oklch(92% 0.04 35)"]
+      },
+      "sello-hondo": {
+        "role": "primary",
+        "displayName": "Oxide Seal Deep",
+        "canonical": "#A82A19",
+        "tonalRamp": ["oklch(18% 0.055 35)", "oklch(27% 0.09 35)", "oklch(36% 0.13 35)", "oklch(43% 0.17 35)", "oklch(48% 0.19 35)", "oklch(58% 0.16 35)", "oklch(72% 0.11 35)", "oklch(90% 0.04 35)"]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Kraft",
+        "canonical": "#E3D5B8",
+        "tonalRamp": ["oklch(22% 0.015 85)", "oklch(32% 0.02 85)", "oklch(45% 0.03 85)", "oklch(58% 0.045 85)", "oklch(70% 0.055 85)", "oklch(82% 0.06 85)", "oklch(91% 0.045 85)", "oklch(97% 0.02 85)"]
+      },
+      "papel-alto": {
+        "role": "neutral",
+        "displayName": "Kraft High",
+        "canonical": "#F2EAD6",
+        "tonalRamp": ["oklch(24% 0.015 85)", "oklch(34% 0.02 85)", "oklch(47% 0.03 85)", "oklch(60% 0.045 85)", "oklch(73% 0.055 85)", "oklch(85% 0.055 85)", "oklch(93% 0.04 85)", "oklch(98% 0.015 85)"]
+      },
+      "papel-bajo": {
+        "role": "neutral",
+        "displayName": "Kraft Low",
+        "canonical": "#D2C09B",
+        "tonalRamp": ["oklch(20% 0.015 85)", "oklch(30% 0.02 85)", "oklch(42% 0.03 85)", "oklch(54% 0.04 85)", "oklch(66% 0.05 85)", "oklch(78% 0.055 85)", "oklch(88% 0.05 85)", "oklch(96% 0.025 85)"]
+      },
+      "papel-luz": {
+        "role": "neutral",
+        "displayName": "Paper Light (rules on ink only)",
+        "canonical": "#EDE5D6",
+        "tonalRamp": ["oklch(25% 0.012 85)", "oklch(35% 0.018 85)", "oklch(48% 0.028 85)", "oklch(61% 0.04 85)", "oklch(74% 0.05 85)", "oklch(86% 0.05 85)", "oklch(94% 0.035 85)", "oklch(98% 0.012 85)"]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Stamp Ink",
+        "canonical": "#1A1815",
+        "tonalRamp": ["oklch(15% 0.005 85)", "oklch(21% 0.006 85)", "oklch(29% 0.008 85)", "oklch(38% 0.01 85)", "oklch(50% 0.012 85)", "oklch(65% 0.012 85)", "oklch(80% 0.01 85)", "oklch(94% 0.005 85)"]
+      },
+      "tinta-media": {
+        "role": "neutral",
+        "displayName": "Ink Media",
+        "canonical": "#4A453D",
+        "tonalRamp": ["oklch(17% 0.005 85)", "oklch(24% 0.007 85)", "oklch(32% 0.008 85)", "oklch(40% 0.01 85)", "oklch(47% 0.011 85)", "oklch(62% 0.012 85)", "oklch(78% 0.01 85)", "oklch(93% 0.005 85)"]
+      },
+      "linea": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "rgba(26,24,21,.24)",
+        "tonalRamp": ["rgba(26,24,21,.55)", "rgba(26,24,21,.45)", "rgba(26,24,21,.35)", "rgba(26,24,21,.24)", "rgba(26,24,21,.20)", "rgba(26,24,21,.16)", "rgba(26,24,21,.13)", "rgba(26,24,21,.08)"]
+      },
+      "linea-suave": {
+        "role": "neutral",
+        "displayName": "Fine Rule",
+        "canonical": "rgba(26,24,21,.13)",
+        "tonalRamp": ["rgba(26,24,21,.35)", "rgba(26,24,21,.30)", "rgba(26,24,21,.24)", "rgba(26,24,21,.20)", "rgba(26,24,21,.16)", "rgba(26,24,21,.13)", "rgba(26,24,21,.09)", "rgba(26,24,21,.05)"]
+      },
+      "error-tint": {
+        "role": "tertiary",
+        "displayName": "Error Tint",
+        "canonical": "#FBEEEB",
+        "tonalRamp": ["oklch(25% 0.06 30)", "oklch(35% 0.09 30)", "oklch(45% 0.11 30)", "oklch(56% 0.10 30)", "oklch(68% 0.07 30)", "oklch(80% 0.045 30)", "oklch(90% 0.025 30)", "oklch(97% 0.01 30)"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Sign Display", "purpose": "The single h1 sign line. Anton, one instance — hierarchy by size and tracking, never weight." },
+      "headline": { "displayName": "Section Headline", "purpose": "Every section h2. Anton." },
+      "price": { "displayName": "Price Figure", "purpose": "Product price on the tag. Anton, tabular-nums, oxide deep." },
+      "total": { "displayName": "Total Figure", "purpose": "Cart total. Anton, tabular-nums, oxide deep." },
+      "lead": { "displayName": "Lead", "purpose": "Sign-board sub-line. Atkinson 400." },
+      "title": { "displayName": "Object Title", "purpose": "Step titles, order-pad and form headings. Atkinson 700 — never Anton, these sit below 24px." },
+      "name": { "displayName": "Product Name", "purpose": "Product name inside the tag. Atkinson 700, 1.3125rem." },
+      "label": { "displayName": "Tag Category Label", "purpose": "Printed category line inside the price tag — Atkinson 700, 1.0625rem, .14em tracking, uppercase, ink media." },
+      "callout": { "displayName": "Callout", "purpose": "Empty-cart line and map-fallback place name. Atkinson 700." },
+      "button-lg": { "displayName": "Large Button", "purpose": "WhatsApp submit. Atkinson 700." },
+      "body": { "displayName": "Body", "purpose": "All running copy, ≥17px (18px default, 17px at ≤640px)." },
+      "body-strong": { "displayName": "Action / Label", "purpose": "Buttons, nav links, field labels, stock lines." },
+      "meta": { "displayName": "Meta", "purpose": "Unit sub-lines, notices, legal, stamp. Atkinson 400." },
+      "micro": { "displayName": "Micro", "purpose": "Fulfillment toggle caption. Atkinson 400." },
+      "caption": { "displayName": "Caption", "purpose": "Address sub-line under the wordmark. Atkinson 400." }
+    },
+    "shadows": [
+      { "name": "tag-rest", "value": "0 3px 10px rgba(26,24,21,.14)", "purpose": "Price tag and card lift at rest." },
+      { "name": "tag-hover", "value": "0 8px 20px rgba(26,24,21,.2)", "purpose": "Price tag hover, paired with translateY(-3px)." },
+      { "name": "pad", "value": "0 3px 12px rgba(26,24,21,.13)", "purpose": "Order pad (talonario) and form panel." },
+      { "name": "map", "value": "0 4px 16px rgba(26,24,21,.16)", "purpose": "Map frame." },
+      { "name": "punched-hole", "value": "inset 0 2px 4px rgba(26,24,21,.45)", "purpose": "Inside the 22px troquel — the only inset in the system." },
+      { "name": "brand-ring", "value": "0 0 0 2px rgba(237,229,214,.4)", "purpose": "Flat spread ring around the logo chip on ink; a ring, not a shadow." }
+    ],
+    "motion": [
+      { "name": "ease-state", "value": "background .18s ease, color .16s ease, transform .2s ease", "purpose": "Default state transitions on buttons, chips, tags." },
+      { "name": "ease-stamp", "value": "cubic-bezier(.2,.9,.3,1)", "purpose": "The 'Agregado' rubber stamp (.75s in-and-out) and the cart count pulse (scale 1.28)." },
+      { "name": "reduced-motion", "value": "prefers-reduced-motion: no-preference gate", "purpose": "Stamp shows statically, smooth scroll off, count pulse off when reduce is set." }
+    ],
+    "breakpoints": [
+      { "name": "stagger", "value": "940px" },
+      { "name": "columns", "value": "900px" },
+      { "name": "header-nav", "value": "860px" },
+      { "name": "steps", "value": "820px" },
+      { "name": "board-padding", "value": "760px" },
+      { "name": "stack", "value": "640px" },
+      { "name": "header-compact", "value": "460px" },
+      { "name": "toggle-stack", "value": "420px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one red action: hero CTA, WhatsApp submit, map open. Red is reserved for price and action.",
+      "html": "<button class=\"ds-btn-primary\"><span>Ver precios del día</span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4.5 12h14\"/><path d=\"m13 6.5 5.5 5.5L13 17.5\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 30px;background:#C2321F;color:#fff;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1.0625rem;border:none;border-radius:4px;cursor:pointer;transition:background .18s ease;} .ds-btn-primary svg{width:1.25em;height:1.25em;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;} .ds-btn-primary:hover{background:#A82A19;} .ds-btn-primary:focus-visible{outline:3px solid #C2321F;outline-offset:3px;}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action on paper: transparent at rest, inverts to solid ink on hover.",
+      "html": "<button class=\"ds-btn-outline\">Cómo funciona</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 30px;background:transparent;color:#1A1815;border:2px solid #1A1815;border-radius:4px;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1.0625rem;cursor:pointer;transition:background .18s ease,color .18s ease;} .ds-btn-outline:hover{background:#1A1815;color:#E3D5B8;} .ds-btn-outline:focus-visible{outline:3px solid #C2321F;outline-offset:3px;}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Category filter. Pressed state is the only state that inverts, driven by aria-pressed.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">Carnes</button>",
+      "css": ".ds-chip{min-height:48px;padding:0 20px;border:2px solid #1A1815;background:transparent;color:#1A1815;border-radius:3px;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1rem;cursor:pointer;transition:background .16s ease,color .16s ease;} .ds-chip:hover{background:rgba(26,24,21,.09);} .ds-chip[aria-pressed=\"true\"]{background:#1A1815;color:#E3D5B8;} .ds-chip:focus-visible{outline:3px solid #C2321F;outline-offset:3px;}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Order form field on raised paper; invalid state turns the border oxide and tints the fill.",
+      "html": "<label class=\"ds-field\"><span>Tu nombre <em>(obligatorio)</em></span><input type=\"text\" placeholder=\"Ej.: María Pérez\"></label>",
+      "css": ".ds-field{display:block;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;} .ds-field > span{display:block;font-weight:700;font-size:1rem;margin-bottom:7px;color:#1A1815;} .ds-field em{font-style:normal;font-weight:400;font-size:.9375rem;color:#4A453D;} .ds-field input{width:100%;min-height:54px;padding:12px 14px;background:#F2EAD6;border:2px solid #1A1815;border-radius:4px;font-size:1.0625rem;color:#1A1815;caret-color:#C2321F;} .ds-field input::placeholder{color:#4A453D;opacity:1;} .ds-field input[aria-invalid=\"true\"]{border-color:#C2321F;background:#FBEEEB;} .ds-field input:focus-visible{outline:3px solid #C2321F;outline-offset:3px;}"
+    },
+    {
+      "name": "Price Tag",
+      "kind": "custom",
+      "refersTo": "card-tag",
+      "description": "Signature perforated paper tag: punched hole, dashed tear rule, category, price in oxide deep, stock in text+icon, ink add button.",
+      "html": "<article class=\"ds-tag\"><span class=\"ds-troquel\" aria-hidden=\"true\"></span><span class=\"ds-rasgado\" aria-hidden=\"true\"></span><p class=\"ds-cat\">Carnes</p><h3 class=\"ds-nom\">Carne molida de res</h3><p class=\"ds-precio\">Bs. 890<small>por kilo</small></p><p class=\"ds-stock\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 12.5 4.5 4.5L19 7.5\"/></svg>Disponible</p><button class=\"ds-agregar\">Agregar al pedido</button></article>",
+      "css": ".ds-tag{display:flex;flex-direction:column;position:relative;background:#F2EAD6;border:1px solid rgba(26,24,21,.24);border-radius:0;padding:0 22px 22px;box-shadow:0 3px 10px rgba(26,24,21,.14);font-family:'Atkinson Hyperlegible',system-ui,sans-serif;color:#1A1815;transition:transform .2s ease,box-shadow .2s ease;} .ds-tag:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(26,24,21,.2);} .ds-troquel{width:22px;height:22px;margin:16px auto 0;border-radius:50%;background:#E3D5B8;border:1px solid rgba(26,24,21,.24);box-shadow:inset 0 2px 4px rgba(26,24,21,.45);} .ds-rasgado{display:block;border-top:2px dashed rgba(26,24,21,.24);margin:16px -22px 18px;} .ds-cat{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1.0625rem;letter-spacing:.14em;text-transform:uppercase;color:#4A453D;margin-bottom:8px;} .ds-nom{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1.3125rem;line-height:1.2;letter-spacing:-.01em;margin-bottom:14px;} .ds-precio{font-family:'Anton',system-ui,sans-serif;font-weight:800;font-size:clamp(2rem,3.4vw,2.7rem);line-height:1;letter-spacing:-.03em;color:#A82A19;font-variant-numeric:tabular-nums;margin-bottom:6px;} .ds-precio small{display:block;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:400;font-size:.9375rem;color:#4A453D;margin-top:6px;} .ds-stock{display:flex;align-items:center;gap:7px;font-size:.9375rem;font-weight:700;color:#4A453D;padding:5px 0 16px;} .ds-stock svg{width:1.05em;height:1.05em;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;} .ds-agregar{margin-top:auto;min-height:52px;width:100%;background:#1A1815;color:#E3D5B8;font-weight:700;font-size:1.0625rem;border-radius:4px;cursor:pointer;transition:background .16s ease;} .ds-agregar:hover{background:#C2321F;} .ds-agregar:focus-visible{outline:3px solid #C2321F;outline-offset:3px;}"
+    },
+    {
+      "name": "Sign Band Header",
+      "kind": "nav",
+      "refersTo": "sign-band",
+      "description": "Sticky ink sign band: logo chip, Atkinson 700 wordmark, text nav, red order button with count badge.",
+      "html": "<header class=\"ds-rotulo\"><a class=\"ds-marca\" href=\"#\"><span class=\"ds-logo\">MY</span><span class=\"ds-marca-nom\">Bodegón MYKS<em>Av. Principal, Don Perucho</em></span></a><nav><a href=\"#precios\">Precios</a><a href=\"#pedido\">Tu pedido</a></nav><a class=\"ds-pedido\" href=\"#pedido\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 8h14l-1.1 12.2a1.6 1.6 0 0 1-1.6 1.4H7.7a1.6 1.6 0 0 1-1.6-1.4L5 8Z\"/><path d=\"M9 8V6.2a3 3 0 0 1 6 0V8\"/></svg>Tu pedido<span class=\"ds-cuenta\">3</span></a></header>",
+      "css": ".ds-rotulo{position:sticky;top:0;display:flex;align-items:center;gap:18px;min-height:76px;padding-inline:20px;background:#1A1815;color:#E3D5B8;border-bottom:3px solid #C2321F;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;} .ds-marca{display:flex;align-items:center;gap:12px;text-decoration:none;} .ds-logo{width:52px;height:52px;border-radius:50%;background:#F2EAD6;color:#1A1815;display:flex;align-items:center;justify-content:center;font-family:'Anton',system-ui,sans-serif;font-weight:800;box-shadow:0 0 0 2px rgba(237,229,214,.4);} .ds-marca-nom{display:block;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1.15rem;letter-spacing:.06em;text-transform:uppercase;line-height:1;} .ds-marca-nom em{display:block;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-style:normal;font-weight:400;font-size:.8125rem;letter-spacing:.02em;text-transform:none;color:#D2C09B;margin-top:4px;} .ds-rotulo nav{display:flex;gap:6px;margin-left:auto;} .ds-rotulo nav a{min-height:48px;padding:12px 14px;border-radius:4px;font-weight:700;font-size:1rem;text-decoration:none;display:inline-flex;align-items:center;} .ds-rotulo nav a:hover{background:rgba(237,229,214,.12);} .ds-pedido{display:inline-flex;align-items:center;gap:10px;background:#C2321F;color:#fff;font-weight:700;font-size:1rem;padding:0 20px;min-height:52px;border-radius:4px;text-decoration:none;transition:background .18s ease;} .ds-pedido:hover{background:#A82A19;} .ds-pedido svg{width:1.25em;height:1.25em;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;} .ds-cuenta{background:#fff;color:#C2321F;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:.9375rem;min-width:26px;height:26px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;}"
+    },
+    {
+      "name": "Instruction Step",
+      "kind": "custom",
+      "refersTo": "step",
+      "description": "One third of the full-bleed ink instruction band: oxide-ringed icon circle, Atkinson 700 title, paper-low copy, hairline dividers.",
+      "html": "<div class=\"ds-paso\"><span class=\"ds-paso-ic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 6.5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 17.5h9\"/><path d=\"m16.5 16 2 2 3.5-4\"/></svg></span><h3>Eliges lo que quieres</h3><p>Sumas productos desde la lista de precios. Ves el precio y cuánto queda antes de decidir.</p></div>",
+      "css": ".ds-paso{padding:32px 30px 34px;border-right:1px solid rgba(237,229,214,.3);background:#1A1815;color:#E3D5B8;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;} .ds-paso:last-child{border-right:none;} .ds-paso-ic{width:52px;height:52px;border-radius:50%;border:2px solid #C2321F;color:#C2321F;display:flex;align-items:center;justify-content:center;margin-bottom:18px;} .ds-paso-ic svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;} .ds-paso h3{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;font-weight:700;font-size:1.375rem;line-height:1.15;letter-spacing:-.01em;margin-bottom:10px;} .ds-paso p{color:#D2C09B;font-size:1.0625rem;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Painted Rótulo",
+    "overview": "The page is the storefront sign and its paper price tags, not a marketing site. Depth comes from material — kraft paper, a darker stamp-ink ground, and a procedural feTurbulence grain laid over both — so surfaces read as painted board and printed tag rather than as cards on a canvas. The build refuses the category default outright: no serif display headline over a gradient, no row of equal cards, no hero photograph. What a neighbor sees is the sign band, one line of offer, the day's real prices, and one red action.\n\nThe palette is deliberately starved. Three paper values carry every light surface, two ink values carry every dark one, and a single oxide red is the only chroma on the page — reserved for prices and for the action that completes an order. Type is exactly two faces, split by reading distance rather than by rank: Anton is the sign voice — h1, h2, the product price and the cart total, every one at 30px and above; Atkinson Hyperlegible is the label and reading voice — every display role below 24px plus all body copy, at 17px minimum because the stated audience includes elderly shoppers.\n\nComponents are physical objects from the shop: a perforated price tag with a punched hole and a dashed tear rule, a double-ruled sign board, a ruled talonario order pad with a stamped total, an ink instruction band, and a rotated \"Agregado\" rubber stamp as the single authenticated moment of motion. Interactions are large (48–64px targets), high-contrast, and honest about stock in text plus icon, never color alone.",
+    "keyCharacteristics": [
+      "Kraft-paper ground with procedural grain; ink bands for header, steps, and footer.",
+      "One oxide-red accent, used only for price and action.",
+      "Two self-hosted faces: Anton for the four large sign roles, Atkinson Hyperlegible for every label, title and body role.",
+      "Paper-object components: punched tags, ruled pads, double-ruled boards, dashed tear rules.",
+      "Flat, printed depth: shadows always offset + blur; hierarchy carried by rules and tone."
+    ],
+    "rules": [
+      { "name": "The Seal Reserve Rule", "body": "Red is spent on exactly two things: a price and an action. Nothing decorative, no background washes, no body copy in red. Its scarcity is what makes a price legible from across the street.", "section": "colors" },
+      { "name": "The Two-Tone Paper Rule", "body": "Every light surface is one of the three kraft values; elevation on paper is expressed by stepping papel → papel-alto → papel-bajo, not by adding a new tint.", "section": "colors" },
+      { "name": "The Sign-Voice Rule", "body": "Anton appears on exactly four roles — h1, h2, product price, cart total — every one at 30px and above. Anything smaller is a label, and labels are Atkinson. Never set a 13–22px string in Anton: at that size it reads as miniature poster caps and is the weakest legibility point for an elderly reader.", "section": "typography" },
+      { "name": "The Single-Cut Rule", "body": "Anton ships one instance, so 700 and 800 are nominal — hierarchy inside the sign voice comes from size, tracking, and case, never from weight. Never request a bolder Anton; it will not render differently.", "section": "typography" },
+      { "name": "The Two-Face Rule", "body": "No third typeface, ever. If something must be read, it is Atkinson; if it must be shouted across the street, it is Anton at 30px or larger.", "section": "typography" },
+      { "name": "The Soft-Shadow Rule", "body": "A shadow without blur does not exist here. If the depth stops reading as paper on a counter, the offset or blur is wrong — not the color.", "section": "elevation" },
+      { "name": "The Grain Rule", "body": "Any large flat surface (page, ink band, tag, board) carries --grano before it carries another decoration.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep red (--sello / --sello-hondo) on prices and actions only — buttons, links, totals, stock warnings, focus, error rules.",
+      "Do set body copy in Atkinson at ≥17px with ≥48px touch targets and a visible 3px oxide focus ring on every control.",
+      "Do render prices and totals in Anton with font-variant-numeric: tabular-nums, and quantities in Atkinson 700 with the same tabular figures.",
+      "Do give every large flat surface the --grano grain, and express elevation by stepping the three kraft tones or by a blur-paired shadow.",
+      "Do frame hero and sign moments with the double rule (2px ink border + 1px outline offset 5px) and use dashed --linea rules for tear/perforation lines.",
+      "Do show stock as text plus icon (Disponible / Quedan N / Agotado) — never color alone."
+    ],
+    "donts": [
+      "Don't add a kicker or eyebrow line above headings; a category label exists only inside the tag as printed data.",
+      "Don't use gradient text, multi-color headings, or a third typeface — no default AI serif-over-gradient pairing, no system display faces.",
+      "Don't introduce a hard offset shadow (zero blur) anywhere; shadows always carry offset + blur.",
+      "Don't use glyph/Unicode characters or emoji as icons; draw stroke SVG at 1.75 with round caps.",
+      "Don't decorate with repeating-gradient stripes, drop --sello onto a background wash, or set body copy in Anton.",
+      "Don't invent hours, payment methods, testimonials, or a wider delivery area — the build prints what the store actually offers and leaves the rest empty."
+    ]
+  }
+}

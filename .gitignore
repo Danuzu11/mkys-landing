@@ -1,0 +1,17 @@
+# Dependencias
+node_modules/
+
+# Material de trabajo de Impeccable (capturas, mocks, preguntas, runtime)
+# El sistema de diseño SÍ se commitea: .impeccable/design.json,
+# .impeccable/surfaces/, .impeccable/config.json, .impeccable/critique/ignore.md
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/critique/
+.impeccable/live/
+.impeccable/config.local.json
+
+# Sistema
+*.log
+.DS_Store
+Thumbs.db

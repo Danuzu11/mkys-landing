@@ -1,0 +1,310 @@
+/* Verificación funcional de mkys.html con Playwright.
+   Levanta un servidor estático mínimo, maneja la página y comprueba el
+   flujo de compra por kilo / por monto, el panel lateral y el pedido.
+   Flujo real: agregar todo con el panel cerrado -> abrir -> revisar -> enviar. */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const REVIEW = path.join(ROOT, '.impeccable', 'review');
+const results = [];
+function check(nombre, ok, extra) {
+  results.push({ nombre, ok: !!ok });
+  console.log((ok ? 'PASS  ' : 'FAIL  ') + nombre + (extra !== undefined ? '  -> ' + extra : ''));
+}
+const soloNumero = s => (s || '').replace(/[^\d.,]/g, '');
+
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(req.url.split('?')[0]);
+  const file = path.join(ROOT, rel === '/' ? 'mkys.html' : rel);
+  fs.readFile(file, (err, data) => {
+    if (err) { res.statusCode = 404; res.end('no encontrado'); return; }
+    const ext = path.extname(file).toLowerCase();
+    const types = {
+      '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+      '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json'
+    };
+    res.setHeader('Content-Type', types[ext] || 'application/octet-stream');
+    res.end(data);
+  });
+});
+
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+  const errores = [];
+  page.on('pageerror', e => errores.push(e.message));
+  await page.addInitScript(() => {
+    window.__whats = [];
+    window.__print = false;
+    window.open = (u) => { window.__whats.push(String(u)); return {}; };
+    window.print = () => { window.__print = true; };
+  });
+
+  await page.goto(`${base}/mkys.html`, { waitUntil: 'domcontentloaded' });
+
+  /* ---------- 0. Cargador de puertas de contenedor ---------- */
+  const c0 = await page.evaluate(() => ({
+    display: getComputedStyle(document.getElementById('cargador')).display,
+    clase: document.documentElement.className,
+    panelInert: document.getElementById('panelPedido').hasAttribute('inert'),
+    mainInert: document.querySelector('main').hasAttribute('inert')
+  }));
+  check('el cargador se muestra al entrar',
+    c0.display === 'block' && c0.clase.includes('cargando'), `${c0.display} / ${c0.clase}`);
+  check('durante la carga el fondo queda inmóvil e inerte',
+    c0.mainInert === true && c0.panelInert === true,
+    JSON.stringify({ mainInert: c0.mainInert, panelInert: c0.panelInert }));
+
+  const tQuitar = Date.now();
+  await page.waitForFunction(() => !document.getElementById('cargador'), null, { timeout: 7000 });
+  const msCargador = Date.now() - tQuitar;
+  check('el cargador se retira solo antes de los 4,5 s', msCargador < 4500, `${msCargador} ms`);
+
+  await page.waitForTimeout(1300); /* la portada termina su entrada escalonada */
+  const c1 = await page.evaluate(() => ({
+    clase: document.documentElement.className,
+    overlay: !!document.getElementById('cargador'),
+    inert: Array.from(document.querySelectorAll('[inert]')).map(e => e.id || e.tagName.toLowerCase()),
+    hero: getComputedStyle(document.querySelector('.tablero > *')).opacity,
+    overflow: getComputedStyle(document.documentElement).overflow
+  }));
+  check('al terminar no queda rastro del cargador',
+    c1.clase === '' && c1.overlay === false, JSON.stringify({ clase: c1.clase, overlay: c1.overlay }));
+  check('el fondo vuelve a quedar interactivo y la portada visible',
+    c1.overflow !== 'hidden' && c1.hero === '1', JSON.stringify({ overflow: c1.overflow, hero: c1.hero }));
+  check('sólo el panel conserva su inert autoral',
+    JSON.stringify(c1.inert) === JSON.stringify(['panelPedido']), JSON.stringify(c1.inert));
+
+  const ctxRM = await browser.newContext({ reducedMotion: 'reduce' });
+  const pRM = await ctxRM.newPage();
+  await pRM.goto(`${base}/mkys.html`, { waitUntil: 'domcontentloaded' });
+  const rm = await pRM.evaluate(() => ({
+    display: getComputedStyle(document.getElementById('cargador')).display,
+    clase: document.documentElement.className,
+    hero: getComputedStyle(document.querySelector('.tablero > *')).opacity
+  }));
+  check('con movimiento reducido no se muestra el cargador',
+    rm.display === 'none' && rm.clase === '' && rm.hero === '1', JSON.stringify(rm));
+  await ctxRM.close();
+
+  /* La red colgada no puede dejar la página tapada: el tope duro manda. */
+  const ctxLento = await browser.newContext();
+  const pLento = await ctxLento.newPage();
+  await pLento.route('**/*.woff2', async r => { await new Promise(x => setTimeout(x, 6000)); await r.continue(); });
+  await pLento.goto(`${base}/mkys.html`, { waitUntil: 'domcontentloaded' });
+  const tLento = Date.now();
+  await pLento.waitForFunction(() => !document.getElementById('cargador'), null, { timeout: 9000 });
+  const msLento = Date.now() - tLento;
+  check('con las fuentes atrasadas 6 s, el cargador se retira igual', msLento < 4600, `${msLento} ms`);
+  await ctxLento.close();
+
+  await page.waitForTimeout(400);
+
+  /* ---------- 1. Carga limpia ---------- */
+  check('sin excepciones de JavaScript', errores.length === 0, errores.join(' | ') || 'ninguna');
+
+  /* ---------- 1b. Datos del negocio ---------- */
+  const datos = await page.evaluate(() => ({
+    rif: (document.getElementById('datoRif') || {}).textContent || '',
+    horarios: (document.getElementById('datoHorarios') || {}).textContent || '',
+    pago: (document.getElementById('datoPagos') || {}).textContent || '',
+    horariosVisible: !document.getElementById('filaHorarios').hidden,
+    pagoVisible: !document.getElementById('filaPagos').hidden
+  }));
+  check('el RIF es el del logo (V-19144828-2)', datos.rif === 'V-19144828-2', datos.rif);
+  check('la fila de horarios aparece con 8:30', datos.horariosVisible && /8:30/.test(datos.horarios), datos.horarios);
+  check('la fila de medios de pago aparece', datos.pagoVisible && /Banco Provincial/.test(datos.pago), datos.pago);
+
+  let m = await page.evaluate(() => ({
+    s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth
+  }));
+  check('desktop sin desborde horizontal', m.s <= m.c + 1, `${m.s} vs ${m.c}`);
+
+  /* ---------- 2. Filtros ---------- */
+  await page.click('.filtro[data-cat="Carnes"]');
+  check('filtro Carnes muestra 4 productos', await page.locator('.etiqueta').count() === 4,
+    String(await page.locator('.etiqueta').count()));
+  await page.click('.filtro[data-cat="Todos"]');
+
+  /* ---------- 3. Modelo de monto en las etiquetas ---------- */
+  check('producto por kilo tiene toggle kg/Bs.',
+    await page.locator('.etiqueta[data-id="c1"] .monto-modos button').count() === 2);
+  check('producto por unidad NO tiene toggle',
+    await page.locator('.etiqueta[data-id="v1"] .monto-modos').count() === 0);
+
+  let txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('precio por defecto = Bs. 890 (1 kg)', txt.includes('890'), txt.replace(/\n/g, ' | '));
+
+  /* ---------- 4. Precio vivo por peso ---------- */
+  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '0.8');
+  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('0.8 kg -> Bs. 712', txt.includes('712'), txt.replace(/\n/g, ' | '));
+
+  /* ---------- 5. Modo "Por monto" ---------- */
+  await page.click('.etiqueta[data-id="c1"] [data-modo="monto"]');
+  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '200');
+  let ayuda = await page.locator('.etiqueta[data-id="c1"] .monto-ayuda').innerText();
+  check('Bs. 200 muestra la equivalencia en kg', /kg/.test(ayuda), ayuda);
+  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('con monto fijo el total es el monto', txt.includes('200'), txt.replace(/\n/g, ' | '));
+
+  /* ---------- 6. Stock respetado ---------- */
+  await page.click('.etiqueta[data-id="c1"] [data-modo="peso"]');
+  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '99');
+  check('99 kg excede el stock -> Agregar deshabilitado',
+    await page.locator('.etiqueta[data-id="c1"] .agregar').isDisabled());
+  ayuda = await page.locator('.etiqueta[data-id="c1"] .monto-ayuda').innerText();
+  check('el aviso dice cuánto queda', /Solo quedan/.test(ayuda), ayuda);
+
+  /* ---------- 7. Agregar varios productos (panel cerrado) ---------- */
+  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '1.5');
+  await page.click('.etiqueta[data-id="c1"] .agregar');
+  for (const id of ['v1', 'v2', 'b1', 'l1', 'f1']) {
+    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+  }
+  check('el gatillo cuenta 6 productos',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+
+  /* ---------- 8. Abrir el panel ---------- */
+  await page.click('.panel-gatillo');
+  await page.waitForSelector('.panel.abierto', { timeout: 3000 });
+  check('el panel se abre', await page.locator('.panel').isVisible());
+  check('el gatillo queda con aria-expanded',
+    (await page.locator('.panel-gatillo').getAttribute('aria-expanded')) === 'true');
+  check('mientras está abierto, el fondo queda inert (foco atrapado)',
+    await page.evaluate(() => document.querySelector('main').hasAttribute('inert')));
+
+  /* ---------- 9. Renglón del carrito ---------- */
+  txt = await page.locator('.renglon[data-id="c1"]').innerText();
+  check('el renglón muestra 1.5 kg y Bs. 1.335',
+    txt.includes('1.5 kg') && txt.includes('1.335'), txt.replace(/\n/g, ' | '));
+
+  /* ---------- 10. Editar el monto desde el panel ---------- */
+  await page.fill('.renglon[data-id="c1"] .monto-campo', '2');
+  const totalC1 = await page.locator('.renglon[data-id="c1"] .renglon-total').innerText();
+  check('editar a 2 kg actualiza ese renglón a Bs. 1.780',
+    totalC1.includes('1.780'), totalC1);
+
+  /* ---------- 11. Cambiar el modo también desde el panel ---------- */
+  await page.click('.renglon[data-id="f1"] [data-modo="monto"]');
+  await page.fill('.renglon[data-id="f1"] .monto-campo', '500');
+  const renglonF = await page.locator('.renglon[data-id="f1"]').innerText();
+  check('un renglón cambia a modo monto desde el panel',
+    renglonF.includes('500') && /kg/.test(renglonF), renglonF.replace(/\n/g, ' | '));
+  await page.click('.renglon[data-id="f1"] [data-modo="peso"]');   // vuelve a 1 kg
+  await page.fill('.renglon[data-id="f1"] .monto-campo', '1');
+
+  /* ---------- 12. Formulario y scroll ---------- */
+  await page.fill('#campoNombre', 'María Pérez');
+  await page.fill('#campoDireccion', 'Calle 5, casa 12');
+  await page.fill('#campoNota', 'Sin tomate');
+
+  m = await page.evaluate(() => {
+    const el = document.getElementById('panelCuerpo');
+    return { sh: el.scrollHeight, ch: el.clientHeight, oy: getComputedStyle(el).overflowY };
+  });
+  check('el cuerpo del panel hace scroll con el pedido lleno',
+    m.oy === 'auto' && m.sh > m.ch, JSON.stringify(m));
+
+  const totalEsperado = await page.locator('#totalPedido').innerText();
+  await page.screenshot({ path: path.join(REVIEW, 'panel-desktop.png') });
+
+  /* ---------- 13. Envío por WhatsApp ---------- */
+  await page.click('#btnEnviar');
+  await page.waitForTimeout(200);
+  const whats = await page.evaluate(() => window.__whats);
+  check('abre wa.me con el número de la empresa',
+    whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
+  const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
+  check('el mensaje incluye el peso en kg', cuerpo.includes('2 kg'), cuerpo.slice(0, 160).replace(/\n/g, ' | '));
+  const lineaTotal = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
+  check('el total del mensaje coincide con el panel',
+    soloNumero(lineaTotal) === soloNumero(totalEsperado),
+    `${lineaTotal.trim()}  vs  ${totalEsperado}`);
+  check('el mensaje incluye nombre y dirección',
+    cuerpo.includes('María Pérez') && cuerpo.includes('Calle 5, casa 12'));
+
+  /* ---------- 14. Comprobante ---------- */
+  await page.click('#btnComprobante');
+  await page.waitForTimeout(150);
+  const imp = await page.evaluate(() => window.__print);
+  const cb = await page.locator('#comprobante').innerText();
+  check('el comprobante se genera y llama a imprimir', imp && cb.includes('2 kg'), cb.slice(0, 120).replace(/\n/g, ' | '));
+  check('el comprobante aclara que no es factura fiscal', /no es una factura fiscal/i.test(cb));
+
+  /* ---------- 15. Escape ---------- */
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(450);
+  check('Escape cierra el panel',
+    !(await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto'))));
+  check('al cerrar se restaura el scroll del fondo',
+    (await page.evaluate(() => document.body.style.overflow)) === '');
+  check('al cerrar el fondo vuelve a quedar interactivo',
+    !(await page.evaluate(() => document.querySelector('main').hasAttribute('inert'))));
+
+  /* ---------- 16. Captura desktop ---------- */
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(REVIEW, 'desktop.png'), fullPage: true });
+
+  /* ---------- 17. Teléfono ---------- */
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  m = await page.evaluate(() => ({
+    s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth
+  }));
+  check('teléfono sin desborde horizontal', m.s <= m.c + 1, `${m.s} vs ${m.c}`);
+  await page.screenshot({ path: path.join(REVIEW, 'mobile.png'), fullPage: true });
+
+  await page.click('.panel-gatillo');
+  await page.waitForSelector('.panel.abierto', { timeout: 3000 });
+  await page.waitForTimeout(450);                       // dejar terminar la transición
+  const anchoPanel = await page.evaluate(() => document.getElementById('panelPedido').getBoundingClientRect().width);
+  check('en teléfono el panel ocupa toda la pantalla', Math.round(anchoPanel) === 390, String(Math.round(anchoPanel)));
+  await page.screenshot({ path: path.join(REVIEW, 'panel-mobile.png') });
+
+  m = await page.evaluate(() => {
+    const el = document.getElementById('panelCuerpo');
+    return { sh: el.scrollHeight, ch: el.clientHeight };
+  });
+  check('en teléfono el contenido del panel scrollea', m.sh > m.ch, JSON.stringify(m));
+
+  const cajaTotal = await page.evaluate(() => {
+    const v = document.getElementById('totalPedido');
+    const b = v.getBoundingClientRect();
+    const pie = document.querySelector('.panel-pie').getBoundingClientRect();
+    return { texto: v.textContent, der: Math.round(b.right), ancho: Math.round(b.width),
+             limite: Math.round(pie.right - 20), lineas: v.getClientRects().length };
+  });
+  check('el total entra completo en el panel (una sola línea, sin cortarse)',
+    cajaTotal.der <= cajaTotal.limite && cajaTotal.lineas === 1, JSON.stringify(cajaTotal));
+
+  /* ---------- 18. Teclado ---------- */
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(450);
+  await page.click('.panel-gatillo');
+  await page.waitForSelector('.panel.abierto');
+  await page.waitForTimeout(250);
+  const foco = await page.evaluate(() => document.activeElement.id);
+  check('al abrir, el foco entra al panel', foco === 'btnCerrarPanel', foco);
+
+  check('sin excepciones de JavaScript al final', errores.length === 0, errores.join(' | ') || 'ninguna');
+
+  await browser.close();
+  server.close();
+
+  const fallidos = results.filter(r => !r.ok);
+  console.log('\n' + '='.repeat(60));
+  console.log(`${results.length - fallidos.length}/${results.length} comprobaciones OK`);
+  if (fallidos.length) console.log('FALLAN: ' + fallidos.map(f => f.nombre).join(' ; '));
+  process.exit(fallidos.length ? 1 : 0);
+})().catch(e => { console.error('ERROR DEL TEST:', e); process.exit(2); });

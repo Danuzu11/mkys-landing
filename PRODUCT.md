@@ -1,0 +1,65 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Neighbors of Urbanización Don Perucho (Venezuela) buying groceries and staples for home delivery or pickup. The audience explicitly includes elderly users, so the ordering path must be completable without familiarity with online shopping.
+
+## Product Purpose
+
+A single landing page for Bodegón MYKS that lets a neighbor choose products, see price and availability, and send a complete order to the store through WhatsApp in one action. Success is an order handed off without the customer needing an account, an app, or a support call.
+
+## Positioning
+
+The order is composed for the customer and delivered as a ready-to-send WhatsApp message. There is no cart checkout, no registration, and no payment step in the page itself — the store confirms the order conversationally.
+
+## Operating Context
+
+- Single static HTML file, no build step, no framework, no backend, no database.
+- Catalog, prices, and stock are mock data for this first pass; the structure must allow swapping the in-page array for a fetched data source later.
+- Sales are limited to the urbanización where the store is located; the page does not serve a wider delivery region.
+- Order handoff uses WhatsApp deep links (`wa.me`). Map sharing uses Google Maps links and an embedded map.
+- Currency is Venezuelan bolívars; the store identifies itself with a RIF.
+
+## Capabilities and Constraints
+
+- Product catalog with category filters, price per unit, and a stock state (available / low / sold out) shown through text and icon, not color alone.
+- Cart with quantity adjustment and a running total; adding to cart requires no personal data.
+- Two fulfillment modes: delivery within the urbanización, and pickup at the store.
+- One primary action that opens WhatsApp with the full order and a comprobante already written; the customer presses send.
+- Secondary action to download the comprobante as a PDF through the browser print dialog.
+- Address, RIF, and store identity visible on the page and shareable.
+- The comprobante is an order receipt, not a fiscal invoice; fiscal invoicing is out of scope and must not be implied.
+- Opening hours are 8:30 a.m. to 7:30 p.m. Payment details are currently fictitious placeholders supplied by the owner for testing and must be replaced with the real ones before the page is shared.
+
+## Brand Commitments
+
+- Name: Bodegón MYKS.
+- Logo asset: `myks-logo.png` (transparent background). `myks-logo.webp` is the earlier variant.
+- Language: Spanish (Venezuela).
+- Binding quality bar stated by the owner: elegant and professional, "looks like a $10,000 page".
+- Binding usability bar: an elderly person must be able to complete an order.
+- Binding constraint: the page must not read as AI-generated — no default AI typography pairing, no multi-color gradient headings.
+
+## Evidence on Hand
+
+- `mkys.html` — incumbent page. It is the visual anti-reference for this redesign, not a system to extend.
+- `myks-logo.png`, `myks-logo.webp` — logo assets.
+- No real product list, no prices, no photographs of the store or its goods. Testimonials, reviews, and claims of nationwide shipping must not be fabricated.
+
+## Product Principles
+
+1. One action completes the order; everything else is optional.
+2. Price and availability are visible before the customer commits to anything.
+3. The page must remain honest about what it is — a local store taking orders, not a national brand.
+4. Structure first: data lives in one place so a real catalog can replace the mock one without touching layout.
+5. Nothing on the page may require the customer to understand how it works.
+
+## Accessibility & Inclusion
+
+Elderly users are a stated primary audience. Minimum body text of 17px, WCAG AA contrast, touch targets of at least 48px, visible keyboard focus, and respect for `prefers-reduced-motion`.
