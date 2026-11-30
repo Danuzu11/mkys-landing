@@ -8,14 +8,41 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-/* --dist: probar el build de Astro (dist/) en vez del mkys.html original
-   --url <base>: probar un servidor ya levantado (p. ej. http://localhost:8080) */
-const ARG_URL = (() => { const i = process.argv.indexOf('--url'); return i > -1 ? process.argv[i + 1] : null; })();
-const SOLO_DIST = process.argv.includes('--dist') || !!ARG_URL;
+/* --dist            probar el build de Astro (dist/) en vez del mkys.html original
+   --url <base>      probar un servidor ya levantado (admite también --url=<base>)
+   Todo lo desconocido o incompleto termina con error: jamás se cae en silencio a
+   la corrida local y se publica un verde que no probó nada. */
+const ARGUMENTOS = process.argv.slice(2);
+
+function baseDeUrl(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--url' || a.startsWith('--url=')) {
+      const valor = a.startsWith('--url=') ? a.slice('--url='.length) : argv[i + 1];
+      if (!valor || valor.startsWith('-')) {
+        console.error('ERROR: --url necesita una base, p. ej. --url http://localhost:8080');
+        process.exit(2);
+      }
+      return valor;
+    }
+  }
+  return null;
+}
+
+for (const a of ARGUMENTOS) {
+  if (a.startsWith('--') && a !== '--dist' && !a.startsWith('--url')) {
+    console.error(`ERROR: bandera desconocida "${a}" (válidas: --dist, --url <base>)`);
+    process.exit(2);
+  }
+}
+
+const ARG_URL = baseDeUrl(ARGUMENTOS);
+const SOLO_DIST = ARGUMENTOS.includes('--dist') || !!ARG_URL;
 const SERVIDOR = SOLO_DIST ? path.join(ROOT, 'dist') : ROOT;
 const PAGINA = ARG_URL ? '' : (SOLO_DIST ? '' : 'mkys.html');
 const BASE = ARG_URL ? String(ARG_URL).replace(/\/+$/, '') : null;
 const REVIEW = path.join(ROOT, '.impeccable', 'review');
+console.log(`modo: ${BASE ? `url externa ${BASE}` : SOLO_DIST ? 'build dist/ local' : 'referencia mkys.html'}`);
 const results = [];
 function check(nombre, ok, extra) {
   results.push({ nombre, ok: !!ok });
