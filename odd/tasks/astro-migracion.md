@@ -34,6 +34,11 @@ Cada fase de este documento cierra con su propio commit Conventional Commit, con
 ### S7 — Sin optimización en la Fase 1
 No se agrega SSR en el HTML, ni API, ni webhook, ni `<ClientRouter/>`, ni reescritura de estilos. La optimización y la extensión se piden aparte.
 
+### S8 — Despliegue (VPS con Dokploy)
+
+El repositorio se sube a `https://github.com/Danuzu11/mkys-landing.git` y se despliega con Dokploy desde un `Dockerfile` multi-stage (build con `node:22-alpine`, runtime con `nginx:stable-alpine`, puerto 80). Ningún secreto va al repositorio ni al contexto de build: `.env*` está en `.gitignore` y en `.dockerignore`. La configuración que falta se inyecta en runtime (`docker/40-mkys-env.sh` → `/env.js`), así se cambia en Dokploy **sin reconstruir**.
+- Aceptación: `docker build` exitoso; el contenedor sirve la landing con el gate completo (47/47) y `/env.js` refleja las variables del entorno; el escaneo de secretos del árbol trackeado no arroja hallazgos.
+
 ## Tasks
 
 | ID | Spec | Ruta | Estado | Commit |
@@ -49,6 +54,7 @@ No se agrega SSR en el HTML, ni API, ni webhook, ni `<ClientRouter/>`, ni reescr
 | T8 | S3, S1 | inline | done | — valores estáticos de `CONFIG` renderizados en el build; `Donde`/`Pie` con su propio script |
 | T9 | S1 | inline | done | — verificación completa (ver E3) |
 | F2 | S5 | inline | pending | — |
+| T10 | S8 | inline | done | — Dockerfile + .dockerignore + `env.js` runtime + `DEPLOY.md` + rama `main` |
 
 Ruta justificada: todas las tareas son escritura de una unidad entendida en un árbol ya mapeado, con gate de regresión propio → escritura inline (sin trigger de delegación). Los estados se cierran con observación, nunca por intención.
 
@@ -89,4 +95,8 @@ Ruta justificada: todas las tareas son escritura de una unidad entendida en un �
 - **E8** (corrección, una sola tanda): `sincronizarGatillos()` en la isla `Pedido` vuelve a sincronizar todos los gatillos al abrir/cerrar; se suman **2 probes** al gate (`47/47`), se promueven a `test/` los dos gates que estaban en scratch (`coherencia-carrito.js`, `comparar-estilos.js`) y se añade `test:coherencia` / `test:estilos` a `package.json`.
 - **E9** (batería tras la corrección): `tsc` 0 · `verificar.js` **47/47** · `verificar.js --dist` **47/47** · `coherencia-carrito.js` **8/8** · `comparar-estilos.js` **0 diferencias** · build OK.
 - **E10** (desviación registrada): la Fase 1 queda en **dos commits** (`1533e08` + el `fix` de E8) en lugar de uno. El presupuesto de la fórmula "un commit por fase" cede ante la corrección que pidió el verificador: una corrección con su propio diff es más trazable que un amend silencioso.
+- **E11** (despliegue verificado, no sólo escrito): `docker build -t mkys-landing:verify .` → **exit 0** (build en `node:22-alpine`, runtime `nginx:stable-alpine`, puerto 80). Con el contenedor levantado y `-e PUBLIC_SUPABASE_URL=https://ejemplo.supabase.co`: `GET /` 200 con la etiqueta `/env.js`; `/env.js` devuelve `{"supabaseUrl":"https://ejemplo.supabase.co",...}` → la inyección en runtime funciona; las 8 referencias del HTML devuelven 200; el CSS responde `text/css`, las fuentes `font/woff2`; una ruta inexistente da 404 (sin SPA fallback); el log confirma `[mkys] env.js escrito`.
+- **E12** (gate de contenedor): `test/verificar.js` aprende `--url <base>` para probar un servidor ya levantado (su comportamiento por defecto no cambia). Resultado: **47/47 contra nginx en el contenedor**, además de 47/47 en la referencia y 47/47 en `--dist`.
+- **E13** (secretos): los 62 archivos trackeados pasan el escaneo por patrones (claves JWT, private keys, tokens de GitHub, AWS, contraseñas duras, URLs con credenciales) → **sin hallazgos**. `git check-ignore` confirma que `.env`, `.env.local` y `.env.production` quedan fuera del repo mientras `.env.example` queda incluido (negación `!.env.example`). `.dockerignore` repite la exclusión para que los secretos tampoco entren en el contexto de build ni en la imagen.
+- **E14** (rama): `master` → `main`, para que coincida con el default de GitHub y con lo que indica `DEPLOY.md`.
 - **P1** (riesgo conocido T3): los `<script>` de Astro son módulos diferidos → `DOMContentLoaded` ya disparó; usar guard de `readyState`.

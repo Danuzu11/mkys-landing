@@ -8,10 +8,13 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-/* --dist: probar el build de Astro (dist/) en vez del mkys.html original */
-const SOLO_DIST = process.argv.includes('--dist');
+/* --dist: probar el build de Astro (dist/) en vez del mkys.html original
+   --url <base>: probar un servidor ya levantado (p. ej. http://localhost:8080) */
+const ARG_URL = (() => { const i = process.argv.indexOf('--url'); return i > -1 ? process.argv[i + 1] : null; })();
+const SOLO_DIST = process.argv.includes('--dist') || !!ARG_URL;
 const SERVIDOR = SOLO_DIST ? path.join(ROOT, 'dist') : ROOT;
-const PAGINA = SOLO_DIST ? '' : 'mkys.html';
+const PAGINA = ARG_URL ? '' : (SOLO_DIST ? '' : 'mkys.html');
+const BASE = ARG_URL ? String(ARG_URL).replace(/\/+$/, '') : null;
 const REVIEW = path.join(ROOT, '.impeccable', 'review');
 const results = [];
 function check(nombre, ok, extra) {
@@ -36,8 +39,13 @@ const server = http.createServer((req, res) => {
 });
 
 (async () => {
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  let base;
+  if (BASE) {
+    base = BASE;                       /* servidor externo: ya levantado */
+  } else {
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    base = `http://127.0.0.1:${server.address().port}`;
+  }
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -308,7 +316,7 @@ const server = http.createServer((req, res) => {
   check('sin excepciones de JavaScript al final', errores.length === 0, errores.join(' | ') || 'ninguna');
 
   await browser.close();
-  server.close();
+  if (!BASE) server.close();
 
   const fallidos = results.filter(r => !r.ok);
   console.log('\n' + '='.repeat(60));

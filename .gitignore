@@ -19,3 +19,10 @@ Thumbs.db
 # Build de Astro (se genera con `npm run build`)
 dist/
 .astro/
+
+# Entornos y secretos: la conexión se configura en Dokploy, nunca en el repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key

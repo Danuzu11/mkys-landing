@@ -1,0 +1,18 @@
+# Contexto de build mínimo: sólo lo que Astro necesita para generar dist/.
+.git
+.github
+node_modules
+dist
+.astro
+
+# Secretos: jamás dentro de la imagen
+.env
+.env.*
+
+# Material de trabajo, verificación local y docs de la migración
+.impeccable
+odd
+test
+*.log
+Dockerfile
+.dockerignore
