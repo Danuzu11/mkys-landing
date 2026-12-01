@@ -1,70 +1,14 @@
 ---
-import '../styles/tokens.css';
-import '../styles/base.css';
-import '../styles/secciones.css';
-import '../styles/ui.css';
-import '../styles/movimiento.css';
-
-import Cargador from '../components/Cargador.astro';
-import Iconos from '../components/Iconos.astro';
-import Rotulo from '../components/Rotulo.astro';
-import Portada from '../components/Portada.astro';
-import Precios from '../components/Precios.astro';
-import Como from '../components/Como.astro';
-import Donde from '../components/Donde.astro';
-import Pedido from '../components/islas/Pedido';
-import Pie from '../components/Pie.astro';
+import Base from '../layouts/Base.astro';
+import Home from '../components/Home.astro';
+/* Al final: los ajustes de esta ruta ganan sobre los de ui.css */
+import '../styles/home.css';
 ---
-<!DOCTYPE html>
-<html lang="es-VE">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bodegón MYKS — Delivery en Don Perucho</title>
-<meta name="description" content="Bodegón MYKS en Av. Principal, Don Perucho. Carnes, víveres, fiambres, bebidas y limpieza. Pide por WhatsApp y te lo llevamos a la casa dentro de la urbanización, o lo retiras en el local.">
-<link rel="icon" href="myks-logo.png">
-
-<!-- Configuración en runtime (fuera del build); la escribe el contenedor al arrancar -->
-<script is:inline src="/env.js"></script>
-
-<script is:inline>
-/* Cargador de contenedor — se activa antes del primer pintado para que
-   no se vea la página por un instante. Si el script principal fallara,
-   el temporizador de rescate la igual abre igual: nunca queda tapada. */
-(function(){
-  if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  document.documentElement.classList.add("cargando");
-  window.__cargadorRescate = setTimeout(function(){
-    var h = document.documentElement;
-    h.classList.remove("cargando","f-destrabar","f-abriendo");
-    /* .panel no entra: nace con inert y hay que conservarlo */
-    ["header.rotulo","main","footer",".panel-gatillo",".comprobante"].forEach(function(s){
-      Array.prototype.forEach.call(document.querySelectorAll(s), function(el){ el.removeAttribute("inert"); });
-    });
-    var c = document.getElementById("cargador");
-    if(c && c.parentNode) c.parentNode.removeChild(c);
-  }, 8000);
-})();
-</script>
-</head>
-<body>
-<a class="saltar" href="#precios">Ir a los precios</a>
-
-<Cargador />
-<Iconos />
-<Rotulo />
-
-<main id="inicio">
-  <Portada />
-  <Precios />
-  <Como />
-  <Donde />
-</main>
-
-<Pedido client:load />
-<Pie />
-
-<!-- Comprobante: sólo lo escribe la isla del pedido, nunca Preact -->
-<div class="comprobante" id="comprobante" aria-hidden="true"></div>
-</body>
-</html>
+<Base
+  titulo="Bodegón MYKS — Delivery en Don Perucho"
+  descripcion="Bodegón MYKS en Av. Principal, Don Perucho. Carnes, víveres, fiambres, bebidas y limpieza. Pide por WhatsApp y te lo llevamos a la casa dentro de la urbanización, o lo retiras en el local."
+>
+  <main id="inicio">
+    <Home />
+  </main>
+</Base>

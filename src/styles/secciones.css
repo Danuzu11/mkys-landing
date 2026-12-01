@@ -6,7 +6,7 @@
   background:var(--tinta);
   background-image:var(--grano);
   color:var(--papel);
-  border-bottom:3px solid var(--sello);
+  border-bottom:var(--rotulo-regla) solid var(--sello);
   padding-inline:20px;
 }
 .rotulo-int{

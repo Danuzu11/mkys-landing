@@ -1,0 +1,63 @@
+---
+---
+<!-- ===================== HOME ===================== -->
+<section class="home" aria-labelledby="tit-home">
+  <video
+    class="home-video"
+    id="homeVideo"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="metadata"
+    aria-hidden="true"
+  >
+    <source src="/videos/myks-hero.mp4" type="video/mp4">
+  </video>
+  <div class="home-velo" aria-hidden="true"></div>
+
+  <div class="envoltorio home-caja">
+    <h1 id="tit-home">Pide tus víveres y te los llevamos a la casa.</h1>
+    <p class="home-sub">
+      Bodegón MYKS está en Av. Principal, Don Perucho. Carnes, víveres, fiambres,
+      bebidas y artículos de limpieza. Eliges acá, nos envías el pedido y te lo
+      entregamos dentro de la urbanización — o lo retiras en el local.
+    </p>
+    <div class="acciones">
+      <a class="btn btn-primario" href="/tienda/#precios">
+        Ver precios del día
+        <svg aria-hidden="true"><use href="#i-flecha"/></svg>
+      </a>
+      <a class="btn btn-contorno" href="/tienda/#como">Cómo funciona</a>
+    </div>
+  </div>
+
+  <a class="home-riel" href="/tienda/">
+    <span class="home-riel-cats">Carnes · Víveres · Fiambres · Bebidas · Limpieza</span>
+    <span class="home-riel-cta">
+      Ver la tienda
+      <svg aria-hidden="true"><use href="#i-flecha"/></svg>
+    </span>
+  </a>
+</section>
+
+<script>
+  /* El vídeo es decorativo: se detiene si la pestaña no está a la vista o si
+     el usuario pidió movimiento reducido. Sin vídeo queda el campo de tinta
+     con grano, que es el mismo fondo del resto de la casa. */
+  (function () {
+    var v = document.getElementById('homeVideo');
+    if (!v) return;
+    var reducido = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var sincronizar = function () {
+      if (reducido.matches || document.hidden) { v.pause(); return; }
+      var p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    };
+    if (typeof reducido.addEventListener === 'function') {
+      reducido.addEventListener('change', sincronizar);
+    }
+    document.addEventListener('visibilitychange', sincronizar);
+    sincronizar();
+  })();
+</script>

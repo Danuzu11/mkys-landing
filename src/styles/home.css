@@ -1,0 +1,106 @@
+/* ============================================================
+   Home — portada con vídeo de fondo
+
+   El vídeo se atenúa en dos capas: filtro sobre el propio vídeo
+   (grayscale + brightness) y velo de tinta encima. El velo nunca
+   baja de alpha .72 en la zona donde vive el texto: aunque el
+   filtro no se aplicara y el píxel más claro del vídeo fuera
+   blanco puro, el resultado da ≥4.7:1 contra --papel, que es
+   el contraste AA mínimo. Ese .72 es un contrato, no una tanda.
+   ============================================================ */
+.home{
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  flex-direction:column;
+  min-height:calc(100vh - var(--barra) - var(--rotulo-regla));
+  min-height:calc(100svh - var(--barra) - var(--rotulo-regla));
+  padding:0 20px;
+  background:var(--tinta);
+  background-image:var(--grano);
+  overflow:hidden;
+}
+
+.home-video{
+  position:absolute;inset:0;z-index:-2;
+  width:100%;height:100%;object-fit:cover;
+  filter:grayscale(.7) contrast(.95) brightness(.72);
+}
+
+.home-velo{
+  position:absolute;inset:0;z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(180deg,
+    rgba(26,24,21,.84) 0%,
+    rgba(26,24,21,.72) 42%,
+    rgba(26,24,21,.76) 72%,
+    rgba(26,24,21,.88) 100%);
+}
+
+.home-caja{
+  margin-block:auto;
+  padding:clamp(56px,9vh,104px) 0 clamp(40px,7vh,72px);
+}
+.home h1{
+  color:var(--papel-alto);
+  max-width:17ch;
+}
+.home-sub{
+  color:var(--papel);
+  font-size:clamp(1.0625rem,1.6vw,1.3125rem);
+  max-width:54ch;
+  margin-bottom:32px;
+}
+
+/* El contorno de tinta no se lee sobre el vídeo: se invierte aquí,
+   y sólo aquí — la tienda conserva su botón de contorno original. */
+.home .btn-contorno{border-color:var(--papel);color:var(--papel-alto);}
+.home .btn-contorno:hover{background:var(--papel);color:var(--tinta);}
+
+/* ============================================================
+   Franja puente: el papel de la tienda asomando al pie del vídeo
+   ============================================================ */
+.home-riel{
+  position:relative;z-index:1;
+  margin-top:auto;
+  margin-inline:-20px;
+  width:calc(100% + 40px);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:6px 24px;
+  padding:18px max(20px, calc((100% - 1180px) / 2));
+  background:var(--papel);
+  background-image:var(--grano);
+  color:var(--tinta);
+  text-decoration:none;
+  font-weight:700;font-size:1rem;
+  letter-spacing:.05em;text-transform:uppercase;
+  transition:background .18s ease;
+}
+.home-riel:hover{background:var(--papel-alto);}
+.home-riel-cta{
+  display:inline-flex;align-items:center;gap:9px;
+  color:var(--sello-hondo);
+}
+@media (prefers-reduced-motion:no-preference){
+  .home-riel-cta svg{transition:transform .18s ease;}
+  .home-riel:hover .home-riel-cta svg{transform:translateX(5px);}
+}
+
+/* Sin movimiento reducido no hay vídeo que mostrar: queda el campo
+   de tinta con grano, que es el mismo fondo del resto de la casa. */
+@media (prefers-reduced-motion:reduce){
+  .home-video{display:none;}
+}
+
+@media (max-width:640px){
+  .home-riel{
+    justify-content:flex-start;
+    font-size:.9375rem;
+    padding-block:16px;
+  }
+}
+
+/* En el home no se agrega nada al carrito: el gatillo flotante quedaba
+   encima de la acción de la franja. El rótulo conserva la entrada al
+   pedido, así que no se pierde ningún acceso. */
+.panel-gatillo{display:none;}

@@ -11,7 +11,7 @@ const tipos = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]);
-  const archivo = path.join(RAIZ, rel === '/' ? 'index.html' : rel);
+  const archivo = path.join(RAIZ, rel === '/' ? 'tienda/index.html' : rel);
   fs.readFile(archivo, (err, data) => {
     if (err) { res.statusCode = 404; res.end('no'); return; }
     res.setHeader('Content-Type', tipos[path.extname(archivo).toLowerCase()] || 'application/octet-stream');

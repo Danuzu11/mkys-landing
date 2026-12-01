@@ -44,8 +44,10 @@ const PROPIEDADES = [
 const CAJAS = ['.rotulo', '.portada h1', '.etiqueta', '.filtro', 'footer', '.btn-primario'];
 
 (async () => {
+  /* El build de Astro sirve la tienda en dist/tienda/index.html; el home con
+     vídeo vive en la raíz y no se compara contra el mkys.html original. */
   const s1 = servidor(`${PROY}`, 'mkys.html');
-  const s2 = servidor(`${PROY}/dist`, 'index.html');
+  const s2 = servidor(`${PROY}/dist`, 'tienda/index.html');
   await new Promise(r => s1.listen(0, '127.0.0.1', r));
   await new Promise(r => s2.listen(0, '127.0.0.1', r));
   const u1 = `http://127.0.0.1:${s1.address().port}/mkys.html`;

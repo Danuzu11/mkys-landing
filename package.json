@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/verificar.js",
     "test:dist": "node test/verificar.js --dist",
+    "test:home": "node test/verificar-home.js",
     "test:coherencia": "node test/coherencia-carrito.js",
     "test:estilos": "node test/comparar-estilos.js"
   },

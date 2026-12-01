@@ -39,7 +39,9 @@ for (const a of ARGUMENTOS) {
 const ARG_URL = baseDeUrl(ARGUMENTOS);
 const SOLO_DIST = ARGUMENTOS.includes('--dist') || !!ARG_URL;
 const SERVIDOR = SOLO_DIST ? path.join(ROOT, 'dist') : ROOT;
-const PAGINA = ARG_URL ? '' : (SOLO_DIST ? '' : 'mkys.html');
+/* La tienda vive en /tienda/ desde la creación del home con vídeo:
+   los modos dist y url prueban esa ruta, no la raíz. */
+const PAGINA = ARG_URL ? 'tienda/index.html' : (SOLO_DIST ? 'tienda/index.html' : 'mkys.html');
 const BASE = ARG_URL ? String(ARG_URL).replace(/\/+$/, '') : null;
 const REVIEW = path.join(ROOT, '.impeccable', 'review');
 console.log(`modo: ${BASE ? `url externa ${BASE}` : SOLO_DIST ? 'build dist/ local' : 'referencia mkys.html'}`);

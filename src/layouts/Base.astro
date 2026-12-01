@@ -1,0 +1,54 @@
+---
+/* Shell común de las dos rutas: head, rótulo fijo, isla del pedido y pie.
+   El cargador de puertas es opt-in (sólo la tienda lo usa). */
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/secciones.css';
+import '../styles/ui.css';
+import '../styles/movimiento.css';
+
+import Cargador from '../components/Cargador.astro';
+import Iconos from '../components/Iconos.astro';
+import Rotulo from '../components/Rotulo.astro';
+import Pedido from '../components/islas/Pedido';
+import Pie from '../components/Pie.astro';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  cargador?: boolean;
+}
+
+const { titulo, descripcion, cargador = false } = Astro.props;
+---
+<!DOCTYPE html>
+<html lang="es-VE">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{titulo}</title>
+<meta name="description" content={descripcion}>
+<link rel="icon" href="/myks-logo.png">
+
+<!-- Configuración en runtime (fuera del build); la escribe el contenedor al arrancar -->
+<script is:inline src="/env.js"></script>
+
+<!-- Slot para el script previo al primer pintado que sólo necesita una ruta -->
+<slot name="head" />
+</head>
+<body>
+<a class="saltar" href="/tienda/#precios">Ir a los precios</a>
+
+{cargador && <Cargador />}
+<Iconos />
+<Rotulo />
+
+<slot />
+
+<Pedido client:load />
+<Pie />
+
+<!-- Comprobante: sólo lo escribe la isla del pedido, nunca Preact -->
+<div class="comprobante" id="comprobante" aria-hidden="true"></div>
+</body>
+</html>
