@@ -1,12 +1,17 @@
 /* ============================================================
-   Rótulo superior (banda pintada, fija)
+   Rótulo superior (navbar glass, fija)
+   Papel alto translúcido + desenfoque del contenido por debajo: la
+   barra se lee como vidrio sobre la página, no como banda pintada.
+   La alfa .72 sobre el papel de la página deja el texto de tinta por
+   encima de 7:1 en el peor caso (contenido oscuro desenfocado atrás).
    ============================================================ */
 .rotulo{
   position:sticky;top:0;z-index:60;
-  background:var(--tinta);
-  background-image:var(--grano);
-  color:var(--papel);
-  border-bottom:var(--rotulo-regla) solid var(--sello);
+  background:rgba(255,255,255,.80);
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);
+  backdrop-filter:blur(14px) saturate(1.3);
+  color:var(--tinta);
+  border-bottom:var(--rotulo-regla) solid var(--verde-accion);
   padding-inline:20px;
 }
 .rotulo-int{
@@ -15,11 +20,14 @@
   display:flex;align-items:center;gap:18px;
 }
 .marca{display:flex;align-items:center;gap:12px;text-decoration:none;flex:none;}
+/* El logo no lleva chip ni recorte circular: el PNG trae sus esquinas
+   transparentes y su propio óvalo con su anillo verde, así que sobre el
+   vídeo oscuro destaca solo y sobre el blanco se define por su borde.
+   Cualquier fondo o anillo puesto aquí se leía como un disco suelto
+   pegado al lado del logotipo. Se respeta la proporción real (1024x707). */
 .marca img{
-  width:52px;height:52px;object-fit:contain;
-  background:var(--papel-alto);
-  border-radius:50%;padding:4px;
-  box-shadow:0 0 0 2px rgba(237,229,214,.4);
+  width:auto;height:44px;object-fit:contain;
+  filter:drop-shadow(0 1px 2px rgba(26,24,21,.25));
 }
 .marca-nom{
   font-family:var(--cuerpo);font-weight:700;font-size:1.15rem;
@@ -28,7 +36,7 @@
 .marca-dir{
   display:block;font-family:var(--cuerpo);font-weight:400;
   font-size:.8125rem;letter-spacing:.02em;text-transform:none;
-  color:var(--papel-bajo);margin-top:4px;
+  color:var(--tinta-media);margin-top:4px;
 }
 .rotulo-nav{display:flex;gap:6px;margin-left:auto;align-items:center;}
 .rotulo-nav a,.rotulo-nav button{
@@ -36,18 +44,61 @@
   padding:12px 14px;border-radius:4px;min-height:48px;
   display:inline-flex;align-items:center;
 }
-.rotulo-nav a:hover,.rotulo-nav button:hover{background:rgba(237,229,214,.12);}
+.rotulo-nav a:hover,.rotulo-nav button:hover{background:rgba(26,24,21,.08);}
+
+/* ============================================================
+   Rótulo sobre el vídeo (home): barra transparente y las secciones
+   en un pill de cristal oscuro flotando sobre la portada. El CTA no
+   se repite acá — vive en la oferta de abajo, como en la referencia.
+   ============================================================ */
+.rotulo--film{
+  background:transparent;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  border-bottom:none;
+  color:var(--verde-suave);
+  transition:background .2s ease,backdrop-filter .2s ease;
+}
+/* Sólo cuando la portada ya no está en pantalla: mientras se ve el
+   vídeo el rótulo queda limpio, y en cuanto aparecen las secciones
+   gana velo para que el contenido no se cuele por detrás. */
+.rotulo--film.rodando{
+  background:rgba(26,24,21,.86);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(156,232,174,.28);
+}
+.rotulo--film .rotulo-int{
+  display:grid;grid-template-columns:1fr auto 1fr;
+}
+.rotulo--film .marca{justify-self:start;}
+.rotulo--film .marca-dir{color:var(--verde-bajo);}
+.rotulo--film .rotulo-nav{
+  justify-self:center;margin-left:0;
+  gap:2px;padding:6px;
+  background:rgba(26,24,21,.45);
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+  border:1px solid rgba(156,232,174,.28);
+  border-radius:999px;
+}
+.rotulo--film .rotulo-nav a{
+  color:var(--verde-suave);
+  padding:10px 16px;min-height:44px;
+  border-radius:999px;
+}
+.rotulo--film .rotulo-nav a:hover{background:rgba(156,232,174,.16);}
 .pedido-btn{
   display:inline-flex;align-items:center;gap:10px;
-  background:var(--sello);color:#fff;
+  background:var(--verde-accion);color:#fff;
   font-weight:700;font-size:1rem;
   padding:0 20px;min-height:52px;border-radius:4px;
   text-decoration:none;flex:none;
   transition:background .18s ease;
 }
-.pedido-btn:hover{background:var(--sello-hondo);}
+.pedido-btn:hover{background:var(--verde);}
 .pedido-btn .cuenta{
-  background:#fff;color:var(--sello);
+  background:#fff;color:var(--verde-accion);
   font-family:var(--cuerpo);font-weight:700;font-size:1rem;
   min-width:26px;height:26px;border-radius:3px;
   display:inline-flex;align-items:center;justify-content:center;
@@ -56,6 +107,7 @@
 .pedido-btn.vacio .cuenta{background:rgba(255,255,255,.3);color:var(--tinta);}
 @media (max-width:860px){
   .rotulo-nav a,.rotulo-nav button{display:none;}
+  .rotulo--film .rotulo-nav{display:none;}
   .marca-dir{display:none;}
   .rotulo-int{gap:10px;}
   .marca{flex:0 1 auto;min-width:0;}
@@ -63,11 +115,16 @@
     display:block;min-width:0;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
+  /* En el home no hay botón ni enlaces que pelear por el ancho: el
+     nombre de la marca entra completo, sin cortar. */
+  .rotulo--film .marca-nom{overflow:visible;text-overflow:clip;}
   .pedido-btn{padding:0 14px;gap:8px;font-size:.9375rem;}
 }
 @media (max-width:460px){
   .marca-nom{font-size:.9375rem;}
-  .marca img{width:36px;height:36px;}
+  /* Escala por alto, como la regla base: fijar un ancho cuadrado
+     recortaría el óvalo (1024x707) dentro de una caja de 36x36. */
+  .marca img{height:34px;}
   .marca{gap:9px;}
   .pedido-btn{padding:0 12px;font-size:.9375rem;}
 }
@@ -80,7 +137,7 @@
   border:2px solid var(--tinta);
   outline:1px solid var(--tinta);
   outline-offset:5px;
-  background:var(--papel-alto);
+  background:var(--verde-alto);
   background-image:var(--grano);
   padding:34px;
   position:relative;
@@ -108,7 +165,7 @@ h1{
 .ubicacion strong{font-weight:700;}
 .ubicacion a{
   display:inline-flex;align-items:center;gap:7px;
-  font-weight:700;color:var(--sello-hondo);
+  font-weight:700;color:var(--verde);
   text-underline-offset:4px;min-height:48px;
 }
 .acciones{display:flex;flex-wrap:wrap;gap:14px;}
@@ -120,10 +177,10 @@ h1{
   text-decoration:none;text-align:center;
   transition:background .18s ease,color .18s ease,border-color .18s ease;
 }
-.btn-primario{background:var(--sello);color:#fff;}
-.btn-primario:hover{background:var(--sello-hondo);}
+.btn-primario{background:var(--verde-accion);color:#fff;}
+.btn-primario:hover{background:var(--verde);}
 .btn-contorno{border:2px solid var(--tinta);color:var(--tinta);background:transparent;}
-.btn-contorno:hover{background:var(--tinta);color:var(--papel);}
+.btn-contorno:hover{background:var(--tinta);color:var(--verde-suave);}
 .btn-ancho{width:100%;}
 
 /* ============================================================
@@ -147,17 +204,57 @@ h2{
 .precios{padding-top:clamp(40px,6vw,64px);}
 .nota-ejemplo{
   display:flex;gap:12px;align-items:flex-start;
-  background:var(--papel-bajo);
-  border-left:3px solid var(--sello);
+  background:var(--verde-bajo);
+  border-left:3px solid var(--verde);
   padding:14px 18px;font-size:1rem;color:var(--tinta-media);
   max-width:70ch;margin-bottom:34px;
 }
-.nota-ejemplo svg{margin-top:3px;color:var(--sello-hondo);}
+.nota-ejemplo svg{margin-top:3px;color:var(--verde);}
 
 .riel{
   border-top:3px solid var(--tinta);
   border-bottom:2px dashed var(--linea);
   padding-bottom:8px;
+}
+
+/* --- Buscador: se filtra al escribir, sin botón de enviar --- */
+.buscador{
+  position:relative;
+  display:flex;align-items:center;
+  margin-top:26px;
+}
+.buscador > svg{
+  position:absolute;left:16px;
+  width:20px;height:20px;
+  color:var(--tinta-media);
+  pointer-events:none;
+}
+.buscador-campo{
+  width:100%;min-height:56px;
+  padding:12px 108px 12px 48px;
+  background:var(--blanco);
+  border:2px solid var(--tinta);
+  border-radius:4px;
+  font-size:1.0625rem;
+  color:var(--tinta);
+}
+.buscador-campo::placeholder{color:var(--tinta-media);opacity:1;}
+.buscador-campo::-webkit-search-cancel-button{-webkit-appearance:none;}
+.buscador-limpiar{
+  position:absolute;right:8px;
+  min-height:40px;padding:0 14px;
+  border-radius:3px;
+  background:var(--verde-suave);
+  border:1px solid var(--linea);
+  font-size:.9375rem;font-weight:700;
+  color:var(--verde);
+}
+.buscador-limpiar:hover{background:var(--verde-bajo);}
+
+.resultado-n{
+  font-size:.9375rem;font-weight:700;
+  color:var(--tinta-media);
+  margin:-18px 0 18px;
 }
 
 .filtros{
@@ -172,24 +269,30 @@ h2{
   transition:background .16s ease,color .16s ease;
 }
 .filtro:hover{background:rgba(26,24,21,.09);}
-.filtro[aria-pressed="true"]{background:var(--tinta);color:var(--papel);}
+.filtro[aria-pressed="true"]{background:var(--tinta);color:var(--verde-suave);}
 
+/* Todas las tarjetas miden lo mismo: sin desfasaje por columna y
+   estiradas al alto de la fila. grid-auto-rows:1fr iguala TAMBIÉN
+   entre filas — sin eso, una fila con ticket agotado (sin control de
+   monto) quedaba 56px más baja que la anterior y la grilla se
+   tambaleaba. El hueco lo absorbe .agregar con margin-top:auto. */
 .etiquetas{
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(min(268px,100%),1fr));
-  gap:30px 26px;
-  align-items:start;
-}
-@media (min-width:940px){
-  .etiquetas > *:nth-child(even){margin-top:30px;}
+  grid-auto-rows:1fr;
+  gap:26px;
+  align-items:stretch;
 }
 
-/* --- Etiqueta de precio troquelada --- */
+/* --- Etiqueta de precio troquelada ---
+   Blanco puro sobre la página verde: es lo que hace que el ticket
+   salte. Borde verde en vez de gris para que lea como marca. */
 .etiqueta{
-  background:var(--papel-alto);
+  height:100%;
+  background:var(--blanco);
   background-image:var(--grano);
   border:1px solid var(--linea);
-  box-shadow:0 3px 10px rgba(26,24,21,.14);
+  box-shadow:0 3px 14px rgba(22,107,51,.10);
   padding:0 22px 22px;
   position:relative;
   display:flex;flex-direction:column;
@@ -197,12 +300,13 @@ h2{
 }
 .etiqueta:hover{
   transform:translateY(-3px);
-  box-shadow:0 8px 20px rgba(26,24,21,.2);
+  box-shadow:0 10px 26px rgba(22,107,51,.16);
 }
+/* El troquel es un agujero: lo que se ve por él es el mostrador. */
 .troquel{
   width:22px;height:22px;border-radius:50%;
-  background:var(--papel);
-  box-shadow:inset 0 2px 4px rgba(26,24,21,.45);
+  background:var(--verde-suave);
+  box-shadow:inset 0 2px 4px rgba(22,107,51,.35);
   border:1px solid var(--linea);
   margin:16px auto 0;
 }
@@ -230,7 +334,7 @@ h2{
   font-family:var(--display);font-weight:800;
   font-size:clamp(2rem,3.4vw,2.7rem);
   line-height:1;letter-spacing:-.03em;
-  color:var(--sello-hondo);
+  color:var(--verde);
   font-variant-numeric:tabular-nums;
   margin-bottom:6px;
 }
@@ -252,31 +356,31 @@ h2{
   transition:background .15s ease,color .15s ease;
 }
 .monto-modos button:hover{background:rgba(26,24,21,.09);}
-.monto-modos button[aria-pressed="true"]{background:var(--tinta);color:var(--papel);}
+.monto-modos button[aria-pressed="true"]{background:var(--tinta);color:var(--verde-suave);}
 .monto-fila{display:flex;gap:8px;align-items:stretch;min-width:0;}
 .monto-fila .ctrl{flex:none;}
 .monto-campo{
   flex:1;min-width:0;min-height:48px;
   border:2px solid var(--tinta);border-radius:4px;
-  background:var(--papel);color:var(--tinta);
+  background:var(--verde-suave);color:var(--tinta);
   text-align:center;font-family:var(--cuerpo);font-weight:700;
   font-size:1.125rem;font-variant-numeric:tabular-nums;
   -moz-appearance:textfield;appearance:textfield;
 }
 .monto-campo::-webkit-outer-spin-button,
 .monto-campo::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
-.monto-campo[aria-invalid="true"]{border-color:var(--sello);background:#FBEEEB;}
+.monto-campo[aria-invalid="true"]{border-color:var(--alerta);background:#FBEEEB;}
 .monto-unidad{
   flex:none;display:inline-flex;align-items:center;
   padding:0 12px;min-height:48px;
   border:2px solid var(--tinta);border-radius:4px;
-  background:var(--tinta);color:var(--papel);
+  background:var(--tinta);color:var(--verde-suave);
   font-weight:700;font-size:1rem;white-space:nowrap;
 }
 .monto-ayuda{
   font-size:.9375rem;color:var(--tinta-media);margin-top:8px;
 }
-.monto-ayuda[data-estado="error"]{color:var(--sello-hondo);font-weight:700;}
+.monto-ayuda[data-estado="error"]{color:var(--alerta-hondo);font-weight:700;}
 .stock{
   display:inline-flex;align-items:center;gap:7px;
   font-size:.9375rem;font-weight:700;
@@ -284,28 +388,81 @@ h2{
 }
 .stock svg{width:1.05em;height:1.05em;}
 .stock.disponible{color:var(--tinta-media);}
-.stock.ultimas{color:var(--sello-hondo);}
+/* Últimas unidades: semántica de alerta, no de marca. Sigue en rojo
+   para que el verde no se diluya en estados que no son acción. */
+.stock.ultimas{color:var(--alerta-hondo);}
 .stock.agotado{color:var(--tinta-media);}
-.etiqueta.agotada{opacity:.72;}
-.etiqueta.agotada .et-precio{color:var(--tinta-media);}
+
+/* --- Agotado ---
+   El ticket se apaga a gris pero MANTIENE el alto de los demás: la
+   grilla no se puede desbalancear por un producto sin existencias.
+   Se apagan los colores uno por uno en vez de bajar la opacidad de
+   la tarjeta entera, porque el sello AGOTADO va encima y necesita
+   salirse del gris. */
+.etiqueta.agotada{
+  background:#F1F3F2;
+  box-shadow:none;
+}
+.etiqueta.agotada:hover{transform:none;box-shadow:none;}
+.etiqueta.agotada .et-cat{color:#5A615C;}
+.etiqueta.agotada .et-nom{color:#5A615C;}
+.etiqueta.agotada .et-unitario{color:#616863;}
+.etiqueta.agotada .et-precio{color:#616863;}
+.etiqueta.agotada .et-precio small{color:#616863;}
+.etiqueta.agotada .stock{color:#616863;}
+.etiqueta.agotada .troquel{
+  background:#E4E7E5;
+  box-shadow:inset 0 2px 4px rgba(26,24,21,.28);
+}
+
+/* Sello diagonal tipo goma. Va EN EL FLUJO, en el hueco que deja el
+   control de monto — así no tapa el precio ni el stock y la tarjeta
+   sigue midiendo lo mismo. La rotación es sólo visual: la caja sigue
+   ocupando su alto, que es lo que mantiene la fila pareja. */
+.sello-agotado{
+  display:block;
+  width:max-content;
+  margin:16px auto 14px;
+  font-family:var(--cuerpo);font-weight:700;
+  font-size:1.375rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--alerta);
+  border:3px solid var(--alerta);
+  border-radius:3px;
+  padding:6px 18px;
+  background:rgba(255,255,255,.72);
+  transform:rotate(-13deg);
+  pointer-events:none;
+  white-space:nowrap;
+}
 
 .agregar{
   margin-top:auto;
   min-height:52px;width:100%;
-  background:var(--tinta);color:var(--papel);
+  background:var(--tinta);color:var(--verde-suave);
   font-weight:700;font-size:1.0625rem;border-radius:4px;
   display:inline-flex;align-items:center;justify-content:center;gap:9px;
   transition:background .16s ease;
 }
-.agregar:hover{background:var(--sello);}
-.agregar[disabled]{background:transparent;border:2px dashed var(--linea);color:var(--tinta-media);cursor:not-allowed;}
+/* El hover habla el mismo idioma que el resto de las acciones. El
+   reposo queda en tinta: 16 botones verdes en la grilla dispararían
+   el acento mucho más allá del 10% de la proporción. */
+.agregar:hover{background:var(--verde-accion);}
+/* "Sin existencias" conserva el alto y la forma del botón normal: sólo
+   cambia el relleno. Un borde punteado más fino desalineaba la fila. */
+.agregar[disabled]{
+  background:#5A615C;color:#F1F3F2;
+  cursor:not-allowed;
+}
+.agregar[disabled]:hover{background:#5A615C;}
 
-/* momento autenticado: el sello */
+/* momento autenticado: el sello. Verde porque es una confirmación de
+   éxito, no una alerta — y el sello es una de las dos cosas en las que
+   el acento se gasta. Sobre el ticket blanco da 6.6:1. */
 .sello-marca{
   position:absolute;top:44px;right:14px;
   font-family:var(--cuerpo);font-weight:700;
   font-size:.9375rem;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--sello);border:2.5px solid var(--sello);
+  color:var(--verde);border:2.5px solid var(--verde);
   padding:5px 10px;border-radius:3px;
   transform:rotate(-11deg);
   pointer-events:none;opacity:0;
@@ -322,5 +479,3 @@ h2{
   75%{opacity:1;}
   100%{opacity:0;transform:rotate(-11deg) scale(1);}
 }
-
-/* ============================================================

@@ -4,13 +4,15 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
+const RAIZ = path.join(ROOT, 'dist');
 const server = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url.split('?')[0]);
-  const file = path.join(ROOT, rel === '/' ? 'mkys.html' : rel);
+  let rel = decodeURIComponent(req.url.split('?')[0]);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const file = path.join(RAIZ, rel);
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; res.end('x'); return; }
     const ext = path.extname(file).toLowerCase();
-    const t = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+    const t = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
     res.setHeader('Content-Type', t[ext] || 'application/octet-stream');
     res.end(data);
   });
@@ -21,7 +23,7 @@ const server = http.createServer((req, res) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`${base}/mkys.html`, { waitUntil: 'load' });
+  await page.goto(`${base}/tienda/`, { waitUntil: 'load' });
   await page.waitForTimeout(500);
 
   const out = await page.evaluate(() => {

@@ -10,18 +10,45 @@
 @font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/atkinson-hyperlegible-700-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;}
 
 /* ============================================================
-   Tokens — mundo "Rótulo de almacén"
+   Paleta 60-30-10 — tomada del logo
+   ------------------------------------------------------------
+   60%  --blanco       fondo de página (tienda)
+   30%  --verde-suave  tickets, paneles, glass de la navbar
+   10%  --verde*       precios, botones, reglas, foco
+
+   El beige se retiró: no existía en el logo y la página leía como
+   hecha con Paint. Los tres verdes de superficie salen del mismo
+   hue del logo (muestreado del PNG: esmeralda #108040, cartuza
+   #90C020, oro #F0D030); el oro queda excluido del sistema porque
+   da 1.53:1 sobre blanco — vive sólo dentro del PNG.
+
+   Sobre oscuro no se usa --verde (2.69:1 contra --tinta): ahí manda
+   --verde-luz. Todo par verificado AA:
+     tinta/blanco 17.7 · tinta/suave 16.0 · tinta/bajo 14.3
+     verde/suave 5.9  · verde/blanco 6.6   · verde/bajo 5.3
+     blanco sobre --verde-accion 5.0 · --verde-luz sobre tinta 12.3
+
+   --alerta queda sólo para semántica: errores, "últimas unidades",
+   "quitar" y el sello AGOTADO.
    ============================================================ */
 :root{
-  --papel:#E3D5B8;
-  --papel-alto:#F2EAD6;
-  --papel-bajo:#D2C09B;
+  --blanco:#FFFFFF;
+  --verde-suave:#EAF6EF;
+  --verde-alto:#F5FBF7;
+  --verde-bajo:#D6ECDF;
+
   --tinta:#1A1815;
   --tinta-media:#4A453D;
-  --sello:#C2321F;
-  --sello-hondo:#A82A19;
-  --linea:rgba(26,24,21,.24);
-  --linea-suave:rgba(26,24,21,.13);
+
+  --verde:#166B33;
+  --verde-accion:#17803F;
+  --verde-luz:#9CE8AE;
+
+  --alerta:#C2321F;
+  --alerta-hondo:#A82A19;
+
+  --linea:rgba(22,107,51,.22);
+  --linea-suave:rgba(22,107,51,.12);
 
   --display:'Anton',system-ui,sans-serif;
   --cuerpo:'Atkinson Hyperlegible',system-ui,sans-serif;
@@ -29,6 +56,6 @@
   --grano:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
 
   --barra:76px;
-  /* Regla inferior del rótulo: la altura real del cabecera es barra + esta. */
+  /* Regla inferior del rótulo: la altura real de la cabecera es barra + esta. */
   --rotulo-regla:3px;
 }

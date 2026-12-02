@@ -1,4 +1,4 @@
-/* Verificación funcional de mkys.html con Playwright.
+/* Verificación funcional del build de Astro (dist/) con Playwright.
    Levanta un servidor estático mínimo, maneja la página y comprueba el
    flujo de compra por kilo / por monto, el panel lateral y el pedido.
    Flujo real: agregar todo con el panel cerrado -> abrir -> revisar -> enviar. */
@@ -8,8 +8,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-/* --dist            probar el build de Astro (dist/) en vez del mkys.html original
-   --url <base>      probar un servidor ya levantado (admite también --url=<base>)
+/* --url <base>      probar un servidor ya levantado (admite también --url=<base>)
    Todo lo desconocido o incompleto termina con error: jamás se cae en silencio a
    la corrida local y se publica un verde que no probó nada. */
 const ARGUMENTOS = process.argv.slice(2);
@@ -30,21 +29,20 @@ function baseDeUrl(argv) {
 }
 
 for (const a of ARGUMENTOS) {
-  if (a.startsWith('--') && a !== '--dist' && !a.startsWith('--url')) {
-    console.error(`ERROR: bandera desconocida "${a}" (válidas: --dist, --url <base>)`);
+  if (a.startsWith('--') && !a.startsWith('--url')) {
+    console.error(`ERROR: bandera desconocida "${a}" (válida: --url <base>)`);
     process.exit(2);
   }
 }
 
 const ARG_URL = baseDeUrl(ARGUMENTOS);
-const SOLO_DIST = ARGUMENTOS.includes('--dist') || !!ARG_URL;
-const SERVIDOR = SOLO_DIST ? path.join(ROOT, 'dist') : ROOT;
+const SERVIDOR = path.join(ROOT, 'dist');
 /* La tienda vive en /tienda/ desde la creación del home con vídeo:
-   los modos dist y url prueban esa ruta, no la raíz. */
-const PAGINA = ARG_URL ? 'tienda/index.html' : (SOLO_DIST ? 'tienda/index.html' : 'mkys.html');
+   el build se prueba en esa ruta, no en la raíz. */
+const PAGINA = 'tienda/index.html';
 const BASE = ARG_URL ? String(ARG_URL).replace(/\/+$/, '') : null;
 const REVIEW = path.join(ROOT, '.impeccable', 'review');
-console.log(`modo: ${BASE ? `url externa ${BASE}` : SOLO_DIST ? 'build dist/ local' : 'referencia mkys.html'}`);
+console.log(`modo: ${BASE ? `url externa ${BASE}` : 'build dist/ local'}`);
 const results = [];
 function check(nombre, ok, extra) {
   results.push({ nombre, ok: !!ok });
@@ -54,7 +52,8 @@ const soloNumero = s => (s || '').replace(/[^\d.,]/g, '');
 
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]);
-  const file = path.join(SERVIDOR, rel === '/' ? (PAGINA || 'index.html') : rel);
+  /* La raíz es el home (dist/index.html); la tienda se pide por su ruta. */
+  const file = path.join(SERVIDOR, rel === '/' ? 'index.html' : rel);
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; res.end('no encontrado'); return; }
     const ext = path.extname(file).toLowerCase();
@@ -83,9 +82,7 @@ const server = http.createServer((req, res) => {
   page.on('pageerror', e => errores.push(e.message));
   await page.addInitScript(() => {
     window.__whats = [];
-    window.__print = false;
     window.open = (u) => { window.__whats.push(String(u)); return {}; };
-    window.print = () => { window.__print = true; };
   });
 
   await page.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
@@ -108,17 +105,17 @@ const server = http.createServer((req, res) => {
   const msCargador = Date.now() - tQuitar;
   check('el cargador se retira solo antes de los 4,5 s', msCargador < 4500, `${msCargador} ms`);
 
-  await page.waitForTimeout(1300); /* la portada termina su entrada escalonada */
+  await page.waitForTimeout(400); /* dejar asentarse la interfaz tras las puertas */
   const c1 = await page.evaluate(() => ({
     clase: document.documentElement.className,
     overlay: !!document.getElementById('cargador'),
     inert: Array.from(document.querySelectorAll('[inert]')).map(e => e.id || e.tagName.toLowerCase()),
-    hero: getComputedStyle(document.querySelector('.tablero > *')).opacity,
+    hero: getComputedStyle(document.querySelector('.precios h2')).opacity,
     overflow: getComputedStyle(document.documentElement).overflow
   }));
   check('al terminar no queda rastro del cargador',
     c1.clase === '' && c1.overlay === false, JSON.stringify({ clase: c1.clase, overlay: c1.overlay }));
-  check('el fondo vuelve a quedar interactivo y la portada visible',
+  check('el fondo vuelve a quedar interactivo y los precios visibles',
     c1.overflow !== 'hidden' && c1.hero === '1', JSON.stringify({ overflow: c1.overflow, hero: c1.hero }));
   check('sólo el panel conserva su inert autoral',
     JSON.stringify(c1.inert) === JSON.stringify(['panelPedido']), JSON.stringify(c1.inert));
@@ -129,7 +126,7 @@ const server = http.createServer((req, res) => {
   const rm = await pRM.evaluate(() => ({
     display: getComputedStyle(document.getElementById('cargador')).display,
     clase: document.documentElement.className,
-    hero: getComputedStyle(document.querySelector('.tablero > *')).opacity
+    hero: getComputedStyle(document.querySelector('.precios h2')).opacity
   }));
   check('con movimiento reducido no se muestra el cargador',
     rm.display === 'none' && rm.clase === '' && rm.hero === '1', JSON.stringify(rm));
@@ -151,14 +148,20 @@ const server = http.createServer((req, res) => {
   /* ---------- 1. Carga limpia ---------- */
   check('sin excepciones de JavaScript', errores.length === 0, errores.join(' | ') || 'ninguna');
 
-  /* ---------- 1b. Datos del negocio ---------- */
-  const datos = await page.evaluate(() => ({
+  /* ---------- 1b. Datos del negocio ----------
+     RIF, horarios y medios de pago viven en «Dónde estamos», sección del
+     home: se leen en su propia página, no en la tienda. */
+  const pDatos = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await pDatos.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  await pDatos.waitForSelector('#datoRif', { timeout: 5000 });
+  const datos = await pDatos.evaluate(() => ({
     rif: (document.getElementById('datoRif') || {}).textContent || '',
     horarios: (document.getElementById('datoHorarios') || {}).textContent || '',
     pago: (document.getElementById('datoPagos') || {}).textContent || '',
     horariosVisible: !document.getElementById('filaHorarios').hidden,
     pagoVisible: !document.getElementById('filaPagos').hidden
   }));
+  await pDatos.close();
   check('el RIF es el del logo (V-19144828-2)', datos.rif === 'V-19144828-2', datos.rif);
   check('la fila de horarios aparece con 8:30', datos.horariosVisible && /8:30/.test(datos.horarios), datos.horarios);
   check('la fila de medios de pago aparece', datos.pagoVisible && /Banco Provincial/.test(datos.pago), datos.pago);
@@ -220,8 +223,8 @@ const server = http.createServer((req, res) => {
   check('el panel se abre', await page.locator('.panel').isVisible());
   check('el gatillo queda con aria-expanded',
     (await page.locator('.panel-gatillo').getAttribute('aria-expanded')) === 'true');
-  check('el gatillo del nav del rótulo refleja aria-expanded al abrir',
-    (await page.locator('.rotulo-nav [data-abrir-pedido]').getAttribute('aria-expanded')) === 'true');
+  check('el gatillo del rótulo refleja aria-expanded al abrir',
+    (await page.locator('.rotulo [data-abrir-pedido]').getAttribute('aria-expanded')) === 'true');
   check('mientras está abierto, el fondo queda inert (foco atrapado)',
     await page.evaluate(() => document.querySelector('main').hasAttribute('inert')));
 
@@ -230,22 +233,17 @@ const server = http.createServer((req, res) => {
   check('el renglón muestra 1.5 kg y Bs. 1.335',
     txt.includes('1.5 kg') && txt.includes('1.335'), txt.replace(/\n/g, ' | '));
 
-  /* ---------- 10. Editar el monto desde el panel ---------- */
-  await page.fill('.renglon[data-id="c1"] .monto-campo', '2');
-  const totalC1 = await page.locator('.renglon[data-id="c1"] .renglon-total').innerText();
-  check('editar a 2 kg actualiza ese renglón a Bs. 1.780',
-    totalC1.includes('1.780'), totalC1);
+  /* ---------- 10. El renglón es de sólo lectura ----------
+     La cantidad se fija en la tarjeta del producto: el talonario no
+     lleva editor propio (un solo editor por número, para que el panel
+     no se desordene). */
+  const editorsPanel = await page.locator('.renglon[data-id="c1"] .monto-campo').count();
+  check('el renglón del panel no repite el editor de cantidad', editorsPanel === 0,
+    `${editorsPanel} editores`);
+  check('el renglón conserva el botón Quitar',
+    await page.locator('.renglon[data-id="c1"] .quitar').count() === 1);
 
-  /* ---------- 11. Cambiar el modo también desde el panel ---------- */
-  await page.click('.renglon[data-id="f1"] [data-modo="monto"]');
-  await page.fill('.renglon[data-id="f1"] .monto-campo', '500');
-  const renglonF = await page.locator('.renglon[data-id="f1"]').innerText();
-  check('un renglón cambia a modo monto desde el panel',
-    renglonF.includes('500') && /kg/.test(renglonF), renglonF.replace(/\n/g, ' | '));
-  await page.click('.renglon[data-id="f1"] [data-modo="peso"]');   // vuelve a 1 kg
-  await page.fill('.renglon[data-id="f1"] .monto-campo', '1');
-
-  /* ---------- 12. Formulario y scroll ---------- */
+  /* ---------- 11. Formulario y scroll ---------- */
   await page.fill('#campoNombre', 'María Pérez');
   await page.fill('#campoDireccion', 'Calle 5, casa 12');
   await page.fill('#campoNota', 'Sin tomate');
@@ -267,7 +265,7 @@ const server = http.createServer((req, res) => {
   check('abre wa.me con el número de la empresa',
     whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
   const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
-  check('el mensaje incluye el peso en kg', cuerpo.includes('2 kg'), cuerpo.slice(0, 160).replace(/\n/g, ' | '));
+  check('el mensaje incluye el peso en kg', cuerpo.includes('1.5 kg'), cuerpo.slice(0, 160).replace(/\n/g, ' | '));
   const lineaTotal = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
   check('el total del mensaje coincide con el panel',
     soloNumero(lineaTotal) === soloNumero(totalEsperado),
@@ -275,32 +273,24 @@ const server = http.createServer((req, res) => {
   check('el mensaje incluye nombre y dirección',
     cuerpo.includes('María Pérez') && cuerpo.includes('Calle 5, casa 12'));
 
-  /* ---------- 14. Comprobante ---------- */
-  await page.click('#btnComprobante');
-  await page.waitForTimeout(150);
-  const imp = await page.evaluate(() => window.__print);
-  const cb = await page.locator('#comprobante').innerText();
-  check('el comprobante se genera y llama a imprimir', imp && cb.includes('2 kg'), cb.slice(0, 120).replace(/\n/g, ' | '));
-  check('el comprobante aclara que no es factura fiscal', /no es una factura fiscal/i.test(cb));
-
-  /* ---------- 15. Escape ---------- */
+  /* ---------- 14. Escape ---------- */
   await page.keyboard.press('Escape');
   await page.waitForTimeout(450);
   check('Escape cierra el panel',
     !(await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto'))));
-  check('al cerrar, el gatillo del nav del rótulo vuelve a aria-expanded=false',
-    (await page.locator('.rotulo-nav [data-abrir-pedido]').getAttribute('aria-expanded')) === 'false');
+  check('al cerrar, el gatillo del rótulo vuelve a aria-expanded=false',
+    (await page.locator('.rotulo [data-abrir-pedido]').getAttribute('aria-expanded')) === 'false');
   check('al cerrar se restaura el scroll del fondo',
     (await page.evaluate(() => document.body.style.overflow)) === '');
   check('al cerrar el fondo vuelve a quedar interactivo',
     !(await page.evaluate(() => document.querySelector('main').hasAttribute('inert'))));
 
-  /* ---------- 16. Captura desktop ---------- */
+  /* ---------- 15. Captura desktop ---------- */
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(REVIEW, 'desktop.png'), fullPage: true });
 
-  /* ---------- 17. Teléfono ---------- */
+  /* ---------- 16. Teléfono ---------- */
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
   m = await page.evaluate(() => ({
@@ -332,7 +322,7 @@ const server = http.createServer((req, res) => {
   check('el total entra completo en el panel (una sola línea, sin cortarse)',
     cajaTotal.der <= cajaTotal.limite && cajaTotal.lineas === 1, JSON.stringify(cajaTotal));
 
-  /* ---------- 18. Teclado ---------- */
+  /* ---------- 17. Teclado ---------- */
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(450);

@@ -1,9 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Portada from '../components/Portada.astro';
 import Precios from '../components/Precios.astro';
-import Como from '../components/Como.astro';
-import Donde from '../components/Donde.astro';
 ---
 <Base
   titulo="Bodegón MYKS — Delivery en Don Perucho"
@@ -33,9 +30,10 @@ import Donde from '../components/Donde.astro';
   </Fragment>
 
   <main id="inicio">
-    <Portada />
+    {/* La tienda es sólo la lista de precios: el tablero, el pie y las
+        secciones informativas viven en el home. Este h1 es el
+        encabezado de la ruta, visible sólo para lectores. */}
+    <h1 class="sr-only">Bodegón MYKS — Delivery en Don Perucho</h1>
     <Precios />
-    <Como />
-    <Donde />
   </main>
 </Base>

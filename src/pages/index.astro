@@ -1,14 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
 import Home from '../components/Home.astro';
+import Como from '../components/Como.astro';
+import Donde from '../components/Donde.astro';
 /* Al final: los ajustes de esta ruta ganan sobre los de ui.css */
 import '../styles/home.css';
 ---
 <Base
   titulo="Bodegón MYKS — Delivery en Don Perucho"
   descripcion="Bodegón MYKS en Av. Principal, Don Perucho. Carnes, víveres, fiambres, bebidas y limpieza. Pide por WhatsApp y te lo llevamos a la casa dentro de la urbanización, o lo retiras en el local."
+  home
 >
   <main id="inicio">
     <Home />
+    {/* Las secciones informativas viven acá, no en la tienda: la tienda
+        es sólo la lista de precios y el pedido. */}
+    <Como />
+    <Donde />
   </main>
 </Base>

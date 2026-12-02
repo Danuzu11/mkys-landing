@@ -7,9 +7,17 @@ import type { EstadoCatalogo, Producto } from '../lib/tipos';
 export const productos$ = atom<Producto[]>([]);
 export const estadoCatalogo$ = atom<EstadoCatalogo>('cargando');
 export const filtro$ = atom('Todos');
+/* Texto del buscador. Vive en el store (no en estado local) porque el
+   filtro se aplica al volar: escribir repinta la grilla sin que la
+   isla tenga que propagar nada hacia arriba. */
+export const busqueda$ = atom('');
 
 export function setFiltro(cat: string) {
   filtro$.set(cat);
+}
+
+export function setBusqueda(txt: string) {
+  busqueda$.set(txt);
 }
 
 let cargando: Promise<void> | null = null;

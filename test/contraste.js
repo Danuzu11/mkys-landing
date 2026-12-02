@@ -6,13 +6,15 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
+const RAIZ = path.join(ROOT, 'dist');
 const server = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url.split('?')[0]);
-  const file = path.join(ROOT, rel === '/' ? 'mkys.html' : rel);
+  let rel = decodeURIComponent(req.url.split('?')[0]);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const file = path.join(RAIZ, rel);
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; res.end('x'); return; }
     const ext = path.extname(file).toLowerCase();
-    const t = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+    const t = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
     res.setHeader('Content-Type', t[ext] || 'application/octet-stream');
     res.end(data);
   });
@@ -86,27 +88,31 @@ const AUDITAR = () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto(`${base}/mkys.html`, { waitUntil: 'load' });
-  await page.waitForTimeout(600);
 
-  console.log('=== ESTADO NORMAL ===');
-  let f = await page.evaluate(AUDITAR);
-  if (!f.length) console.log('  sin fallas');
-  f.forEach(x => console.log(`  ${x.ratio}:1 (min ${x.min}) ${x.px}px  ${x.sel}\n      fg ${x.fg}  bg ${x.bg}  "${x.txt}"`));
+  for (const [ruta, nom] of [['/', 'HOME'], ['/tienda/', 'TIENDA']]) {
+    await page.goto(`${base}${ruta}`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
 
-  // estado del cargador, si está
-  const hayCargador = await page.evaluate(() => !!document.getElementById('cargador'));
-  if (hayCargador) {
-    await page.evaluate(() => {
-      document.documentElement.classList.add('cargando');
-      const c = document.getElementById('cargador');
-      if (c) c.style.display = 'block';
-    });
-    await page.waitForTimeout(300);
-    console.log('\n=== CON CARGADOR VISIBLE ===');
-    f = await page.evaluate(AUDITAR);
+    console.log(`=== ${nom} — ESTADO NORMAL ===`);
+    let f = await page.evaluate(AUDITAR);
     if (!f.length) console.log('  sin fallas');
     f.forEach(x => console.log(`  ${x.ratio}:1 (min ${x.min}) ${x.px}px  ${x.sel}\n      fg ${x.fg}  bg ${x.bg}  "${x.txt}"`));
+
+    // estado del cargador, si está
+    const hayCargador = await page.evaluate(() => !!document.getElementById('cargador'));
+    if (hayCargador) {
+      await page.evaluate(() => {
+        document.documentElement.classList.add('cargando');
+        const c = document.getElementById('cargador');
+        if (c) c.style.display = 'block';
+      });
+      await page.waitForTimeout(300);
+      console.log(`\n=== ${nom} — CON CARGADOR VISIBLE ===`);
+      f = await page.evaluate(AUDITAR);
+      if (!f.length) console.log('  sin fallas');
+      f.forEach(x => console.log(`  ${x.ratio}:1 (min ${x.min}) ${x.px}px  ${x.sel}\n      fg ${x.fg}  bg ${x.bg}  "${x.txt}"`));
+    }
+    console.log('');
   }
 
   await browser.close();

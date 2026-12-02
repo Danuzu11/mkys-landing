@@ -40,7 +40,10 @@
   const html = document.documentElement;
   if(!html.classList.contains("cargando")) return;   // sin JS o con movimiento reducido
 
-  const MIN = 1200, MAX = 2000, T_DESTRABAR = 420, T_ABRIR = 1200;
+  /* Duración total objetivo ≈ 2 s: 600 ms de carga mínima, tope duro
+     1100 ms, destrabado 300 ms y apertura 700 ms. Antes eran 1200/2000/
+     420/1200 (≈3,3 s) y se notaba lenta en una tienda de barrio. */
+  const MIN = 600, MAX = 1100, T_DESTRABAR = 300, T_ABRIR = 700;
   const FONDOS = ["header.rotulo","main","footer",".panel",".panel-gatillo",".comprobante"];
   const barra = document.getElementById("cargBarra");
   const pct   = document.getElementById("cargPct");
@@ -104,7 +107,7 @@
     if(!listo && t >= MAX) marcarListo();            // tope duro: nunca se queda colgado
 
     if(!listo){
-      pActual = Math.max(pActual, Math.min(92, 92 * (1 - Math.exp(-t / 950))));
+      pActual = Math.max(pActual, Math.min(92, 92 * (1 - Math.exp(-t / 350))));
       pinta(pActual);
       requestAnimationFrame(bucle);
       return;

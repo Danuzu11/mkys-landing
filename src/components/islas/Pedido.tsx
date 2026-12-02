@@ -3,13 +3,12 @@ import { useStore } from '@nanostores/preact';
 import { CONFIG, urlWa } from '../../config';
 import type { DatosPedido, Linea, Producto } from '../../lib/tipos';
 import { estadoMonto, money, textoMonto, textoEntrega, totalDe } from '../../lib/pedido';
-import { armarComprobante, armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
-import { items$, lineas$, prepararCarrito, quitar, setLinea, total$ } from '../../stores/carrito';
+import { armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
+import { items$, lineas$, prepararCarrito, quitar, total$ } from '../../stores/carrito';
 import {
   abrirPanel, aviso$, cerrarPanel, entrega$, limpiarAviso, mostrarAviso, panel$, pulso$,
   setEntrega,
 } from '../../stores/ui';
-import ControlMonto from './ControlMonto';
 
 const FONDOS = ['main', 'footer', '.rotulo', '.panel-gatillo'];
 
@@ -19,6 +18,9 @@ function sincronizarGatillos(estado: 'true' | 'false') {
   document.querySelectorAll('[data-abrir-pedido]').forEach(b => b.setAttribute('aria-expanded', estado));
 }
 
+/* Renglon del talonario: sólo se lee y se quita. La cantidad se fija
+   en la tarjeta del producto — tener dos editores para el mismo número
+   era lo que desordenaba el panel. */
 function Renglon({ p, linea }: { p: Producto; linea: Linea }) {
   return (
     <div class="renglon" data-id={p.id}>
@@ -29,12 +31,6 @@ function Renglon({ p, linea }: { p: Producto; linea: Linea }) {
         </span>
         <span class="renglon-total">{money(totalDe(p, linea))}</span>
       </div>
-      <ControlMonto
-        producto={p}
-        linea={linea}
-        ctx="renglon"
-        onChange={n => setLinea('renglon', p.id, n)}
-      />
       <div class="renglon-ctrl">
         <button type="button" class="quitar" data-quitar={p.id} onClick={() => quitar(p.id)}>
           Quitar
@@ -57,7 +53,6 @@ export default function Pedido() {
 
   const [datos, setDatos] = useState<DatosPedido>({ nombre: '', direccion: '', nota: '' });
   const [invalidos, setInvalidos] = useState({ nombre: false, direccion: false });
-  const [copiado, setCopiado] = useState(false);
 
   const fondoRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -211,27 +206,7 @@ export default function Pedido() {
         /* noop */
       }
     } else {
-      mostrarAviso('No se pudo abrir WhatsApp. Usa el botón “Copiar el pedido” y pégalo en el chat.');
-    }
-  };
-
-  const alComprobante = () => {
-    const d = validar();
-    if (!d) return;
-    const el = document.getElementById('comprobante');
-    if (el) el.innerHTML = armarComprobante(d, items, entrega);
-    window.print();
-  };
-
-  const alCopiar = async () => {
-    const d = validar();
-    if (!d) return;
-    try {
-      await navigator.clipboard.writeText(armarMensaje(d, items, total, entrega));
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2200);
-    } catch {
-      mostrarAviso('No se pudo copiar. Seleccioná el texto del pedido y copialo a mano.');
+      mostrarAviso('No se pudo abrir WhatsApp. Revisa que no esté bloqueadas las ventanas emergentes.');
     }
   };
 
@@ -323,17 +298,6 @@ export default function Pedido() {
               <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
                         value={datos.nota}
                         onInput={e => cambiarDato('nota', (e.currentTarget as HTMLTextAreaElement).value)} />
-            </div>
-
-            <div class="secundarias">
-              <button type="button" class="btn-secundario" id="btnComprobante" onClick={alComprobante}>
-                <svg aria-hidden="true"><use href="#i-descargar" /></svg>
-                Descargar comprobante (PDF)
-              </button>
-              <button type="button" class="btn-secundario" id="btnCopiar" onClick={alCopiar}>
-                <svg aria-hidden="true"><use href={copiado ? '#i-check' : '#i-copiar'} /></svg>
-                {copiado ? 'Pedido copiado' : 'Copiar el pedido'}
-              </button>
             </div>
 
             <p class="nota-envio">

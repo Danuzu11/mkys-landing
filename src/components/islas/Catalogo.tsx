@@ -4,7 +4,7 @@ import type { Linea, Producto } from '../../lib/tipos';
 import { CATEGORIAS } from '../../lib/catalogo';
 import { estadoMonto, estadoStock, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
 import { agregar, carrito$, prepararCarrito, setLinea } from '../../stores/carrito';
-import { estadoCatalogo$, filtro$, productos$, setFiltro } from '../../stores/catalogo';
+import { estadoCatalogo$, busqueda$, filtro$, productos$, setBusqueda, setFiltro } from '../../stores/catalogo';
 import { borradores$, pulsar } from '../../stores/ui';
 import ControlMonto from './ControlMonto';
 
@@ -41,6 +41,7 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
           onChange={n => setLinea('etiqueta', p.id, n)}
         />
       )}
+      {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}
       <div class={`stock ${st.cls}`}>
         <svg aria-hidden="true"><use href={st.icono} /></svg>
         {st.txt}
@@ -59,11 +60,13 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
   );
 }
 
-/* Isla catálogo: filtros + etiquetas. Sustituye a pintarFiltros/pintarEtiquetas. */
+/* Isla catálogo: buscador + filtros + etiquetas. Sustituye a
+   pintarFiltros/pintarEtiquetas. */
 export default function Catalogo() {
   const productos = useStore(productos$);
   const estado = useStore(estadoCatalogo$);
   const filtro = useStore(filtro$);
+  const busqueda = useStore(busqueda$);
   const carrito = useStore(carrito$);
   const borradores = useStore(borradores$);
 
@@ -71,12 +74,34 @@ export default function Catalogo() {
     prepararCarrito();
   }, []);
 
+  const q = busqueda.trim().toLowerCase();
   const lista = estado === 'listo'
-    ? productos.filter(p => filtro === 'Todos' || p.cat === filtro)
+    ? productos.filter(p => {
+        if (filtro !== 'Todos' && p.cat !== filtro) return false;
+        if (!q) return true;
+        return p.nombre.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q);
+      })
     : [];
 
   return (
     <>
+      <div class="buscador">
+        <svg aria-hidden="true"><use href="#i-buscar" /></svg>
+        <input
+          type="search"
+          class="buscador-campo"
+          placeholder="Buscar producto…"
+          aria-label="Buscar producto"
+          value={busqueda}
+          onInput={e => setBusqueda((e.currentTarget as HTMLInputElement).value)}
+        />
+        {busqueda && (
+          <button type="button" class="buscador-limpiar" onClick={() => setBusqueda('')}>
+            Limpiar
+          </button>
+        )}
+      </div>
+
       <div class="filtros" role="group" aria-label="Filtrar por categoría" id="filtros">
         {CATEGORIAS.map(c => (
           <button
@@ -91,6 +116,12 @@ export default function Catalogo() {
           </button>
         ))}
       </div>
+
+      <p class="resultado-n" aria-live="polite">
+        {lista.length === 0
+          ? 'No encontramos nada con ese nombre.'
+          : `${lista.length} ${lista.length === 1 ? 'producto' : 'productos'}`}
+      </p>
 
       <div class="etiquetas" id="etiquetas">
         {lista.map(p => (

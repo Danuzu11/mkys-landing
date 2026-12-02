@@ -1,20 +1,36 @@
 /* ============================================================
-   Home — portada con vídeo de fondo
+   Home — portada de vídeo a sangre, compuesta como ficha de cine
 
    El vídeo se atenúa en dos capas: filtro sobre el propio vídeo
    (grayscale + brightness) y velo de tinta encima. El velo nunca
    baja de alpha .72 en la zona donde vive el texto: aunque el
    filtro no se aplicara y el píxel más claro del vídeo fuera
-   blanco puro, el resultado da ≥4.7:1 contra --papel, que es
-   el contraste AA mínimo. Ese .72 es un contrato, no una tanda.
+   blanco puro, el resultado da ≥4.5:1 contra #FFF (7.00:1),
+   --verde-alto (5.84:1) y --verde-luz (4.85:1), que son los tres
+   colores de texto de esta ruta. Ese .72 es un contrato, no una
+   tanda.
+
+   Reparto 60-30-10: el vídeo oscuro manda sobre la pantalla
+   (~60%), la tipografía blanca y crema es la superficie legible
+   (~30%) y el verde sólo se gasta en la acción (~10%). El beige de
+   la tienda no entra en esta ruta.
+
+   El verde vive acá en su valor claro. Sobre el velo, --verde da
+   1.06:1 y --verde-accion 1.40:1: invisibles. Los verdes de la
+   cara clara no se usan nunca sobre oscuro.
    ============================================================ */
 .home{
   position:relative;
   isolation:isolate;
   display:flex;
   flex-direction:column;
-  min-height:calc(100vh - var(--barra) - var(--rotulo-regla));
-  min-height:calc(100svh - var(--barra) - var(--rotulo-regla));
+  /* A sangre de borde a borde: el vídeo arranca detrás del rótulo, que
+     queda flotando sobre la portada en vez de sobre el papel de la
+     página. El rótulo del home no lleva regla, así que su altura es
+     exactamente --barra y la página no gana scroll. */
+  min-height:100vh;
+  min-height:100svh;
+  margin-top:calc(-1 * var(--barra));
   padding:0 20px;
   background:var(--tinta);
   background-image:var(--grano);
@@ -37,53 +53,56 @@
     rgba(26,24,21,.88) 100%);
 }
 
+/* Composición: la oferta abajo a la izquierda en tipo gigante, el
+   bloque de texto con la acción abajo a la derecha, ambos apoyados
+   en la base de la pantalla. */
 .home-caja{
-  margin-block:auto;
-  padding:clamp(56px,9vh,104px) 0 clamp(40px,7vh,72px);
+  margin-top:auto;
+  display:grid;
+  grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);
+  gap:clamp(24px,4vw,56px);
+  align-items:end;
+  padding-block:clamp(28px,5vh,56px);
 }
 .home h1{
-  color:var(--papel-alto);
-  max-width:17ch;
+  position:relative;
+  color:#FFFFFF;
+  font-size:clamp(2.6rem,6vw,5.2rem);
+  max-width:15ch;
+  margin-bottom:0;
+}
+/* Adorno de marca: una regla verde pálido subrayando la oferta.
+   Va posicionada, no en el flujo, para no sumar altura — en móvil la
+   portada cabe exactamente en la pantalla y 20px extra la sacarían
+   del viewport. Del ancho del titular para que lea como subrayado.
+   No es un kicker: no lleva texto, sólo la firma. */
+.home h1::after{
+  content:"";
+  position:absolute;
+  left:0;top:calc(100% + 14px);
+  width:100%;height:3px;
+  background:var(--verde-luz);
+}
+.home-der{
+  max-width:46ch;
+  padding-bottom:6px;
+  /* Todo el bloque se lee sobre el vídeo: sin esto el texto heredaría la
+     tinta de body y quedaría ilegible sobre la portada oscura.
+     --verde-alto y no --verde-suave: en el cuerpo largo la
+     crema clara da 5.84:1 contra el peor caso del velo, casi un punto
+     más que la profunda, y este público agradece el margen. */
+  color:var(--verde-alto);
 }
 .home-sub{
-  color:var(--papel);
-  font-size:clamp(1.0625rem,1.6vw,1.3125rem);
-  max-width:54ch;
-  margin-bottom:32px;
+  color:var(--verde-alto);
+  font-size:clamp(1rem,1.25vw,1.125rem);
+  margin-bottom:22px;
 }
 
-/* El contorno de tinta no se lee sobre el vídeo: se invierte aquí,
-   y sólo aquí — la tienda conserva su botón de contorno original. */
-.home .btn-contorno{border-color:var(--papel);color:var(--papel-alto);}
-.home .btn-contorno:hover{background:var(--papel);color:var(--tinta);}
-
-/* ============================================================
-   Franja puente: el papel de la tienda asomando al pie del vídeo
-   ============================================================ */
-.home-riel{
-  position:relative;z-index:1;
-  margin-top:auto;
-  margin-inline:-20px;
-  width:calc(100% + 40px);
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
-  gap:6px 24px;
-  padding:18px max(20px, calc((100% - 1180px) / 2));
-  background:var(--papel);
-  background-image:var(--grano);
-  color:var(--tinta);
-  text-decoration:none;
-  font-weight:700;font-size:1rem;
-  letter-spacing:.05em;text-transform:uppercase;
-  transition:background .18s ease;
-}
-.home-riel:hover{background:var(--papel-alto);}
-.home-riel-cta{
-  display:inline-flex;align-items:center;gap:9px;
-  color:var(--sello-hondo);
-}
-@media (prefers-reduced-motion:no-preference){
-  .home-riel-cta svg{transition:transform .18s ease;}
-  .home-riel:hover .home-riel-cta svg{transform:translateX(5px);}
+@media (max-width:860px){
+  .home-caja{grid-template-columns:minmax(0,1fr);gap:26px;}
+  .home h1{max-width:20ch;}
+  .home-der{max-width:none;padding-bottom:0;}
 }
 
 /* Sin movimiento reducido no hay vídeo que mostrar: queda el campo
@@ -92,15 +111,6 @@
   .home-video{display:none;}
 }
 
-@media (max-width:640px){
-  .home-riel{
-    justify-content:flex-start;
-    font-size:.9375rem;
-    padding-block:16px;
-  }
-}
-
-/* En el home no se agrega nada al carrito: el gatillo flotante quedaba
-   encima de la acción de la franja. El rótulo conserva la entrada al
-   pedido, así que no se pierde ningún acceso. */
+/* En el home no se agrega nada al carrito: no hay isla del pedido
+   ni gatillo flotante que encima de la acción de la portada. */
 .panel-gatillo{display:none;}

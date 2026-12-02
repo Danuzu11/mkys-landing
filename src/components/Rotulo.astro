@@ -1,8 +1,21 @@
 ---
 import BotonPedido from './islas/BotonPedido';
+
+interface Props {
+  /* El home lleva el rótulo sobre el vídeo: barra transparente y las
+     secciones en un pill de cristal oscuro, sin botón — el CTA vive
+     sólo en la oferta de abajo. La navegación completa con el botón
+     del pedido queda en /tienda. */
+  minimal?: boolean;
+}
+const { minimal = false } = Astro.props;
+
+/* Las secciones viven en el home, así que desde la tienda hay que
+   cruzar la ruta; en el propio home el ancla basta. */
+const base = minimal ? '' : '/';
 ---
 <!-- ===================== RÓTULO ===================== -->
-<header class="rotulo">
+<header class:list={['rotulo', minimal && 'rotulo--film']} id="rotulo">
   <div class="rotulo-int">
     <a class="marca" href="/">
       <img src="/myks-logo.png" alt="" width="46" height="46">
@@ -11,11 +24,22 @@ import BotonPedido from './islas/BotonPedido';
       </span>
     </a>
     <nav class="rotulo-nav" aria-label="Secciones">
-      <a href="/tienda/#precios">Precios</a>
-      <button type="button" data-abrir-pedido>Tu pedido</button>
-      <a href="/tienda/#como">Cómo funciona</a>
-      <a href="/tienda/#donde">Dónde estamos</a>
+      <a href={`${base}#como`}>Cómo funciona</a>
+      <a href={`${base}#donde`}>Dónde estamos</a>
     </nav>
-    <BotonPedido client:load />
+    {!minimal && <BotonPedido client:load />}
   </div>
 </header>
+
+<script>
+  /* El rótulo del home nace transparente para no romper el vídeo a
+     sangre, pero la ruta ahora tiene secciones debajo: sin fondo, el
+     contenido se cuela por detrás del logo al hacer scroll. Gana un
+     velo de tinta apenas la portada deja de estar en pantalla. */
+  const rotulo = document.getElementById('rotulo');
+  if (rotulo && rotulo.classList.contains('rotulo--film')) {
+    const alScroll = () => rotulo.classList.toggle('rodando', window.scrollY > 40);
+    alScroll();
+    window.addEventListener('scroll', alScroll, { passive: true });
+  }
+</script>
