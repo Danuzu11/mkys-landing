@@ -2,7 +2,7 @@
    Rótulo superior (navbar glass, fija)
    Papel alto translúcido + desenfoque del contenido por debajo: la
    barra se lee como vidrio sobre la página, no como banda pintada.
-   La alfa .72 sobre el papel de la página deja el texto de tinta por
+   La alfa .80 sobre el fondo de la página deja el texto de tinta por
    encima de 7:1 en el peor caso (contenido oscuro desenfocado atrás).
    ============================================================ */
 .rotulo{

@@ -1,21 +1,21 @@
 ---
 name: Bodegón MYKS
-description: Rótulo de almacén — kraft paper, stamp ink, and one oxide-red seal for a neighborhood store's WhatsApp ordering page.
+description: Rótulo de almacén — white paper, greens sampled from the logo, and one alert red reserved for semantics on a neighborhood store's WhatsApp ordering page.
 colors:
-  sello: "#C2321F"
-  sello-hondo: "#A82A19"
-  papel: "#E3D5B8"
-  papel-alto: "#F2EAD6"
-  papel-bajo: "#D2C09B"
-  papel-luz: "#EDE5D6"
+  blanco: "#FFFFFF"
+  verde-suave: "#EAF6EF"
+  verde-alto: "#F5FBF7"
+  verde-bajo: "#D6ECDF"
   tinta: "#1A1815"
   tinta-media: "#4A453D"
-  linea: "rgba(26,24,21,.24)"
-  linea-suave: "rgba(26,24,21,.13)"
+  verde: "#166B33"
+  verde-accion: "#17803F"
+  verde-luz: "#9CE8AE"
+  alerta: "#C2321F"
+  alerta-hondo: "#A82A19"
+  linea: "rgba(22,107,51,.22)"
+  linea-suave: "rgba(22,107,51,.12)"
   error-tint: "#FBEEEB"
-  blanco: "#FFFFFF"
-  print-ink: "#000000"
-  print-rule: "#CCCCCC"
 typography:
   display:
     fontFamily: "Anton, system-ui, sans-serif"
@@ -116,14 +116,14 @@ spacing:
   section: "clamp(56px, 8vw, 96px)"
 components:
   button-primary:
-    backgroundColor: "{colors.sello}"
+    backgroundColor: "{colors.verde-accion}"
     textColor: "#ffffff"
     typography: "{typography.body-strong}"
     rounded: "{rounded.md}"
     padding: "0 30px"
     height: "56px"
   button-primary-hover:
-    backgroundColor: "{colors.sello-hondo}"
+    backgroundColor: "{colors.verde}"
     textColor: "#ffffff"
     typography: "{typography.body-strong}"
     rounded: "{rounded.md}"
@@ -138,7 +138,7 @@ components:
     height: "56px"
   button-ink:
     backgroundColor: "{colors.tinta}"
-    textColor: "{colors.papel}"
+    textColor: "{colors.verde-suave}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.md}"
     padding: "0 20px"
@@ -152,20 +152,20 @@ components:
     height: "48px"
   chip-filter-active:
     backgroundColor: "{colors.tinta}"
-    textColor: "{colors.papel}"
+    textColor: "{colors.verde-suave}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.sm}"
     padding: "0 20px"
     height: "48px"
   input-text:
-    backgroundColor: "{colors.papel-alto}"
+    backgroundColor: "{colors.verde-alto}"
     textColor: "{colors.tinta}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: "12px 14px"
     height: "54px"
   card-tag:
-    backgroundColor: "{colors.papel-alto}"
+    backgroundColor: "{colors.blanco}"
     textColor: "{colors.tinta}"
     rounded: "0px"
     padding: "0 22px 22px"
@@ -177,43 +177,45 @@ components:
 
 **Creative North Star: "The Painted Rótulo"**
 
-The page is the storefront sign and its paper price tags, not a marketing site. Depth comes from material — kraft paper (`--papel`), a darker stamp-ink ground (`--tinta`), and a procedural `feTurbulence` grain laid over both — so surfaces read as painted board and printed tag rather than as cards on a canvas. The build refuses the category default outright: no serif display headline over a gradient, no row of equal cards, no raw hero photograph. What a neighbor sees is the sign band, one line of offer, the day's real prices, and one red action.
+The page is the storefront sign and its paper price tickets, not a marketing site. Depth comes from material — the pale-green page (`--verde-suave`), white tickets (`--blanco`), stamp-ink bands (`--tinta`), and a procedural `feTurbulence` grain laid over all of them — so surfaces read as printed ticket and painted band rather than as cards on a canvas. The build refuses the category default outright: no serif display headline over a gradient, no row of equal marketing cards, no raw hero photograph. What a neighbor sees is the glass sign band, one line of offer, the day's real prices, and one green action.
 
-The site ships two routes. `/` is the home: a full-bleed hero over a muted video — `grayscale(.7) contrast(.95) brightness(.72)` on the video itself plus an ink veil that never drops below `rgba(26,24,21,.72)` where the text sits, so the worst case (a pure-white frame with the filter ignored) still clears 4.5:1 against `--papel` — and it closes on a kraft strip of the shop's categories that leads into `/tienda`, where the sign board, the day's prices and the container-door loader live unchanged. The video is decorative: it is `aria-hidden`, it never autoplays under `prefers-reduced-motion`, and the home carries no floating cart trigger because nothing can be added there.
+The site ships two routes. `/` is the home: a full-bleed cover over the muted video — `grayscale(.7) contrast(.95) brightness(.72)` on the video itself plus an ink veil whose alpha never drops below `.72` where the text sits, so the worst case (a pure-white frame with the filter ignored) still clears 4.5:1 against the route's text colors — white at 7.00:1, `--verde-alto` at 5.84:1, `--verde-luz` at 4.85:1 — composed like a film title card: a transparent nav whose links float in a dark glass pill, the offer set huge at the bottom-left and underscored by a 3px `--verde-luz` rule, and at the bottom-right the short copy plus the single «Ir a la tienda» action. There is no address block in the cover — the address lives in «Dónde estamos» (the header still carries it as a sub-line). The home then runs the informational sections «Cómo funciona» and «Dónde estamos» and closes with the footer; it carries no category strip, no order island and no floating cart trigger, because nothing can be added there, and the beige never enters: the split holds 60-30-10 (dark video ground, white and cream type, green spent only on the action). The video is decorative: it is `aria-hidden`, it never autoplays under `prefers-reduced-motion`, and it pauses when the tab is hidden. `/tienda` opens straight on the day's prices under a light glass navbar (an 80%-alpha white wash over a `blur(14px) saturate(1.3)` backdrop, a 3px `--verde-accion` rule beneath it), and the container-door loader is trimmed to about two seconds (600 ms floor, 1100 ms hard cap, 300 ms to unhook the handles, 700 ms door swing).
 
-The palette is deliberately starved. Three paper values carry every light surface, two ink values carry every dark one, and a single oxide red (`--sello`) is the only chroma on the page — reserved for prices and for the action that completes an order. Type is exactly two faces, split by **reading distance** rather than by rank: **Anton** is the sign voice — `h1`, `h2`, the product price and the cart total, every one of them at 30px and above, where a sign is read from across the street; **Atkinson Hyperlegible** is the label and reading voice — every display role below 24px (wordmark, category, product name, pad and form headings, step titles, total label, stamp) plus all body copy, at 17px minimum because the stated audience includes elderly shoppers.
+The palette is deliberately starved. Three light values carry every light surface (`--blanco`, `--verde-suave`, `--verde-alto`/`--verde-bajo`), two ink values carry every dark one, and the action green (`--verde-accion`, with `--verde` wherever green must carry text weight) is the only chroma that acts on the page — spent on prices and on the action that completes an order. Red survives only as semantics: errors, "Quedan N", «Quitar» and the AGOTADO stamp. Type is exactly two faces, split by **reading distance** rather than by rank: **Anton** is the sign voice — `h1`, `h2`, the order panel's title, the product price and the cart total, every one of them at 30px and above, where a sign is read from across the street; **Atkinson Hyperlegible** is the label and reading voice — every display role below 24px (wordmark, category, product name, pad and form headings, step titles, total label, stamp) plus all body copy, at 17px minimum because the stated audience includes elderly shoppers.
 
-Components are physical objects from the shop: a perforated price tag with a punched hole and a dashed tear rule, a double-ruled sign board, a ruled `talonario` order pad with a stamped total, an ink instruction band, and a rotated "Agregado" rubber stamp as the single authenticated moment of motion. Interactions are large (48–64px targets), high-contrast, and honest about stock in text plus icon, never color alone.
+Components are physical objects from the shop: a perforated price ticket with a punched hole and a dashed tear rule, a ruled `talonario` order pad with a green total, ink instruction and footer bands, and a rotated "Agregado" rubber stamp as the signature moment of motion. Interactions are large (48–64px targets), high-contrast, and honest about stock in text plus icon, never color alone.
 
 **Key Characteristics:**
-- Kraft-paper ground with procedural grain; ink bands for header, steps, and footer.
-- One oxide-red accent, used only for price and action.
-- Two self-hosted faces: Anton for the four large sign roles, Atkinson Hyperlegible for every label, title and body role.
-- Paper-object components: punched tags, ruled pads, double-ruled boards, dashed tear rules.
+- White-and-green ground with procedural grain: `--verde-suave` body, white tickets popping on it, ink bands for steps and footer. The home is a full-bleed video hero.
+- One action green (`--verde-accion` / `--verde`), used only for price and action; red is reserved for alert semantics.
+- Two self-hosted faces: Anton for the five large sign roles, Atkinson Hyperlegible for every label, title and body role.
+- Paper-object components: punched tickets, ruled pads, dashed tear rules.
 - Flat, printed depth: shadows always offset + blur; hierarchy carried by rules and tone.
 
 ## Colors
 
-The palette reads as printed matter: warm unbleached paper, near-black stamp ink, and one oxidized red.
+The palette is a 60-30-10 split sampled from the logo: light ground carries the page, ink and glass carry the dark bands, and the action green is spent on prices, buttons and rules. The beige/kraft paper was retired — it existed nowhere in the logo. The three surface greens come from the same hue family as the logo PNG (emerald `#108040`, chartreuse `#90C020`, gold `#F0D030`); the gold is excluded from the system because it measures 1.53:1 on white and lives only inside the PNG. Every pair below is verified AA in the `tokens.css` header: tinta/blanco 17.7 · tinta/suave 16.0 · tinta/bajo 14.3 · verde/suave 5.9 · verde/blanco 6.6 · verde/bajo 5.3 · white on `--verde-accion` 5.0 · `--verde-luz` on tinta 12.3.
 
 ### Primary
-- **Oxide Seal** (`--sello`, #C2321F): the action color. Primary buttons, the 3px rule under the sticky sign band and above the footer, the focus ring, text selection, the step-icon circle, the left rule of error/notice boxes, and the rotated stamp.
-- **Oxide Seal Deep** (`--sello-hondo`, #A82A19): the readable red. Prices, cart total, in-text action links, low-stock warning, invalid field borders, hover state of every red button. The build uses the deeper red wherever red must carry text weight.
+- **Action Green** (`--verde-accion`, #17803F): the action color. Primary buttons, the 3px rule under the navbar and above the footer, the focus ring, text selection, the step-icon circle, the caret in every field, and the invalid-field banner's left rule.
+- **Deep Green** (`--verde`, #166B33): the readable green. Prices, cart total, in-text action links, the "Agregado" stamp, the «Limpiar» search button, and the hover state of every action button. The build uses this value wherever green must carry text weight.
+- **Light Green** (`--verde-luz`, #9CE8AE): the accent on dark. The loader's progress fill (it runs on a light track, where `--verde-accion` would give 1.4:1), the home offer's underline rule, and the hairline borders of the dark glass nav pill. Never a text color on white.
 
 ### Neutral
-- **Kraft** (`--papel`, #E3D5B8): page ground, order-pad ground, punched-hole fill.
-- **Kraft High** (`--papel-alto`, #F2EAD6): raised paper — sign board, price tags, form panel, logo chip ground.
-- **Kraft Low** (`--papel-bajo`, #D2C09B): recessed paper — notice box ground, map ground; also the secondary text color on ink bands (addresses, step copy, footer).
-- **Paper Light** (`--papel-luz`, #EDE5D6): never a fill. Only hairline rules on ink surfaces at 12–40% alpha (step dividers, footer legal rule, logo ring, nav hover).
-- **Stamp Ink** (`--tinta`, #1A1815): body text, all ink bands, solid borders, the "Agregar" button, selected chip/toggle fills.
-- **Ink Media** (`--tinta-media`, #4A453D): intros, units, placeholders, sold-out state — the secondary voice on paper.
-- **Rule** (`--linea`, rgba(26,24,21,.24)): tag borders, dashed tear rules, list separators. **Fine Rule** (`--linea-suave`, rgba(26,24,21,.13)): row separators inside the order pad and address list.
-- **Error Tint** (`--error-tint`, #FBEEEB): invalid-field fill and error banner ground, always paired with an oxide left rule or border.
+- **White** (`--blanco`, #FFFFFF): the tickets and the catalog search field — the surfaces that must pop off the green page.
+- **Soft Green** (`--verde-suave`, #EAF6EF): the page ground (with grain), the order-pad and form-panel ground, active chip text on ink fills, and the light-on-ink button text.
+- **High Green** (`--verde-alto`, #F5FBF7): raised surfaces — the order side panel and the form fields — plus the home cover's long-copy color.
+- **Low Green** (`--verde-bajo`, #D6ECDF): recessed surfaces — the map ground and its fallback, the notice box — and the secondary text on ink bands (step copy, footer legal, the header sub-line over video).
+- **Stamp Ink** (`--tinta`, #1A1815): body text, ink bands, solid borders, the "Agregar" button, selected chip/toggle fills.
+- **Ink Media** (`--tinta-media`, #4A453D): intros, units, placeholders, sold-out text — the secondary voice.
+- **Rule** (`--linea`, rgba(22,107,51,.22)): tag borders, dashed tear rules, list separators — now tinted green, never grey. **Fine Rule** (`--linea-suave`, rgba(22,107,51,.12)): row separators inside the order pad and the address list.
+- **Alert** (`--alerta`, #C2321F) and **Alert Deep** (`--alerta-hondo`, #A82A19): semantics only — the AGOTADO stamp, invalid field borders and help text, the error banner, "Quedan N", and «Quitar». Never a brand color, never a price.
+- **Error Tint** (#FBEEEB): invalid-field fill and error banner ground, always paired with an alert rule or border.
 
 ### Named Rules
-**The Seal Reserve Rule.** Red is spent on exactly two things: a price and an action. Nothing decorative, no background washes, no body copy in red. Its scarcity is what makes a price legible from across the street.
+**The Accent Reserve Rule.** Green is spent on exactly two things: a price and an action. Nothing decorative, no background washes, no body copy in green. Its scarcity is what makes a price legible from across the street. Red is stricter still: it appears only when something is wrong or gone.
 
-**The Two-Tone Paper Rule.** Every light surface is one of the three kraft values; elevation on paper is expressed by stepping papel → papel-alto → papel-bajo, not by adding a new tint.
+**The 60-30-10 Rule.** The split sampled from the logo: ~60% light ground (the `--verde-suave` page and the white tickets on it), ~30% ink and glass (the `--tinta` bands, the navbar), ~10% accent — `--verde-accion`/`--verde` on prices, buttons, rules and focus. Elevation on light surfaces steps `--blanco` → `--verde-alto` → `--verde-bajo` instead of adding a new tint; if a surface starts taking the accent, the ratio is broken.
 
 ## Typography
 
@@ -226,24 +228,25 @@ The palette reads as printed matter: warm unbleached paper, near-black stamp ink
 
 The ramp splits by **reading distance**, not by rank. Anton is the sign voice; Atkinson Hyperlegible is the label and reading voice.
 
-- **Display — Anton** (800, `clamp(2.3rem, 5.4vw, 4.2rem)`, 1.04, `-0.03em`): the single `h1` sign line, constrained by the board's own padding with `text-wrap: balance`.
-- **Headline — Anton** (800, `clamp(1.9rem, 3.6vw, 2.9rem)`, 1.08, `-0.025em`): every section `h2`.
-- **Price — Anton** (800, `clamp(2rem, 3.4vw, 2.7rem)`, 1, `-0.03em`, tabular numerals, `--sello-hondo`): the product price on the tag.
-- **Total — Anton** (800, `clamp(1.9rem, 3.4vw, 2.5rem)`, `-0.03em`, tabular, `--sello-hondo`): the cart total figure.
+- **Display — Anton** (800, `clamp(2.3rem, 5.4vw, 4.2rem)`, 1.04, `-0.03em`): the base `h1` role, `text-wrap: balance`. The home offer line overrides it to `clamp(2.6rem, 6vw, 5.2rem)` in white, `max-width: 15ch` (20ch ≤860px), with the 3px `--verde-luz` rule beneath. `/tienda` renders its `h1` `sr-only`, so on that route the sign voice starts at the `h2`.
+- **Headline — Anton** (800, `clamp(1.9rem, 3.6vw, 2.9rem)`, 1.08, `-0.025em`): every section `h2`, including the order panel's heading.
+- **Panel title — Anton** (800, `clamp(1.875rem, 3vw, 2.1rem)`, 1.05, `-0.02em`): the order panel's «Tu pedido» heading.
+- **Price — Anton** (800, `clamp(2rem, 3.4vw, 2.7rem)`, 1, `-0.03em`, tabular numerals, `--verde`): the line total on the ticket.
+- **Total — Anton** (800, `clamp(1.9rem, 3.4vw, 2.5rem)`, `-0.03em`, tabular, `--verde`): the cart total figure.
 - **Title — Atkinson 700** (1.375rem, 1.15): step titles, order-pad heading, form heading — uppercase with `.04em` tracking on pad/form headings, untracked on steps.
-- **Name — Atkinson 700** (1.3125rem, 1.2): the product name inside a tag.
-- **Label — Atkinson 700** (1.0625rem, `.14em`, uppercase, `--tinta-media`): the category printed inside the tag — data on the object, not a heading eyebrow.
+- **Name — Atkinson 700** (1.3125rem, 1.2): the product name inside a ticket.
+- **Label — Atkinson 700** (1.0625rem, `.14em`, uppercase, `--tinta-media`): the category printed inside the ticket — data on the object, not a heading eyebrow.
 - **Callout — Atkinson 700** (1.25rem): the empty-cart line and the map-fallback place name.
 - **Button-lg — Atkinson 700** (1.1875rem): the WhatsApp submit.
-- **Lead — Atkinson 400** (`clamp(1.0625rem, 1.6vw, 1.3125rem)`): the sign-board sub-line.
-- **Body — Atkinson 400** (1.125rem / 18px, 1.6): all running copy; 17px floor at ≤640px. Intros cap at `64ch`, the sign-board sub at `56ch`.
+- **Lead — Atkinson 400** (`clamp(1.0625rem, 1.6vw, 1.3125rem)`): the section sub-line role.
+- **Body — Atkinson 400** (1.125rem / 18px, 1.6): all running copy; 17px floor at ≤640px. Intros cap at `64ch`.
 - **Body-strong — Atkinson 700** (1rem): buttons, nav links, filters, stock lines, list emphasis.
-- **Meta — Atkinson 400** (0.9375rem): unit sub-lines, notices, legal, the stamp.
+- **Meta — Atkinson 400** (0.9375rem): unit sub-lines, notices, the search counter, the loader microcopy, the stamp.
 - **Micro — Atkinson 400** (0.875rem): the fulfillment toggle caption.
-- **Caption — Atkinson 400** (0.8125rem): the address sub-line under the wordmark.
+- **Caption — Atkinson 400** (0.8125rem): the address sub-line under the wordmark and the loader's door silkscreen.
 
 ### Named Rules
-**The Sign-Voice Rule.** Anton appears on exactly four roles — `h1`, `h2`, product price, cart total — every one at 30px and above. Anything smaller is a label, and labels are Atkinson. Never set a 13–22px string in Anton: at that size it reads as miniature poster caps and is the weakest legibility point for an elderly reader.
+**The Sign-Voice Rule.** Anton appears on exactly five roles — `h1`, `h2`, the order panel title, product price, cart total — every one at 30px and above. Anything smaller is a label, and labels are Atkinson. Never set a 13–22px string in Anton: at that size it reads as miniature poster caps and is the weakest legibility point for an elderly reader.
 
 **The Single-Cut Rule.** Anton ships one instance, so 700 and 800 are nominal — hierarchy inside the sign voice comes from size, tracking, and case, never from weight. Never request a bolder Anton; it will not render differently.
 
@@ -251,91 +254,101 @@ The ramp splits by **reading distance**, not by rank. Anton is the sign voice; A
 
 ## Layout
 
-A single centered column, `min(1180px, 100%)`, with a uniform `20px` page gutter and a vertical rhythm of `clamp(56px, 8vw, 96px)` per section (`48px` below 640px). The sticky ink sign band is `76px` tall (`--barra`), and `scroll-padding-top` is `barra + 16px` so anchors never hide under it.
+A single centered column, `min(1180px, 100%)`, with a uniform `20px` page gutter and a vertical rhythm of `clamp(56px, 8vw, 96px)` per section (`48px` below 640px). The header is `76px` tall (`--barra`) — `76px + 3px` on `/tienda`, where the glass bar carries the `--rotulo-regla` rule, and exactly `76px` on `/`, whose cover pulls itself under the bar with `margin-top: -76px`. `scroll-padding-top` is `calc(var(--barra) + 16px)` so anchors never hide under it.
 
-- **Price grid:** `repeat(auto-fill, minmax(268px, 1fr))`, gaps `30px 26px`, with even items offset `margin-top: 30px` at ≥940px for a staggered hanging-tag rhythm; single column below 640px.
-- **Two-column bodies:** order form `1.35fr / 1fr`, location `1fr / 1.15fr`, both gap `44px`, collapsing to one column ≤900px.
-- **Steps:** three equal columns with no gap, separated by `1px` rules under a `2px` top rule; collapses to stacked rows with horizontal rules ≤820px.
-- **Header density:** nav links and address drop ≤860px; logo shrinks and the wordmark truncates ≤460px. The order button never leaves.
-- **Breakpoints observed:** 940px, 900px, 860px, 820px, 760px (board padding step), 640px (type + grid), 460px, 420px (fulfillment toggle stacks).
+- **Price grid:** `repeat(auto-fill, minmax(min(268px, 100%), 1fr))`, `gap: 26px` (`24px` below 640px), `grid-auto-rows: 1fr` with `align-items: stretch` so every ticket measures the same — no staggered offset; the leftover row height is absorbed by the button's `margin-top: auto`. Single column below 640px.
+- **Two-column bodies:** only «Dónde estamos» — `1fr / 1.15fr`, gap `44px`, collapsing to one column ≤900px. The order form no longer owns a column: it lives in the fixed side panel (`min(460px, 100%)`) over a `rgba(26,24,21,.55)` backdrop.
+- **Steps:** three equal columns with no gap, under a `2px --verde-bajo` top rule, separated by `1px rgba(245,251,247,.3)` rules; collapses to stacked rows with horizontal rules ≤820px.
+- **Header density:** nav links and the address sub-line drop ≤860px (on `/` the whole glass pill goes); the order button never leaves — it compacts (padding `0 14px`, `.9375rem`) at ≤860px and again at ≤460px. The logo shrinks to `34px` and the wordmark truncates ≤460px — except on the home film variant, where nothing competes for width and the wordmark runs long.
+- **Floating trigger:** fixed `16px` from the bottom-right (`12px` ≤520px), where it collapses to icon + count; hidden entirely on `/`.
+- **Breakpoints observed:** 900, 860, 820, 640, 520, 460, 420.
 
 ## Elevation & Depth
 
-Depth is printed, not lit. There are no hard offset shadows anywhere: every drop shadow pairs an offset with a blur of 10px or more, and the only tight shadow in the system is the `inset` inside the punched hole, which sells the paper's thickness. Most separation is done with material instead — the three kraft tones, hairline rules, double rules, and the `--grano` noise texture on body, ink bands, tags, and board.
+Depth is printed, not lit. There are no hard offset shadows anywhere: every drop shadow pairs an offset with a blur of 10px or more, and the only tight shadow in the system is the `inset` inside the punched hole, which sells the ticket's thickness. Most separation is done with material instead — the white/green surface steps, hairline rules, and the `--grano` noise texture on the body, the ink bands, the tickets, the side panel and the home cover.
 
 ### Shadow Vocabulary
-- **Tag at rest** (`box-shadow: 0 3px 10px rgba(26,24,21,.14)`): every price tag and order-pad-adjacent card lift.
-- **Tag hover** (`box-shadow: 0 8px 20px rgba(26,24,21,.2)`): paired with `translateY(-3px)` on hover only.
+- **Tag at rest** (`box-shadow: 0 3px 14px rgba(22,107,51,.10)`): every price ticket lift — tinted green because the ticket sits on the green page.
+- **Tag hover** (`box-shadow: 0 10px 26px rgba(22,107,51,.16)`): paired with `translateY(-3px)` on hover only.
 - **Pad** (`box-shadow: 0 3px 12px rgba(26,24,21,.13)`): order pad and form panel.
+- **Panel** (`box-shadow: -14px 0 40px rgba(26,24,21,.3)`): the fixed order panel; its footer adds `0 -10px 24px rgba(26,24,21,.12)`.
+- **Trigger** (`box-shadow: 0 10px 26px rgba(26,24,21,.34)`): the floating `Tu pedido` button.
 - **Map** (`box-shadow: 0 4px 16px rgba(26,24,21,.16)`): the map frame.
-- **Punched hole** (`box-shadow: inset 0 2px 4px rgba(26,24,21,.45)`): the 22px troquel, the only inset in the system.
-- **Brand ring** (`box-shadow: 0 0 0 2px rgba(237,229,214,.4)`): flat 2px spread ring around the logo chip — a ring, not a shadow.
+- **Punched hole** (`box-shadow: inset 0 2px 4px rgba(22,107,51,.35)`): the 22px troquel, the only inset in the system.
+- **Logo** (`filter: drop-shadow(0 1px 2px rgba(26,24,21,.25))`): the header mark — a drop-shadow on a transparent PNG, not a chip and not a ring.
 
 ### Named Rules
 **The Soft-Shadow Rule.** A shadow without blur does not exist here. If the depth stops reading as paper on a counter, the offset or blur is wrong — not the color.
 
-**The Grain Rule.** Any large flat surface (page, ink band, tag, board) carries `--grano` before it carries another decoration.
+**The Grain Rule.** Any large flat surface (page, ink band, ticket, side panel, home cover) carries `--grano` before it carries another decoration.
 
 ## Shapes
 
-Paper is sharp; controls are gently rounded; holes and seals are circles. Price tags, the sign board, the order pad, and the map frame all sit at `0px` radius — they are cut paper. Buttons, inputs, and toggles take `4px`; filter chips, the count badge, and the stamp take `3px`. Recurring geometry: the `2px` ink border plus a `1px` outline offset `5px` (the double-rule frame of the sign board), the `3px solid --sello` band rules, `2px dashed` tear rules (`--linea`) across tags and above the price rail, and full circles for the punched hole (22px), the logo chip (52px), and step icons (52px). Focus is `3px solid --sello` at `3px` offset with `2px` radius.
+Paper is sharp; controls are gently rounded; holes and seals are circles. Price tickets, the order pad, the form panel, the side panel and the map frame all sit at `0px` radius — they are cut paper. Buttons, inputs, and toggles take `4px`; filter chips, the count badge and both stamps take `3px`; the floating order trigger takes `6px`; the home's nav links take a `999px` pill. Recurring geometry: the `3px solid --verde-accion` band rules (under the navbar, above the footer), `2px dashed` tear rules (`--linea`) across the tickets and under the price rail, and full circles for the punched hole (22px) and step icons (52px). Focus is `3px solid --verde-accion` at `3px` offset with `2px` radius.
 
 ## Components
 
 ### Sign Band Header
-Sticky, `--tinta` ground with grain, `--papel` text, `3px solid --sello` bottom rule, `76px` min-height. Logo chip (52px circle on `--papel-alto`), Atkinson 700 uppercase wordmark with the address as an Atkinson sub-line, text nav links (`700`, 48px min target, `rgba(237,229,214,.12)` hover), and the order button: `--sello`, white, `4px` radius, `52px` min-height, with a `--papel`-on-`--sello` count badge (`26px`, `3px` radius, Atkinson 700) that drops to 24% white when empty.
+One `76px` bar (`.rotulo`), sticky at `top: 0` with `z-index: 60`, in two variants:
+
+- **`/tienda` — clear glass.** An `rgba(255,255,255,.80)` wash over `backdrop-filter: blur(14px) saturate(1.3)`, ink text, and a `3px solid --verde-accion` bottom rule (`--rotulo-regla`). Contents: the bare logo (44px PNG, no chip and no circular clip — the PNG brings its own transparent corners — with `drop-shadow(0 1px 2px rgba(26,24,21,.25))`), the Atkinson 700 uppercase wordmark (`1.15rem`, `.06em`) with the address as an `0.8125rem` `--tinta-media` sub-line, text nav links (Atkinson 700 `1rem`, `48px` min target, `rgba(26,24,21,.08)` hover), and the order button (`.pedido-btn`: `--verde-accion`, white, `4px` radius, `52px` min-height, `0 20px` padding, with a `26px`/`3px` white-on-green count badge that drops to 30% white when empty and pulses `scale(1.28)` on add).
+- **`/` — film variant (`rotulo--film`).** Transparent, no rule, `--verde-suave` text, so the video runs edge to edge behind it. The section links sit in a centered dark-glass pill: `rgba(26,24,21,.45)` + `blur(10px)`, `1px solid rgba(156,232,174,.28)`, `999px` radius, links `--verde-suave` at `10px 16px` / `44px` with `rgba(156,232,174,.16)` hover. There is no order button here — the CTA lives in the cover's offer. Once the cover leaves the screen (`scrollY > 40` → `.rodando`) the bar gains `rgba(26,24,21,.86)` + `blur(12px)` and a `1px` `rgba(156,232,174,.28)` bottom border, so content cannot slide behind the logo.
+
+≤860px: nav links and the address sub-line hide (on `/` the pill itself goes), and the wordmark stops truncating on the film variant; ≤460px the logo drops to `34px` and the wordmark to `.9375rem`.
 
 ### Container-Door Loader
-A full-viewport entrance that exists only while `<html>` carries `.cargando`, set by an inline `<head>` script before first paint. Two steel doors (50vw each: `--tinta` ground, `--grano`, a smooth 48px corrugation, solid top and bottom rails, three hinges and two locking rods per door) cover the page. The logo chip is **split by the center seam — half on each door — so it tears apart** as the doors swing open in 3D (`rotateY(±95deg)`, `1.15s cubic-bezier(.77,0,.175,1)`), with a warm `--papel-alto` light leaking from the gap. The only chroma is one oxide-red progress rule at the seam, tracking readiness — parsed DOM plus `document.fonts.ready`, a 1.2s floor and a 2s hard cap — under microcopy in the `Label` role. It deliberately does **not** wait for `window.load`: on this page that event is dominated by the below-the-fold Google Maps iframe, and gating on it made the total duration swing between 3.3s and 6s. Measured: **3.3s on a normal load, 4.1s worst case** when the cap has to force readiness. Sequence: readiness → handles rotate `-90deg` staggered → doors open → the sign board staggers in at 90ms intervals. It renders nothing without JavaScript, is removed outright under `prefers-reduced-motion`, and returns the exact initial `inert` state (the order panel keeps the `inert` it is authored with); an 8s fail-safe in `<head>` opens the page if any script throws. Covered by 7 checks in `test/verificar.js`.
+A full-viewport entrance that exists only while `<html>` carries `.cargando`, set by an inline `<head>` script before first paint on `/tienda` (the only route that mounts it). Two steel doors (50vw each: `--tinta` ground, `--grano`, a 48px-period `repeating-linear-gradient` corrugation over a `#272119 → #15130F → #0C0B09` vertical gradient, `inset 0 0 90px rgba(0,0,0,.72)` shading, solid 44px/70px top and bottom rails, three hinges and two locking rods with handles per door) cover the page. The logo is **split by the center seam — a 176px circle-clipped half on each door, no chip and no ring — so it tears apart** as the doors swing open in 3D (`translateX(±4vw) rotateY(±95deg)`, `.7s cubic-bezier(.77,0,.175,1)` on a `1400px` perspective), with white light (`rgba(255,255,255,.75)` across `16vw`) leaking from the gap. The progress rule at the seam is `--verde-luz` — not `--verde-accion`, which gives 1.4:1 on the light track this bar runs over — tracking readiness: parsed DOM plus `document.fonts.ready`, a 600 ms floor and a 1100 ms hard cap, under microcopy in the meta role (`.prog-txt`: Atkinson 700 `.9375rem`, `.16em`, uppercase, `rgba(245,251,247,.55)`, with the percentage in `--verde-suave` tabular). It deliberately does **not** wait for `window.load`: on this page that event is dominated by the below-the-fold Google Maps iframe, and gating on it made the total duration swing between 3 s and 6 s.
+
+Timing is now ≈2 s end to end: 600 ms minimum dwell → 320 ms finish ramp → 180 ms beat → 300 ms `f-destrabar` (handles rotate `-90deg`, staggered `.06/.14/.20s`) → 700 ms `f-abriendo` (doors swing, overlay background goes transparent) → removal. That is ≈2.1 s best case and ≈2.6 s when the hard cap has to force readiness — against the old `1200/2000/420/1200` ms sequence (≈3.3 s). The sign-board staggered entrance was retired with the board: nothing staggers in after the doors. The logo halves fade and scale in (`.95s`) and take a white sheen every 2.6s; door silkscreen sits at `rgba(245,251,247,.55)` on ink to clear AA. It freezes only what was not already frozen (the order panel is born `inert`) and returns the exact initial `inert` state; an 8s fail-safe in `<head>` opens the page if any script throws, and a `pageshow` from the back-forward cache removes it without replaying the sequence. It renders nothing without JavaScript, is removed outright under `prefers-reduced-motion`, and is hidden in print. Covered by 8 checks in `test/verificar.js` — six in section 0, plus the reduced-motion and the slow-font cases.
 
 **Exception to the no-repeating-gradient rule:** the corrugation is the door's structure, not page decoration. It exists only inside this overlay and never on a content surface.
 
 ### Buttons
-- **Primary** (`--sello` on white, `4px`, `0 30px`, `56px` min-height, Atkinson 700 1.0625rem): hero CTA "Ver precios del día", WhatsApp submit (`64px`, 1.1875rem), Maps. Hover → `--sello-hondo` (`.18s ease`).
-- **Outline** (transparent, `2px solid --tinta`, ink text, `4px`, `56px`): secondary actions. Hover → solid ink fill, paper text.
-- **Ink** (`--tinta` fill, `--papel` text, `4px`, `52px`): the per-tag "Agregar al pedido". Hover → `--sello`. Disabled → transparent with `2px dashed --linea`, `--tinta-media` text, "Sin existencias".
-- **Secondary** (transparent, `2px` ink border, full width, `56px`): copy/download row under the submit. Same hover inversion as Outline.
+- **Primary** (`--verde-accion` on white, `4px`, `0 30px`, `56px` min-height, Atkinson 700 1.0625rem): the home CTA "Ir a la tienda", "Abrir en Google Maps", WhatsApp submit (`64px`, 1.1875rem). Hover → `--verde` (`.18s ease`).
+- **Outline** (transparent, `2px solid --tinta`, ink text, `4px`, `56px`): secondary actions ("Compartir dirección"). Hover → solid ink fill, `--verde-suave` text.
+- **Ink** (`--tinta` fill, `--verde-suave` text, `4px`, `52px`): the per-ticket "Agregar al pedido" / "Sumar otra vez". Hover → `--verde-accion`, so sixteen green buttons in the grid do not blow the accent ratio. Disabled → `#5A615C` fill with `#F1F3F2` text and the label "Sin existencias" (same height and shape, no dashed border).
+- **Order trigger** (`.panel-gatillo`, fixed bottom-right): `--verde-accion` on white, `58px`, `6px` radius, `0 10px 26px rgba(26,24,21,.34)`; hover → `--verde` + `translateY(-2px)`, count badge as the header's. ≤520px it collapses to icon + count. Hidden entirely on `/`.
 
 ### Chips / Toggles
-- **Category filters** (`3px`, `2px solid --tinta`, `48px`): transparent at rest, `rgba(26,24,21,.09)` hover, solid ink + paper text when `aria-pressed="true"`.
-- **Fulfillment toggle** (two `64px` cells, `4px`, `2px` ink border, icon over label over a `--tinta-media` caption): selected inverts to ink; the caption turns `--papel-bajo`. Stacks to one column ≤420px.
+- **Category filters** (`3px`, `2px solid --tinta`, `48px`): transparent at rest, `rgba(26,24,21,.09)` hover, solid ink + `--verde-suave` text when `aria-pressed="true"`.
+- **Amount modes** ("Por kilo" / "Por monto", `48px`, `2px` ink, `4px`): same inversion when pressed.
+- **Fulfillment toggle** (two `64px` cells, `4px`, `2px` ink border, icon over label over a `--tinta-media` caption): selected inverts to ink; the caption turns `--verde-bajo`. Stacks to one column ≤420px.
 
 ### Price Tag (signature)
-Punched paper tag: `--papel-alto` + grain, `1px solid --linea`, `0px` radius, `0 22px 22px` padding. Top-down: a 22px punched hole (`--papel` fill, inset shadow, centered), a `2px dashed` tear rule bleeding to both edges, the category label (Atkinson 700, 1.0625rem, `.14em`), the product name (Atkinson 700, 1.3125rem), the price (Anton 800, oxide deep, tabular) with its unit in Atkinson beneath, the stock line (icon + text: check "Disponible", alert "Quedan N" in `--sello-hondo`, alert "Agotado"), then the full-width Ink button. Sold-out tags drop to `opacity: .72` and their price goes `--tinta-media`. Hover lifts `3px` with the softer, larger shadow. Adding fires the rotated `--sello` "Agregado" stamp (`.75s`, `cubic-bezier(.2,.9,.3,1)`, in and out, static under reduced motion).
+Punched ticket: `--blanco` + grain on the green page, `1px solid --linea`, `0px` radius, `0 22px 22px` padding, `height: 100%` so the row stays even. Top-down: a 22px punched hole (`--verde-suave` fill — what shows through is the counter — with `inset 0 2px 4px rgba(22,107,51,.35)` and a `1px --linea` border), a `2px dashed` tear rule bleeding to both edges, the category label (Atkinson 700, 1.0625rem, `.14em`), the product name (Atkinson 700, 1.3125rem), the unit price line (Atkinson 700 tabular, `--tinta-media`), the line total (Anton 800, `--verde`, tabular, with the amount expression — "1.5 kg", "3 unidades", the money figure — in Atkinson `.9375rem` beneath), the amount control (mode buttons for flexible goods, `48px` `−/+` steppers around a `--verde-suave` numeric field with an ink unit chip, and a help line that turns `--alerta-hondo` on error), the stock line (icon + text: check "Disponible" in `--tinta-media`, alert "Quedan N" in `--alerta-hondo`, alert "Agotado" in `--tinta-media`), then the full-width Ink button.
+
+Sold-out tickets: the amount control is replaced by the in-flow **AGOTADO stamp** — `--alerta` text and 3px border, `3px` radius, rotated `-13deg` on a 72% white ground — sitting in the gap the control left so the card keeps the row's height. The ground drops to `#F1F3F2`, every text color steps down to `#5A615C`/`#616863`, the shadow disappears, and the button becomes `#5A615C`/`#F1F3F2` "Sin existencias". Nothing relies on opacity: the stamp has to escape the grey. Hover lifts `3px` with the softer, larger shadow. Adding fires the rotated `--verde` "Agregado" stamp (`.75s`, `cubic-bezier(.2,.9,.3,1)`, in and out, static under reduced motion) — green because it is a success confirmation, not an alert (6.6:1 on the white ticket).
 
 ### Order Pad (`talonario`)
-`--papel` ground on the `--papel-alto` section, `1px solid --linea`, pad shadow. Atkinson 700 uppercase heading with a `2px` ink underline; rows separated by `--linea-suave`, each row carrying an Atkinson 700 tabular quantity, an Atkinson name with unit/price sub-line, an Atkinson 700 tabular line total, and a control row: `48px` square `2px`-border `−/+` buttons (ink invert on hover, `+` disabled at stock) plus an underlined `--sello-hondo` "Quitar". Total box: Atkinson 700 uppercase label left, Anton 800 `--sello-hondo` tabular figure right.
+`--verde-suave` ground inside the `--verde-alto` panel, `1px solid --linea`, pad shadow. Atkinson 700 uppercase heading (`1.375rem`, `.04em`) with a `2px` ink underline and the date as an Atkinson 400 `.9375rem` `--tinta-media` sub-line; rows separated by `1px --linea-suave`. A row is **read-only**: the product name (Atkinson 700 `1.0625rem`) with the amount · unit-price sub-line (Atkinson 400 `.9375rem` `--tinta-media`), the line total (Atkinson 700 `1.125rem` tabular), and a single control — an underlined `--alerta-hondo` «Quitar» (`48px` min-height, pushed right). There are no `−/+` steppers or quantity editors in the panel: the amount is set on the product card, and two editors for the same number were what made the panel messy. Empty state: a centered `--tinta-media` line under an Atkinson 700 `1.25rem` `--tinta` heading. Total box: Atkinson 700 uppercase label left, Anton 800 `--verde` tabular figure right.
 
 ### Inputs / Fields
-`--papel-alto` fill, `2px solid --tinta`, `4px`, `12px 14px`, `54px` min-height, Atkinson 1.0625rem, `--tinta-media` placeholders, `--sello` caret. Invalid → `--sello` border on `#FBEEEB` plus a banner with `3px --sello` left rule, alert icon, and `--sello-hondo` bold text (`role="alert"`).
+`--verde-alto` fill, `2px solid --tinta`, `4px`, `12px 14px`, `54px` min-height, Atkinson 1.0625rem, `--tinta-media` placeholders, `--verde-accion` caret. Labels are Atkinson 700 `1rem` with the `(obligatorio)` / `(opcional)` hint in Atkinson 400 `.9375rem` `--tinta-media`. Invalid → `--alerta` border on `#FBEEEB` plus a banner with `3px --alerta` left rule, alert icon, and `--alerta-hondo` bold text (`role="alert"`).
+
+### Catalog Search
+`.buscador` wraps a `type="search"` field (`.buscador-campo`: `--blanco`, `2px solid --tinta`, `4px`, `56px` min-height, `12px 108px 12px 48px` so it clears the 20px magnifier pinned at `left: 16px` and the clear button; the native WebKit cancel button is hidden) that filters the catalog live as you type — matching product name **or** category, combined with the active category chip — with no submit button. The result count sits underneath in `.resultado-n` (Atkinson 700 `.9375rem`, `--tinta-media`) inside an `aria-live="polite"` region: "N productos" / "1 producto", or «No encontramos nada con ese nombre.». While a query exists, a «Limpiar» button appears inside the field (absolute `right: 8px`, `40px` min-height, `3px` radius, `--verde-suave` on `1px --linea`, `--verde` text, `--verde-bajo` hover) and clears it.
 
 ### Steps & Footer Bands
-Full-bleed `--tinta` + grain sections with `--papel` headings and `--papel-bajo` copy; steps divided by `rgba(237,229,214,.3)` hairlines, each with a 52px circle ringed in `--sello` holding a stroke icon. Footer repeats the ink band with a `3px --sello` top rule and a `rgba(237,229,214,.22)` legal divider.
+Full-bleed `--tinta` + grain sections: «Cómo funciona» sets its heading in `--verde-suave` and its intro and step copy in `--verde-bajo`, and divides three equal steps with `1px rgba(245,251,247,.3)` rules under a `2px --verde-bajo` top rule; each step opens with a 52px circle ringed in `2px --verde-accion` holding a stroke icon in the same green — `--verde` would give 2.69:1 against ink, and the circle and icon are graphics that need 3:1. The footer repeats the ink band on **both** routes, with a `3px --verde-accion` top rule, a bare 46px logo beside its `--verde-suave` wordmark, `--verde-bajo` copy, and a `1px rgba(245,251,247,.22)` legal divider.
 
 ### Icons
 Authored `<symbol>` sprites only: `stroke-width: 1.75`, round caps and joins, `currentColor`, sized `1.25em` (26px in step circles, 38px in the map fallback). No icon library, no emoji, no glyph substitutes.
 
-### Loader — puertas de contenedor
-A full-screen overlay that exists only while `<html>` carries `.cargando`, set by an inline script in the head before first paint; without JavaScript it never appears and the page stays usable. Two `--tinta` door halves carry `--grano` plus a `repeating-linear-gradient` corrugation — the container's chapa, the one repeating gradient the system allows and a deliberate texture rather than surface decoration — with hinges, locking bars and handles in `--papel-bajo` hardware tones, the logo split across the seam, and a progress bar in `--sello` on a `--papel`-tinted track. Phases run `f-destrabar` (handles rotate, seam lights) → `f-abriendo` (doors swing out on a 1400px perspective, overlay background goes transparent so the page shows through) → removal. An 8-second rescue timer in the head script always clears `.cargando` and every `inert`, so the page can never stay trapped behind the loader. Door silkscreen sits at `rgba(237,229,214,.55)` on ink to clear AA.
-
-### Print Comprobante
-A print-only receipt on white/black with Anton headings, tabular right-aligned figures, and an explicit "not a fiscal invoice" notice. It ignores the paper palette by design.
-
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep red (`--sello` / `--sello-hondo`) on prices and actions only — buttons, links, totals, stock warnings, focus, error rules.
-- **Do** set body copy in Atkinson at ≥17px with ≥48px touch targets and a visible `3px` oxide focus ring on every control.
+- **Do** keep green (`--verde-accion` / `--verde`) on prices and actions only — buttons, links, totals, rules, focus — and red (`--alerta` / `--alerta-hondo`) strictly on semantics: errors, low stock, «Quitar», the AGOTADO stamp.
+- **Do** set body copy in Atkinson at ≥17px with ≥48px touch targets and a visible `3px` `--verde-accion` focus ring on every control.
 - **Do** render prices and totals in Anton with `font-variant-numeric: tabular-nums`, and quantities in Atkinson 700 with the same tabular figures.
-- **Do** give every large flat surface the `--grano` grain, and express elevation by stepping the three kraft tones or by a blur-paired shadow.
-- **Do** frame hero and sign moments with the double rule (2px ink border + 1px outline offset 5px) and use dashed `--linea` rules for tear/perforation lines.
+- **Do** give every large flat surface the `--grano` grain, and express elevation by stepping the white/green surface tones or by a blur-paired shadow.
+- **Do** frame printed moments with ink rules (`2px` borders, `3px --verde-accion` bands) and use dashed `--linea` rules for tear/perforation lines.
 - **Do** show stock as text plus icon (`Disponible` / `Quedan N` / `Agotado`) — never color alone.
 
 ### Don't:
-- **Don't** add a kicker or eyebrow line above headings; a category label exists only inside the tag as printed data.
+- **Don't** add a kicker or eyebrow line above headings; a category label exists only inside the ticket as printed data, and the home offer's green rule carries no text — it is a rule, not a kicker.
 - **Don't** use gradient text, multi-color headings, or a third typeface — no default AI serif-over-gradient pairing, no system display faces.
 - **Don't** introduce a hard offset shadow (zero blur) anywhere; shadows always carry offset + blur.
-- **Don't** add a zero-offset chromatic glow either — the progress bar's red halo was removed for exactly this reason.
+- **Don't** add a zero-offset chromatic glow either — the loader's progress bar carries none; it reads purely as fill against its track.
 - **Don't** use glyph/Unicode characters or emoji as icons; draw stroke SVG at 1.75 with round caps.
-- **Don't** decorate with repeating-gradient stripes (the container-door loader's corrugation is the one scoped exception, documented under Components), drop `--sello` onto a background wash, or set body copy in Anton.
+- **Don't** decorate with repeating-gradient stripes (the container-door loader's corrugation is the one scoped exception, documented under Components), drop `--verde-accion` onto a background wash, or set body copy in Anton.
 - **Don't** invent hours, payment methods, testimonials, or a wider delivery area — the build prints what the store actually offers and leaves the rest empty.

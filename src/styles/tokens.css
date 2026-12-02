@@ -12,8 +12,8 @@
 /* ============================================================
    Paleta 60-30-10 — tomada del logo
    ------------------------------------------------------------
-   60%  --blanco       fondo de página (tienda)
-   30%  --verde-suave  tickets, paneles, glass de la navbar
+   60%  --verde-suave  fondo de página con grano (body)
+   30%  --blanco / --verde-alto  tickets, paneles, campos y glass de la navbar
    10%  --verde*       precios, botones, reglas, foco
 
    El beige se retiró: no existía en el logo y la página leía como

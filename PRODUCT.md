@@ -31,10 +31,8 @@ The order is composed for the customer and delivered as a ready-to-send WhatsApp
 - Product catalog with category filters, price per unit, and a stock state (available / low / sold out) shown through text and icon, not color alone.
 - Cart with quantity adjustment and a running total; adding to cart requires no personal data.
 - Two fulfillment modes: delivery within the urbanización, and pickup at the store.
-- One primary action that opens WhatsApp with the full order and a comprobante already written; the customer presses send.
-- Secondary action to download the comprobante as a PDF through the browser print dialog.
+- One primary action that opens WhatsApp with the order message already written; the customer presses send.
 - Address, RIF, and store identity visible on the page and shareable.
-- The comprobante is an order receipt, not a fiscal invoice; fiscal invoicing is out of scope and must not be implied.
 - Opening hours are 8:30 a.m. to 7:30 p.m. Payment details are currently fictitious placeholders supplied by the owner for testing and must be replaced with the real ones before the page is shared.
 
 ## Brand Commitments
@@ -48,7 +46,7 @@ The order is composed for the customer and delivered as a ready-to-send WhatsApp
 
 ## Evidence on Hand
 
-- `mkys.html` — incumbent page. It is the visual anti-reference for this redesign, not a system to extend.
+- `mkys.html` — retired legacy page, removed after the Astro migration. It was the visual anti-reference for this redesign, not a system to extend.
 - `myks-logo.png`, `myks-logo.webp` — logo assets.
 - No real product list, no prices, no photographs of the store or its goods. Testimonials, reviews, and claims of nationwide shipping must not be fabricated.
 
