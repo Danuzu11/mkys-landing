@@ -38,7 +38,7 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
           producto={p}
           linea={linea}
           ctx="etiqueta"
-          onChange={n => setLinea('etiqueta', p.id, n)}
+          onChange={n => setLinea(p.id, n)}
         />
       )}
       {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}

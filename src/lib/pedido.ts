@@ -9,18 +9,6 @@ import { UMBRAL_ULTIMAS } from './catalogo';
 const num = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 0 });
 export const money = (n: number) => `${CONFIG.moneda} ${num.format(n)}`;
 
-/** Escapa para interpolación en strings HTML (sólo el comprobante). */
-const ent = (codigo: string) => `&${codigo};`;
-
-const MAPA_ENTIDADES: Record<string, string> = {
-  '&': ent('amp'),
-  '<': ent('lt'),
-  '>': ent('gt'),
-  '"': ent('quot'),
-  "'": ent('#39'),
-};
-export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => MAPA_ENTIDADES[c]);
-
 /** Se compra por kilo, por monto o por unidades enteras. */
 export const esFlexible = (p: Producto) => /kilo/i.test(p.unidad);
 

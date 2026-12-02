@@ -1,6 +1,6 @@
 import { computed } from 'nanostores';
 import { persistentAtom } from '@nanostores/persistent';
-import type { Carrito, Linea, Producto } from '../lib/tipos';
+import type { Carrito, Linea } from '../lib/tipos';
 import { aModo, borradorDe, estadoMonto, itemsDe, normalizarCarrito, totalItems } from '../lib/pedido';
 import { initCatalogo, productos$ } from './catalogo';
 import { borradores$, limpiarAviso, mostrarAviso } from './ui';
@@ -26,7 +26,11 @@ export const items$ = computed([carrito$, productos$], (c, ps) => itemsDe(c, ps)
 export const total$ = computed(items$, xs => totalItems(xs));
 export const lineas$ = computed(items$, xs => xs.length);
 
-export type Ctx = 'etiqueta' | 'renglon';
+/** Guarda el borrador de la etiqueta: el renglón del panel es de sólo
+    lectura, así que el carrito se toca desde acá o desde `agregar`. */
+export function setLinea(id: string, nueva: Linea): void {
+  borradores$.set({ ...borradores$.get(), [id]: nueva });
+}
 
 let preparado = false;
 
@@ -38,21 +42,6 @@ export async function prepararCarrito(): Promise<void> {
   const actual = carrito$.get();
   const limpio = normalizarCarrito(actual, productos$.get());
   if (JSON.stringify(limpio) !== JSON.stringify(actual)) carrito$.set(limpio);
-}
-
-export function leerLinea(ctx: Ctx, id: string, p: Producto): Linea {
-  return ctx === 'etiqueta' ? (borradores$.get()[id] ?? borradorDe(p))
-                            : (carrito$.get()[id] ?? borradorDe(p));
-}
-
-export function setLinea(ctx: Ctx, id: string, nueva: Linea): boolean {
-  if (ctx === 'etiqueta') {
-    borradores$.set({ ...borradores$.get(), [id]: nueva });
-    return true;
-  }
-  if (!carrito$.get()[id]) return false;
-  carrito$.set({ ...carrito$.get(), [id]: nueva });
-  return true;
 }
 
 const redondear = (v: number) => Math.round(v * 100) / 100;

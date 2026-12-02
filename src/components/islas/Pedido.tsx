@@ -163,8 +163,9 @@ export default function Pedido() {
       const est = estadoMonto(p, l);
       if (!est.ok) {
         mostrarAviso(est.msg);
+        /* El editor vive en la tarjeta: el renglón del panel no edita. */
         const campo = document.querySelector(
-          `[data-campo][data-ctx="renglon"][data-id="${p.id}"]`) as HTMLInputElement | null;
+          `[data-campo][data-ctx="etiqueta"][data-id="${p.id}"]`) as HTMLInputElement | null;
         if (campo) {
           campo.setAttribute('aria-invalid', 'true');
           campo.scrollIntoView({ block: 'center' });

@@ -129,20 +129,6 @@
   .pedido-btn{padding:0 12px;font-size:.9375rem;}
 }
 
-/* ============================================================
-   Portada — tablero pintado
-   ============================================================ */
-.portada{padding:56px 20px 0;}
-.tablero{
-  border:2px solid var(--tinta);
-  outline:1px solid var(--tinta);
-  outline-offset:5px;
-  background:var(--verde-alto);
-  background-image:var(--grano);
-  padding:34px;
-  position:relative;
-}
-@media (min-width:760px){.tablero{padding:60px;}}
 h1{
   font-family:var(--display);
   font-weight:800;
@@ -151,22 +137,6 @@ h1{
   letter-spacing:-.03em;
   text-wrap:balance;
   margin-bottom:26px;
-}
-.portada-sub{
-  font-size:clamp(1.0625rem,1.6vw,1.3125rem);
-  color:var(--tinta-media);
-  max-width:56ch;
-  margin-bottom:30px;
-}
-.ubicacion{
-  display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;
-  font-size:1.0625rem;margin-bottom:34px;
-}
-.ubicacion strong{font-weight:700;}
-.ubicacion a{
-  display:inline-flex;align-items:center;gap:7px;
-  font-weight:700;color:var(--verde);
-  text-underline-offset:4px;min-height:48px;
 }
 .acciones{display:flex;flex-wrap:wrap;gap:14px;}
 

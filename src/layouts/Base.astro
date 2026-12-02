@@ -2,9 +2,9 @@
 /* Shell común de las dos rutas: head, rótulo fijo, isla del pedido y pie.
    El cargador de puertas es opt-in (sólo la tienda lo usa).
    `home` cambia lo que no corresponde a la portada: apaga la isla del
-   pedido y el comprobante, y le da al rótulo la variante sobre el vídeo
-   (sin botón de pedido — el CTA vive en la oferta de abajo). El pie
-   cierra las dos rutas. */
+   pedido y le da al rótulo la variante sobre el vídeo (sin botón de
+   pedido — el CTA vive en la oferta de abajo). El pie cierra las dos
+   rutas. */
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/secciones.css';
@@ -55,9 +55,5 @@ const { titulo, descripcion, cargador = false, home = false } = Astro.props;
 <Pie />
 
 {!home && <Pedido client:load />}
-
-<!-- Comprobante: nodo fuera del árbol de Preact. Hoy no lo escribe nadie:
-     el botón de impresión se retiró de la isla del pedido. -->
-{!home && <div class="comprobante" id="comprobante" aria-hidden="true"></div>}
 </body>
 </html>

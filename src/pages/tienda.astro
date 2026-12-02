@@ -19,7 +19,7 @@ import Precios from '../components/Precios.astro';
           var h = document.documentElement;
           h.classList.remove("cargando","f-destrabar","f-abriendo");
           /* .panel no entra: nace con inert y hay que conservarlo */
-          ["header.rotulo","main","footer",".panel-gatillo",".comprobante"].forEach(function(s){
+          ["header.rotulo","main","footer",".panel-gatillo"].forEach(function(s){
             Array.prototype.forEach.call(document.querySelectorAll(s), function(el){ el.removeAttribute("inert"); });
           });
           var c = document.getElementById("cargador");
