@@ -42,15 +42,25 @@ const AUDITAR = () => {
       s += '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.');
     return s;
   };
+  /* Peor caso del velo del home: rgba(26,24,21,.72) sobre un píxel
+     blanco puro — el contrato de home.css, como si el filtro no se
+     aplicara. El rótulo del home flota sobre el vídeo y su cadena de
+     fondos termina en el body (papel claro), así que sin esta base el
+     auditor inventa fallas de contraste que no existen. */
+  const VELO_PEOR = over({ r: 26, g: 24, b: 21, a: .72 }, { r: 255, g: 255, b: 255, a: 1 });
   const fondoDe = el => {
-    let n = el, capa = { r: 255, g: 255, b: 255, a: 1 };
+    /* El rótulo del home flota sobre el vídeo: su cadena de fondos no
+       termina en el body (papel claro) sino en el velo. Se corta ahí. */
+    const film = el.closest ? el.closest('.rotulo--film') : null;
+    let n = el;
     const pila = [];
     while (n && n.nodeType === 1) {
       const c = parse(getComputedStyle(n).backgroundColor);
       if (c && c.a > 0) { pila.push(c); if (c.a === 1) break; }
+      if (n === film) break;
       n = n.parentElement;
     }
-    capa = { r: 255, g: 255, b: 255, a: 1 };
+    let capa = film ? VELO_PEOR : { r: 255, g: 255, b: 255, a: 1 };
     for (let i = pila.length - 1; i >= 0; i--) capa = over(pila[i], capa);
     return capa;
   };
