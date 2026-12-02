@@ -59,9 +59,8 @@ Dockerfile no cambia.
 ## Verificación
 
 ```bash
-npm test              # 47/47  — mkys.html (referencia congelada)
-npm run test:dist     # 47/47  — build de Astro
+npm test              # 45/45  — build de Astro (dist/)
+npm run test:home     # 49/49  — portada con vídeo
 npm run test:coherencia # 8/8  — coherencia del carrito
-npm run test:estilos  # 0      — estilos originales vs build
 npm run typecheck
 ```
