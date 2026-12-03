@@ -11,6 +11,9 @@ export const CONFIG = {
   mediosPago: "Cuenta 500000 · Banco Provincial · Pago móvil 0412558995",
   //          ^^^^^^^^^^^ DATOS FICTICIOS — reemplazar por los reales antes de compartir la página
   moneda:   "Bs.",
+  /* Respaldo de la tasa Bs./USD cuando falla la consulta en vivo:
+     el negocio lo actualiza cuando cambie. */
+  tasaUsd:  932,
   zona:     "dentro de la urbanización Don Perucho",
 } as const;
 

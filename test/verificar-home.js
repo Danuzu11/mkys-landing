@@ -119,7 +119,8 @@ const alfaDe = s => { const p = (s.match(/[\d.]+/g) || []).map(Number); return p
   check('el vídeo cubre toda la portada a sangre',
     v && v.objeto === 'cover' && v.ancho >= 1400 && v.alto >= 700,
     v && `${v.ancho}x${v.alto} ${v.objeto}`);
-  check('el vídeo lleva el filtro gris pedido', v && /grayscale/.test(v.filter) && /brightness/.test(v.filter), v && v.filter);
+  check('el vídeo sale SIN filtro: ni grayscale ni brightness ni tinte',
+    v && (v.filter === 'none' || v.filter === ''), v && v.filter);
   check('el vídeo es decorativo para el lector de pantalla', v && v.oculto === 'true');
   check('el vídeo cubre también detrás del rótulo: arranca en el borde superior',
     v && v.top === 0, `top=${v && v.top}`);
@@ -130,9 +131,21 @@ const alfaDe = s => { const p = (s.match(/[\d.]+/g) || []).map(Number); return p
     const g = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).color : ''; };
     const caja = document.querySelector('.home-der');
     const h1 = document.querySelector('.home h1');
+    const sub = document.querySelector('.home-sub');
+    const dir = document.querySelector('.marca-dir');
+    const home = document.querySelector('.home');
+    const centro = e => {
+      if (!e) return null;
+      const r = e.getBoundingClientRect();
+      return [r.top, r.bottom];
+    };
+    const hr = home.getBoundingClientRect();
     return {
       bg: el ? getComputedStyle(el).backgroundImage : '',
+      homeTop: Math.round(hr.top), homeAlto: Math.round(hr.height),
+      h1C: centro(h1), subC: centro(sub), dirC: centro(dir),
       h1: g('.home h1'), sub: g('.home-sub'),
+      dirCol: g('.marca-dir'),
       cta: g('.home .btn-primario'),
       ctaBg: (() => { const e = document.querySelector('.home .btn-primario');
         return e ? getComputedStyle(e).backgroundColor : ''; })(),
@@ -145,26 +158,67 @@ const alfaDe = s => { const p = (s.match(/[\d.]+/g) || []).map(Number); return p
     };
   });
 
-  const alfas = [];
-  const re = /rgba?\(([^)]+)\)/g;
+  /* El velo se mide donde vive cada texto, no en promedio: se leen las
+     paradas del gradiente y se interpola al centro de cada bloque. */
+  const paradas = [];
+  const re = /rgba?\(([^)]+)\)\s*([\d.]+)%/g;
   let m;
   while ((m = re.exec(velo.bg)) !== null) {
     const p = m[1].split(',').map(s => parseFloat(s));
-    alfas.push(p.length > 3 ? p[3] : 1);
+    paradas.push({ rgb: p.slice(0, 3), a: p.length > 3 ? p[3] : 1, pos: parseFloat(m[2]) / 100 });
   }
-  const alphaMin = alfas.length ? Math.min(...alfas) : 0;
+  const alfaEn = frac => {
+    if (!paradas.length) return 0;
+    if (frac <= paradas[0].pos) return paradas[0].a;
+    for (let i = 1; i < paradas.length; i++) {
+      if (frac <= paradas[i].pos) {
+        const t = (frac - paradas[i - 1].pos) / (paradas[i].pos - paradas[i - 1].pos || 1);
+        return paradas[i - 1].a + (paradas[i].a - paradas[i - 1].a) * t;
+      }
+    }
+    return paradas[paradas.length - 1].a;
+  };
+  const fracDe = yC => (yC - velo.homeTop) / velo.homeAlto;
   /* Caso límite: el velo sobre el píxel más claro posible (blanco puro,
-     como si el filtro no se aplicara). Ese es el fondo más brillante
-     contra el que se lee el texto claro del hero. */
-  const tinta = [26, 24, 21];
-  const fondoMasClaro = tinta.map(c => c * alphaMin + 255 * (1 - alphaMin));
-  const Lclaro = luminancia(fondoMasClaro);
-  const ratio = (fg) => contraste(luminancia(aRgb(fg)), Lclaro);
+     el fotograma más brillante que puede traer el vídeo, ya sin filtro).
+     Ese es el fondo más brillante contra el que se lee el texto claro. */
+  const fondoDe = a => [0, 0, 0].map(c => c * a + 255 * (1 - a));
+  /* Peor caso dentro de cada bloque: se muestrea de arriba a abajo y se
+     queda con el punto más brillante (alpha más bajo) que hay bajo el
+     texto, no con el promedio del bloque. */
+  const alphaDeBloque = span => {
+    if (!span) return null;
+    let min = Infinity;
+    for (let i = 0; i <= 8; i++) {
+      const y = span[0] + (span[1] - span[0]) * (i / 8);
+      const f = fracDe(y);
+      if (f < 0 || f > 1) continue;
+      min = Math.min(min, alfaEn(f));
+    }
+    return min === Infinity ? null : min;
+  };
+  const ratioEn = (span, fg) => {
+    const a = alphaDeBloque(span);
+    if (a == null || !fg) return 0;
+    return contraste(luminancia(aRgb(fg)), luminancia(fondoDe(a)));
+  };
+  const alphaMin = paradas.length ? Math.min(...paradas.map(p => p.a)) : 0;
 
-  check('el velo existe como gradiente de tinta', /linear-gradient/.test(velo.bg));
-  check(`el velo nunca baja de alpha .72 en la zona de texto (mín=${alphaMin})`, alphaMin >= 0.72, String(alphaMin));
-  check('h1 sobre el peor caso del velo: contraste AA (≥4.5:1)', ratio(velo.h1) >= 4.5, `${ratio(velo.h1).toFixed(2)}:1`);
-  check('subtítulo sobre el peor caso del velo: contraste AA (≥4.5:1)', ratio(velo.sub) >= 4.5, `${ratio(velo.sub).toFixed(2)}:1`);
+  check('el velo existe como gradiente', /linear-gradient/.test(velo.bg));
+  check('el velo es negro puro (r=g=b=0 en todas las paradas, sin tinte)',
+    paradas.length > 0 && paradas.every(p => p.rgb[0] === 0 && p.rgb[1] === 0 && p.rgb[2] === 0),
+    paradas.map(p => p.rgb.join(',')).join(' | '));
+  check(`el velo deja pasar el vídeo en el medio (alpha mín=${alphaMin} ≤ .40)`,
+    alphaMin <= 0.40, String(alphaMin));
+  check('la dirección del rótulo sobre el peor caso del velo: contraste AA (≥4.5:1)',
+    ratioEn(velo.dirC, velo.dirCol) >= 4.5,
+    `${ratioEn(velo.dirC, velo.dirCol).toFixed(2)}:1 @alpha ${alphaDeBloque(velo.dirC).toFixed(2)}`);
+  check('h1 sobre el peor caso del velo: contraste AA (≥4.5:1)',
+    ratioEn(velo.h1C, velo.h1) >= 4.5,
+    `${ratioEn(velo.h1C, velo.h1).toFixed(2)}:1 @alpha ${alphaDeBloque(velo.h1C).toFixed(2)}`);
+  check('subtítulo sobre el peor caso del velo: contraste AA (≥4.5:1)',
+    ratioEn(velo.subC, velo.sub) >= 4.5,
+    `${ratioEn(velo.subC, velo.sub).toFixed(2)}:1 @alpha ${alphaDeBloque(velo.subC).toFixed(2)}`);
   check('el botón se lee (blanco sobre rojo sello)',
     contraste(luminancia(aRgb(velo.cta)), luminancia(aRgb(velo.ctaBg))) >= 4.5,
     `${velo.cta} sobre ${velo.ctaBg} = ${contraste(luminancia(aRgb(velo.cta)), luminancia(aRgb(velo.ctaBg))).toFixed(2)}:1`);
@@ -258,8 +312,8 @@ const alfaDe = s => { const p = (s.match(/[\d.]+/g) || []).map(Number); return p
     tras.url.startsWith('/tienda') && tras.precios, tras.url);
   check('la tienda no repite la portada del home', tras.tablero === false);
   check('la tienda sí conserva su footer', tras.footer === true);
-  check('la navbar de la tienda apunta a las secciones del home',
-    tras.navLinks.length === 2 && tras.navLinks.every(l => l.startsWith('/#')),
+  check('la navbar de la tienda sólo ofrece volver al home',
+    tras.navLinks.length === 1 && tras.navLinks[0] === '/',
     JSON.stringify(tras.navLinks));
   check('el logo absoluto carga en /tienda (antes era un 404 en ruta anidada)',
     tras.logoCargado === true);

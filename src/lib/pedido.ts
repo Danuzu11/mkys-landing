@@ -9,6 +9,10 @@ import { UMBRAL_ULTIMAS } from './catalogo';
 const num = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 0 });
 export const money = (n: number) => `${CONFIG.moneda} ${num.format(n)}`;
 
+const usdFmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Equivalente en dólares del monto en Bs. */
+export const moneyUsd = (n: number) => `US$ ${usdFmt.format(n)}`;
+
 /** Se compra por kilo, por monto o por unidades enteras. */
 export const esFlexible = (p: Producto) => /kilo/i.test(p.unidad);
 

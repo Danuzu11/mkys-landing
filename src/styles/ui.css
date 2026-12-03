@@ -187,7 +187,7 @@
 /* ============================================================
    Cómo funciona — tablero de instrucciones
    ============================================================ */
-.como{background:var(--tinta);background-image:var(--grano);color:var(--verde-suave);}
+.como{background:var(--negro);background-image:var(--grano);color:var(--verde-suave);}
 .como h2{color:var(--verde-suave);}
 .como .intro{color:var(--verde-bajo);}
 .pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:2px solid var(--verde-bajo);}
@@ -255,7 +255,7 @@
    Pie
    ============================================================ */
 footer{
-  background:var(--tinta);background-image:var(--grano);
+  background:var(--negro);background-image:var(--grano);
   color:var(--verde-bajo);padding:44px 20px 40px;
   border-top:3px solid var(--verde-accion);
 }

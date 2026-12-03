@@ -42,12 +42,43 @@ const AUDITAR = () => {
       s += '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.');
     return s;
   };
-  /* Peor caso del velo del home: rgba(26,24,21,.72) sobre un píxel
-     blanco puro — el contrato de home.css, como si el filtro no se
-     aplicara. El rótulo del home flota sobre el vídeo y su cadena de
-     fondos termina en el body (papel claro), así que sin esta base el
-     auditor inventa fallas de contraste que no existen. */
-  const VELO_PEOR = over({ r: 26, g: 24, b: 21, a: .72 }, { r: 255, g: 255, b: 255, a: 1 });
+  /* Peor caso del velo del home: negro puro sobre un píxel blanco puro —
+     el fotograma más brillante que puede traer el vídeo, ya sin filtro.
+     El velo es un gradiente, así que se mide a la altura de cada texto,
+     no con una tanda fija. El rótulo del home flota sobre el vídeo y su
+     cadena de fondos termina en el body (papel claro), así que sin esta
+     base el auditor inventa fallas de contraste que no existen. */
+  const veloInfo = (() => {
+    const el = document.querySelector('.home-velo');
+    const home = document.querySelector('.home');
+    if (!el || !home) return null;
+    const stops = [];
+    const re = /rgba?\(([^)]+)\)\s*([\d.]+)%/g;
+    let m;
+    const r = home.getBoundingClientRect();
+    while ((m = re.exec(getComputedStyle(el).backgroundImage)) !== null) {
+      const p = m[1].split(',').map(s => parseFloat(s));
+      stops.push({ a: p.length > 3 ? p[3] : 1, pos: parseFloat(m[2]) / 100 });
+    }
+    return { stops, top: r.top, alto: r.height };
+  })();
+  const VELO_PEOR = yC => {
+    const blanco = { r: 255, g: 255, b: 255, a: 1 };
+    if (!veloInfo || !veloInfo.stops.length) return blanco;
+    const frac = (yC - veloInfo.top) / veloInfo.alto;
+    if (!(frac >= 0 && frac <= 1)) return blanco;
+    let a = veloInfo.stops[0].a;
+    for (let i = 1; i < veloInfo.stops.length; i++) {
+      const s = veloInfo.stops[i];
+      if (frac <= s.pos) {
+        const t = (frac - veloInfo.stops[i - 1].pos) / (s.pos - veloInfo.stops[i - 1].pos || 1);
+        a = veloInfo.stops[i - 1].a + (s.a - veloInfo.stops[i - 1].a) * t;
+        break;
+      }
+      a = s.a;
+    }
+    return over({ r: 0, g: 0, b: 0, a }, blanco);
+  };
   const fondoDe = el => {
     /* El rótulo del home flota sobre el vídeo: su cadena de fondos no
        termina en el body (papel claro) sino en el velo. Se corta ahí. */
@@ -60,7 +91,11 @@ const AUDITAR = () => {
       if (n === film) break;
       n = n.parentElement;
     }
-    let capa = film ? VELO_PEOR : { r: 255, g: 255, b: 255, a: 1 };
+    let capa = { r: 255, g: 255, b: 255, a: 1 };
+    if (film) {
+      const r = el.getBoundingClientRect();
+      capa = VELO_PEOR(r.top + r.height / 2);
+    }
     for (let i = pila.length - 1; i >= 0; i--) capa = over(pila[i], capa);
     return capa;
   };

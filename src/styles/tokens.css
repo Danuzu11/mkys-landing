@@ -39,6 +39,12 @@
 
   --tinta:#1A1815;
   --tinta-media:#4A453D;
+  /* Negro puro para las superficies oscuras a sangre (bandas de
+     secciones, pie, portada y el rótulo al hacer scroll). --tinta es
+     tinta de estampa: sirve para texto, bordes y rellenos sobre
+     claro, pero en una superficie grande se lee marrón. Si es
+     negro, es negro. */
+  --negro:#000000;
 
   --verde:#166B33;
   --verde-accion:#17803F;

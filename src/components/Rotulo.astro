@@ -10,9 +10,9 @@ interface Props {
 }
 const { minimal = false } = Astro.props;
 
-/* Las secciones viven en el home, así que desde la tienda hay que
-   cruzar la ruta; en el propio home el ancla basta. */
-const base = minimal ? '' : '/';
+/* Las secciones viven en el home: en la propia home el ancla basta;
+   desde la tienda el pill no repite las secciones, sólo ofrece el
+   regreso a la portada. */
 ---
 <!-- ===================== RÓTULO ===================== -->
 <header class:list={['rotulo', minimal && 'rotulo--film']} id="rotulo">
@@ -24,8 +24,14 @@ const base = minimal ? '' : '/';
       </span>
     </a>
     <nav class="rotulo-nav" aria-label="Secciones">
-      <a href={`${base}#como`}>Cómo funciona</a>
-      <a href={`${base}#donde`}>Dónde estamos</a>
+      {minimal ? (
+        <>
+          <a href="#como">Cómo funciona</a>
+          <a href="#donde">Dónde estamos</a>
+        </>
+      ) : (
+        <a href="/">Home</a>
+      )}
     </nav>
     {!minimal && <BotonPedido client:load />}
   </div>

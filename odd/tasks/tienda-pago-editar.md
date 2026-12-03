@@ -38,8 +38,8 @@ Cita: "que pudiera compartir directo la direccion desde google maps, la mayoria 
 
 | ID | Specs | Ruta | Estado | Commit |
 |----|-------|------|--------|--------|
-| T0 | — | inline | pendiente | chore previo: copia de Como.astro ("sin pagar por adelantado") |
-| T1 | S1 | inline | pendiente | feat(tienda): editar cantidad en la tarjeta |
+| T0 | — | inline | hecho | f2541b8 chore previo: copia de Como.astro ("sin pagar por adelantado") |
+| T1 | S1 | inline | hecho | 737b980 feat(tienda): editar cantidad en la tarjeta (52/52, 8/8, 51/51) |
 | T2 | S2 | inline | pendiente | feat(pago): modal de pago obligatoria con captura |
 | T3 | S3 | inline | pendiente | feat(ubicacion): dirección desde Google Maps |
 | T4 | S1-S3 | inline | pendiente | docs: DESIGN.md + copia alineada |
@@ -49,3 +49,4 @@ Cita: "que pudiera compartir directo la direccion desde google maps, la mayoria 
 L1 (2026-12-02): petición original verbatim en la sesión: "esta quedando bello solo dos cosas, la gente generalmente pide kilos o cantidades de una sola cosa no pide 1kilo de pollo y luego otra ves 1.5 mas / pon el boton de Editar cantidad para cambiar la cantidad en ves de volverla a sumar y ponlo tipo [Image 1] asi cuando agrego al carrito para que vea la marca de agrrgado al carrito u otra cosa usemos un verde o amarrillo no se que se vea mejor para indicar que ya se pidio ese producto y el boton pasaria a ser modificar cantidad o algo asi y simplificamos el pedido y nos ahorramos confusiones / entonces practicamente agregamos al carrito una sola ves y el resto es editar, y si quiere eliminar es del carrito o del pedido en tal caso / y OJO si debe cancelar si debe subir foto del capture auqi debemos poner es un boton de pagar o lo que sea que se vea elegantoso y eso abre una modal de pago con la cantidad en bs y dolares [Image 2] y ahi debe subir capture y ahi si se envia directo a whatsapp / pero sabes que seria mostro? que pudiera compartir directo la direccion desde google maps, la mayoria comparte la direccion ejemplo por whatsapp osea asi como hace whatsapp cuando dice compartir ubicacion entonces estaria la opcion de manual y la de compartir directo la de google maps no crees que seria mostro?"
 L2 (2026-12-02): pregunta de flujo de cobro respondida por el usuario: "el pago es obligatorio si no sube el capture no podra hacer el pago".
 L3 (2026-12-02): verificación de API de tasa: `open.er-api.com/v6/latest/USD` responde 200 con CORS `*` (VES 932,09 al 2026-12-02); `api.dolarapi.com` y `pydolarve.org` no resuelven DNS desde este entorno. Fuente elegida: fetch en vivo de open.er-api con respaldo `CONFIG.tasaUsd`.
+L4 (2026-12-02): T1 completado — 737b980. Verificación: npm run typecheck OK, build OK, npm test 52/52 (7 nuevas: sello PEDIDO, botón Editar cantidad, no-suma, foco, recalculo en vivo, no-duplicado), test:coherencia 8/8, test:home 51/51. Riesgo: item 3 (compartido) mitigado — `agregar()` conserva firma; suma eliminada es el cambio pedido.
