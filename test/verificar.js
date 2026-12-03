@@ -217,6 +217,35 @@ const server = http.createServer((req, res) => {
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
 
+  /* ---------- 7b. Editar cantidad en vez de sumar ---------- */
+  txt = await page.locator('.etiqueta[data-id="c1"] .agregar').innerText();
+  check('con producto en el carrito el botón dice Editar cantidad',
+    txt.trim() === 'Editar cantidad', txt);
+  check('la tarjeta muestra el sello permanente PEDIDO',
+    await page.locator('.etiqueta[data-id="c1"] .sello-pedido').isVisible());
+  check('los productos sin agregar siguen diciendo Agregar al pedido',
+    (await page.locator('.etiqueta[data-id="c2"] .agregar').innerText()).trim() === 'Agregar al pedido');
+
+  await page.click('.etiqueta[data-id="c1"] .agregar');
+  check('Editar cantidad no vuelve a sumar (la cuenta sigue en 6)',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  const focoCampo = await page.evaluate(() => {
+    const el = document.activeElement;
+    return !!el && el.hasAttribute('data-campo') && el.getAttribute('data-id') === 'c1';
+  });
+  check('Editar cantidad enfoca el control de la tarjeta', focoCampo);
+
+  /* Editar la cantidad con el producto ya agregado cambia la tarjeta al
+     instante y NO crea un segundo renglón. v1: 3 × Bs. 120 = Bs. 360. */
+  await page.fill('.etiqueta[data-id="v1"] .monto-campo', '3');
+  txt = await page.locator('.etiqueta[data-id="v1"] .et-precio').innerText();
+  check('editar en la tarjeta recalcula el precio al instante (Bs. 360)',
+    txt.includes('360'), txt.replace(/\n/g, ' | '));
+  check('editar la cantidad no duplica renglones (sigue en 6)',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+
   /* ---------- 8. Abrir el panel ---------- */
   await page.click('.panel-gatillo');
   await page.waitForSelector('.panel.abierto', { timeout: 3000 });

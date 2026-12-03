@@ -1,7 +1,7 @@
 import { computed } from 'nanostores';
 import { persistentAtom } from '@nanostores/persistent';
 import type { Carrito, Linea } from '../lib/tipos';
-import { aModo, borradorDe, estadoMonto, itemsDe, normalizarCarrito, totalItems } from '../lib/pedido';
+import { borradorDe, estadoMonto, itemsDe, normalizarCarrito, totalItems } from '../lib/pedido';
 import { initCatalogo, productos$ } from './catalogo';
 import { borradores$, limpiarAviso, mostrarAviso } from './ui';
 
@@ -26,8 +26,9 @@ export const items$ = computed([carrito$, productos$], (c, ps) => itemsDe(c, ps)
 export const total$ = computed(items$, xs => totalItems(xs));
 export const lineas$ = computed(items$, xs => xs.length);
 
-/** Guarda el borrador de la etiqueta: el renglón del panel es de sólo
-    lectura, así que el carrito se toca desde acá o desde `agregar`. */
+/** Guarda el borrador de la etiqueta: lo que se teclea antes de agregar.
+    Con el producto ya en el carrito la fuente es la línea del carrito
+    (la edita `actualizarLinea`), no el borrador. */
 export function setLinea(id: string, nueva: Linea): void {
   borradores$.set({ ...borradores$.get(), [id]: nueva });
 }
@@ -44,12 +45,13 @@ export async function prepararCarrito(): Promise<void> {
   if (JSON.stringify(limpio) !== JSON.stringify(actual)) carrito$.set(limpio);
 }
 
-const redondear = (v: number) => Math.round(v * 100) / 100;
-
-/** Agrega el borrador de la etiqueta al carrito, sumando si ya estaba. */
+/** Agrega el borrador de la etiqueta al carrito. Nunca suma: si el producto
+    ya está, queda como está — la cantidad se edita en su tarjeta con
+    `actualizarLinea`, no se acumula con clics repetidos. */
 export function agregar(id: string): boolean {
   const p = productos$.get().find(x => x.id === id);
   if (!p || p.stock <= 0) return false;
+  if (id in carrito$.get()) return true;
 
   const b = borradores$.get()[id] ?? borradorDe(p);
   const est = estadoMonto(p, b);
@@ -58,26 +60,25 @@ export function agregar(id: string): boolean {
     return false;
   }
 
-  const actual = carrito$.get()[id];
-  let propuesto: Linea;
-  if (!actual) propuesto = { ...b };
-  else if (actual.modo === b.modo) propuesto = { modo: b.modo, valor: redondear(actual.valor + b.valor) };
-  else propuesto = { modo: b.modo, valor: redondear(aModo(p, actual, b.modo) + b.valor) };
-
-  const est2 = estadoMonto(p, propuesto);
-  if (!est2.ok) {
-    mostrarAviso(est2.msg);
-    return false;
-  }
-
-  carrito$.set({ ...carrito$.get(), [id]: propuesto });
+  carrito$.set({ ...carrito$.get(), [id]: { ...b } });
   limpiarAviso();
   return true;
+}
+
+/** Escribe la línea ya agregada desde su tarjeta: la cantidad se edita en
+    vivo y el panel la refleja. La validez (stock, >0) la juzga el control
+    y la bloquea el envío, igual que con el borrador. */
+export function actualizarLinea(id: string, nueva: Linea): void {
+  if (!(id in carrito$.get())) return;
+  carrito$.set({ ...carrito$.get(), [id]: nueva });
 }
 
 export function quitar(id: string) {
   const actual = carrito$.get();
   if (!(id in actual)) return;
+  /* La tarjeta conserva la cantidad que tenía: la línea pasa al borrador
+     para que re-agregar no arranque de cero. */
+  borradores$.set({ ...borradores$.get(), [id]: actual[id] });
   const copia = { ...actual };
   delete copia[id];
   carrito$.set(copia);

@@ -1,0 +1,51 @@
+# Tienda: editar cantidad, pago con captura y ubicación Maps
+
+Objetivo: simplificar el pedido (agregar una vez, luego editar), hacer el pago obligatorio con captura de pago, y permitir la dirección manual o compartida desde Google Maps.
+Rama: main · Runner: `npm run build && npm run typecheck && npm test && npm run test:home && npm run test:coherencia`
+Estrategia de entrega: commits por fase en main (workflow acordado con el usuario), sin push hasta su confirmación.
+
+## Specs
+
+### S1 — Editar cantidad en vez de sumar
+Cita del usuario: "la gente generalmente pide kilos o cantidades de una sola cosa no pide 1kilo de pollo y luego otra ves 1.5 mas".
+Cita: "pon el boton de Editar cantidad para cambiar la cantidad en ves de volverla a sumar".
+Cita: "usemos un verde o amarrillo no se que se vea mejor para indicar que ya se pidio ese producto y el boton pasaria a ser modificar cantidad o algo asi y simplificamos el pedido y nos ahorramos confusiones".
+Cita: "agregamos al carrito una sola ves y el resto es editar, y si quiere eliminar es del carrito o del pedido en tal caso".
+- `agregar()` nunca suma: si el producto ya está en el carrito, lo deja como está.
+- Con producto en el carrito, el control de cantidad de la tarjeta edita la línea del carrito en vivo (nueva `actualizarLinea`).
+- Botón de la tarjeta: "Agregar al pedido" → "Editar cantidad" (hace foco en el control, no duplica).
+- Sello permanente estilo goma (rotado, borde grueso, versalitas) con el texto "En tu pedido", en verde `--verde` #166B33. *Asunción:* verde y no amarillo — el usuario rechazó el amarillo en una sesión previa ("parece curtido").
+- Eliminar sólo desde el panel ("Quitar"); al quitar, la tarjeta conserva la cantidad que tenía (la línea pasa al borrador).
+
+### S2 — Pago obligatorio con captura
+Cita: "OJO si debe cancelar si debe subir foto del capture auqi debemos poner es un boton de pagar o lo que sea que se vea elegantoso y eso abre una modal de pago con la cantidad en bs y dolares ... y ahi debe subir capture y ahi si se envia directo a whatsapp".
+Respuesta del usuario a la pregunta de flujo: "el pago es obligatorio si no sube el capture no podra hacer el pago".
+- El pie del panel cambia "Enviar pedido por WhatsApp" → botón "Pagar pedido" (verde de acción) que valida el formulario y abre una modal de pago.
+- La modal muestra: total en Bs., equivalente en USD (tasa: fetch en vivo de `open.er-api.com` con respaldo `CONFIG.tasaUsd`), medios de pago (`CONFIG.mediosPago`), y campo obligatorio para subir la captura (imagen) con vista previa.
+- El botón de envío de la modal está deshabilitado hasta que exista archivo de captura.
+- Envío: `navigator.share({files, text})` cuando `canShare({files})` (móvil → share sheet → WhatsApp con el pedido como pie); fallback desktop: `wa.me` con el pedido escrito + aviso de adjuntar la captura. *Limitación técnica:* `wa.me?text=` no admite adjuntos de imagen.
+- El mensaje de WhatsApp incluye el total, el equivalente USD, los medios de pago y el estado de la captura.
+- Sin envío directo sin pago: no se conserva un botón de "enviar sin pagar".
+
+### S3 — Dirección manual o desde Google Maps
+Cita: "que pudiera compartir directo la direccion desde google maps, la mayoria comparte la direccion ejemplo por whatsapp osea asi como hace whatsapp cuando dice compartir ubicacion entonces estaria la opcion de manual y la de compartir directo la de google maps".
+- Bajo el campo de dirección (modalidad delivery): botón "Usar mi ubicación" (icono `#i-pin`) que pide geolocalización y escribe `https://www.google.com/maps?q=lat,lng` en el campo.
+- Si el valor del campo es un enlace de Google Maps (`google.com/maps`, `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.`), se muestra un chip verde "Enlace de Google Maps".
+- El modo manual (escribir la dirección) sigue siendo válido; validación existente de dirección obligatoria intacta.
+- El enlace viaja en el mensaje de WhatsApp dentro de "Entrega: Delivery — <link>" (clicable para el repartidor).
+
+## Tasks
+
+| ID | Specs | Ruta | Estado | Commit |
+|----|-------|------|--------|--------|
+| T0 | — | inline | pendiente | chore previo: copia de Como.astro ("sin pagar por adelantado") |
+| T1 | S1 | inline | pendiente | feat(tienda): editar cantidad en la tarjeta |
+| T2 | S2 | inline | pendiente | feat(pago): modal de pago obligatoria con captura |
+| T3 | S3 | inline | pendiente | feat(ubicacion): dirección desde Google Maps |
+| T4 | S1-S3 | inline | pendiente | docs: DESIGN.md + copia alineada |
+
+## Log
+
+L1 (2026-12-02): petición original verbatim en la sesión: "esta quedando bello solo dos cosas, la gente generalmente pide kilos o cantidades de una sola cosa no pide 1kilo de pollo y luego otra ves 1.5 mas / pon el boton de Editar cantidad para cambiar la cantidad en ves de volverla a sumar y ponlo tipo [Image 1] asi cuando agrego al carrito para que vea la marca de agrrgado al carrito u otra cosa usemos un verde o amarrillo no se que se vea mejor para indicar que ya se pidio ese producto y el boton pasaria a ser modificar cantidad o algo asi y simplificamos el pedido y nos ahorramos confusiones / entonces practicamente agregamos al carrito una sola ves y el resto es editar, y si quiere eliminar es del carrito o del pedido en tal caso / y OJO si debe cancelar si debe subir foto del capture auqi debemos poner es un boton de pagar o lo que sea que se vea elegantoso y eso abre una modal de pago con la cantidad en bs y dolares [Image 2] y ahi debe subir capture y ahi si se envia directo a whatsapp / pero sabes que seria mostro? que pudiera compartir directo la direccion desde google maps, la mayoria comparte la direccion ejemplo por whatsapp osea asi como hace whatsapp cuando dice compartir ubicacion entonces estaria la opcion de manual y la de compartir directo la de google maps no crees que seria mostro?"
+L2 (2026-12-02): pregunta de flujo de cobro respondida por el usuario: "el pago es obligatorio si no sube el capture no podra hacer el pago".
+L3 (2026-12-02): verificación de API de tasa: `open.er-api.com/v6/latest/USD` responde 200 con CORS `*` (VES 932,09 al 2026-12-02); `api.dolarapi.com` y `pydolarve.org` no resuelven DNS desde este entorno. Fuente elegida: fetch en vivo de open.er-api con respaldo `CONFIG.tasaUsd`.

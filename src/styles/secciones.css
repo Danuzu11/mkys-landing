@@ -61,9 +61,10 @@
 }
 /* Sólo cuando la portada ya no está en pantalla: mientras se ve el
    vídeo el rótulo queda limpio, y en cuanto aparecen las secciones
-   gana velo para que el contenido no se cuele por detrás. */
+   gana velo para que el contenido no se cuele por detrás. Negro
+   puro: --tinta acá se leía marrón sobre las secciones. */
 .rotulo--film.rodando{
-  background:rgba(26,24,21,.86);
+  background:rgba(0,0,0,.86);
   -webkit-backdrop-filter:blur(12px);
   backdrop-filter:blur(12px);
   border-bottom:1px solid rgba(156,232,174,.28);
@@ -425,27 +426,26 @@ h2{
 }
 .agregar[disabled]:hover{background:#5A615C;}
 
-/* momento autenticado: el sello. Verde porque es una confirmación de
-   éxito, no una alerta — y el sello es una de las dos cosas en las que
-   el acento se gasta. Sobre el ticket blanco da 6.6:1. */
-.sello-marca{
+/* Sello permanente: el producto ya está en el pedido. Mismo lenguaje que
+   el AGOTADO (goma rotada, borde grueso, versalitas) pero en verde de
+   marca porque es una confirmación, no una alerta. Va absoluto en la
+   esquina superior derecha —cruzando la línea troquelada— para no
+   agrandar la tarjeta ni desbalancear la grilla. */
+.sello-pedido{
   position:absolute;top:44px;right:14px;
   font-family:var(--cuerpo);font-weight:700;
-  font-size:.9375rem;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--verde);border:2.5px solid var(--verde);
-  padding:5px 10px;border-radius:3px;
-  transform:rotate(-11deg);
-  pointer-events:none;opacity:0;
+  font-size:1rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--verde);border:3px solid var(--verde);
+  border-radius:3px;padding:5px 14px;
+  background:rgba(255,255,255,.82);
+  transform:rotate(-13deg);
+  pointer-events:none;white-space:nowrap;
 }
 @media (prefers-reduced-motion:no-preference){
-  .sello-marca.puesto{animation:sellar .75s cubic-bezier(.2,.9,.3,1) forwards;}
-}
-@media (prefers-reduced-motion:reduce){
-  .sello-marca.puesto{opacity:1;}
+  .sello-pedido{animation:sellar .6s cubic-bezier(.2,.9,.3,1);}
 }
 @keyframes sellar{
-  0%{opacity:0;transform:rotate(-11deg) scale(1.7);}
-  35%{opacity:1;transform:rotate(-11deg) scale(1);}
-  75%{opacity:1;}
-  100%{opacity:0;transform:rotate(-11deg) scale(1);}
+  0%{opacity:0;transform:rotate(-13deg) scale(1.7);}
+  40%{opacity:1;transform:rotate(-13deg) scale(1);}
+  100%{opacity:1;transform:rotate(-13deg) scale(1);}
 }

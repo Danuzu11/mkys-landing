@@ -1,27 +1,29 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
 import type { Linea, Producto } from '../../lib/tipos';
 import { CATEGORIAS } from '../../lib/catalogo';
 import { estadoMonto, estadoStock, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
-import { agregar, carrito$, prepararCarrito, setLinea } from '../../stores/carrito';
+import { actualizarLinea, agregar, carrito$, prepararCarrito, setLinea } from '../../stores/carrito';
 import { estadoCatalogo$, busqueda$, filtro$, productos$, setBusqueda, setFiltro } from '../../stores/catalogo';
 import { borradores$, pulsar } from '../../stores/ui';
 import ControlMonto from './ControlMonto';
 
 function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrito: boolean }) {
-  const sello = useRef<HTMLSpanElement>(null);
   const agotado = p.stock <= 0;
   const st = estadoStock(p);
   const est = estadoMonto(p, linea);
 
+  /* En el carrito el botón sólo enfoca el control: la línea ya se edita en
+     vivo, así que el clic nunca vuelve a agregar ni suma. */
   const alAgregar = () => {
-    if (!agregar(p.id)) return;
-    const s = sello.current;
-    if (s) {
-      s.classList.remove('puesto');
-      void s.offsetWidth;                 // reflujo forzado: reinicia el keyframe
-      s.classList.add('puesto');
+    if (enCarrito) {
+      const campo = document.querySelector(
+        `[data-campo][data-ctx="etiqueta"][data-id="${p.id}"]`) as HTMLInputElement | null;
+      campo?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      campo?.focus({ preventScroll: true });
+      return;
     }
+    if (!agregar(p.id)) return;
     pulsar();
   };
 
@@ -38,7 +40,7 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
           producto={p}
           linea={linea}
           ctx="etiqueta"
-          onChange={n => setLinea(p.id, n)}
+          onChange={n => (enCarrito ? actualizarLinea(p.id, n) : setLinea(p.id, n))}
         />
       )}
       {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}
@@ -50,12 +52,12 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
         type="button"
         class="agregar"
         data-add={p.id}
-        disabled={!agotado && !est.ok}
+        disabled={!agotado && !enCarrito && !est.ok}
         onClick={alAgregar}
       >
-        {agotado ? 'Sin existencias' : enCarrito ? 'Sumar otra vez' : 'Agregar al pedido'}
+        {agotado ? 'Sin existencias' : enCarrito ? 'Editar cantidad' : 'Agregar al pedido'}
       </button>
-      <span class="sello-marca" ref={sello} aria-hidden="true">Agregado</span>
+      {enCarrito && <span class="sello-pedido" aria-hidden="true">Pedido</span>}
     </article>
   );
 }
@@ -128,7 +130,9 @@ export default function Catalogo() {
           <Etiqueta
             key={p.id}
             p={p}
-            linea={borradores[p.id] ?? borradorDe(p)}
+            /* Con el producto en el carrito la fuente es SU línea: la tarjeta
+               la edita en vivo y nunca arranca de un borrador viejo. */
+            linea={carrito[p.id] ?? borradores[p.id] ?? borradorDe(p)}
             enCarrito={!!carrito[p.id]}
           />
         ))}
