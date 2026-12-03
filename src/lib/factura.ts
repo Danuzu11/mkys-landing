@@ -131,9 +131,9 @@ export interface PedidoAGuardar {
   archivo: File;
 }
 
-function esDuplicado(e: { message?: string; status?: number | string }): boolean {
+function esDuplicado(e: { message?: string; code?: string; status?: number | string }): boolean {
   const m = (e.message || '').toLowerCase();
-  return e.status === 409 || m.includes('already exists') || m.includes('duplicate');
+  return e.code === '23505' || e.status === 409 || m.includes('already exists') || m.includes('duplicate');
 }
 
 async function guardar(p: PedidoAGuardar): Promise<ResultadoGuardado> {
@@ -155,7 +155,9 @@ async function guardar(p: PedidoAGuardar): Promise<ResultadoGuardado> {
 
   /* `insert` sin `.select()`: PostgREST responde con cuerpo vacío (verificado
      contra el proyecto), así que no necesita permiso de SELECT. El RLS
-     rechaza rutas ajenas al id y estados distintos de 'pendiente'. */
+     rechaza rutas ajenas al id y estados distintos de 'pendiente'.
+     Clave duplicada = el reintento del mismo pedido: la fila ya existe con
+     este id (mismo carrito, misma foto) y el link sigue siendo el bueno. */
   const { error: insert } = await sb.from(TABLA).insert({
     id: p.id,
     nombre: p.nombre,
@@ -168,7 +170,7 @@ async function guardar(p: PedidoAGuardar): Promise<ResultadoGuardado> {
     captura_path: ruta,
     estado: 'pendiente',
   });
-  if (insert) return { ok: false, motivo: 'insert' };
+  if (insert && !esDuplicado(insert)) return { ok: false, motivo: 'insert' };
   return { ok: true, ruta };
 }
 

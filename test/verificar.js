@@ -107,6 +107,8 @@ const server = http.createServer((req, res) => {
   const SB = 'https://sb.test';
   const subidas = [];      // POST /storage/v1/object/<bucket>/<ruta>
   const inserts = [];      // POST /rest/v1/transacciones (payload)
+  const idsVistos = new Set();  // PostgREST responde clave duplicada al reintento
+  let duplicados = 0;            // cuántas veces el reintento se encontró la fila
   let facturaRta = { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
 
   await page.route('**/env.js', r => r.fulfill({
@@ -122,7 +124,22 @@ const server = http.createServer((req, res) => {
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: u.pathname }) });
     }
     if (u.pathname.startsWith('/rest/v1/transacciones')) {
-      inserts.push(req.postDataJSON());
+      const payload = req.postDataJSON();
+      inserts.push(payload);
+      if (payload && idsVistos.has(payload.id)) {
+        duplicados += 1;
+        return r.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: '23505',
+            details: `Key (id)=(${payload.id}) already exists.`,
+            hint: null,
+            message: 'duplicate key value violates unique constraint "transacciones_pkey"',
+          }),
+        });
+      }
+      if (payload) idsVistos.add(payload.id);
       return r.fulfill({ status: 201, contentType: 'application/json', body: '' });
     }
     if (u.pathname.startsWith('/functions/v1/factura')) {
@@ -504,6 +521,8 @@ const server = http.createServer((req, res) => {
   check('el reintento no crea una segunda factura',
     inserts.length === 1 && inserts[0].id === idFactura,
     JSON.stringify(inserts).slice(0, 220));
+  check('el reintento se encontró la fila ya existente (409 de PostgREST)',
+    duplicados === 1, `duplicados=${duplicados}`);
   check('el envío abre wa.me con el número de la empresa',
     whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
   check('el envío nunca pasa por la hoja de compartir del sistema',
