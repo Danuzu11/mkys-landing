@@ -328,6 +328,48 @@ const server = http.createServer((req, res) => {
   check('una dirección escrita a mano no muestra el chip',
     (await page.locator('.chip-maps').count()) === 0);
 
+  /* ---------- 12b. La validación avisa en modal ---------- */
+  await page.fill('#campoNombre', '');
+  await page.click('#btnPagar');
+  await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
+  await page.waitForTimeout(400);                       // dejar terminar la transición
+  await page.screenshot({ path: path.join(REVIEW, 'aviso-validacion.png') });
+  check('la validación del nombre sale como modal',
+    await page.locator('dialog.aviso-modal').isVisible());
+  check('la modal de aviso reemplaza a la banda del formulario',
+    (await page.locator('.aviso-error').count()) === 0);
+  let avisoTxt = await page.locator('dialog.aviso-modal').innerText();
+  check('la modal explica qué falta y cómo resolverlo',
+    /Pon tu nombre/.test(avisoTxt), avisoTxt.replace(/\n/g, ' | '));
+  check('el campo inválido queda marcado',
+    (await page.getAttribute('#campoNombre', 'aria-invalid')) === 'true');
+  await page.click('.aviso-entender');
+  await page.waitForTimeout(250);
+  const focoTrasAviso = await page.evaluate(() => document.activeElement?.id || 'ninguno');
+  check('al cerrar el aviso el foco vuelve al campo que falló',
+    focoTrasAviso === 'campoNombre', focoTrasAviso);
+  await page.fill('#campoNombre', 'María Pérez');
+  check('corregir el nombre limpia la marca de inválido',
+    (await page.getAttribute('#campoNombre', 'aria-invalid')) === 'false');
+
+  /* ---------- 12c. Limpiar el pedido pide confirmación ---------- */
+  await page.click('#btnLimpiar');
+  await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
+  await page.waitForTimeout(400);                       // dejar terminar la transición
+  await page.screenshot({ path: path.join(REVIEW, 'aviso-confirmacion.png') });
+  const confTxt = await page.locator('dialog.aviso-modal').innerText();
+  check('Limpiar pedido abre una modal de confirmación',
+    /¿Limpiar el pedido\?/.test(confTxt), confTxt.replace(/\n/g, ' | '));
+  check('la confirmación advierte qué se borra',
+    /productos y tus datos/.test(confTxt), confTxt.replace(/\n/g, ' | '));
+  await page.click('.aviso-cancelar');
+  await page.waitForTimeout(250);
+  check('Cancelar cierra la confirmación sin tocar el carrito',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  check('no queda ninguna modal de aviso abierta',
+    (await page.locator('dialog.aviso-modal[open]').count()) === 0);
+
   /* ---------- 13. Pago obligatorio con captura ---------- */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
@@ -356,53 +398,102 @@ const server = http.createServer((req, res) => {
   check('la modal manda al panel a inert', await page.evaluate(() =>
     document.getElementById('panelPedido').hasAttribute('inert')));
 
-  /* Camino del celular: share con el archivo y el pedido como pie. */
+  /* Ventana emergente bloqueada: la alerta sale como modal, no como banda. */
+  await page.evaluate(() => {
+    window.__openOk = window.open;
+    window.open = () => null;
+  });
   await page.click('#btnEnviarPago');
-  await page.waitForTimeout(250);
-  const share = await page.evaluate(() => window.__compartidos);
-  check('comparte la captura con el pedido por WhatsApp',
-    share.length === 1 && share[0].archivos.length === 1 && share[0].archivos[0] === 'pago.png',
-    JSON.stringify(share));
-  const cuerpoShare = share.length ? share[0].text : '';
-  check('el mensaje de pago incluye el peso en kg', cuerpoShare.includes('1.5 kg'),
-    cuerpoShare.slice(0, 140).replace(/\n/g, ' | '));
-  const lineaTotalPago = (cuerpoShare.split('\n').find(l => l.includes('Total')) || '');
-  check('el total del mensaje de pago coincide con el panel',
-    soloNumero(lineaTotalPago) === soloNumero(totalEsperado),
-    `${lineaTotalPago.trim()}  vs  ${totalEsperado}`);
-  check('el mensaje de pago incluye nombre, dirección y la tasa',
-    cuerpoShare.includes('María Pérez') && cuerpoShare.includes('Calle 5, casa 12')
-    && cuerpoShare.includes('Bs./US$') && cuerpoShare.includes('Medios de pago'));
-  check('el envío exitoso cierra la modal',
-    (await page.locator('.pago-modal').count()) === 0);
-  check('al cerrar la modal el panel vuelve a ser interactivo', await page.evaluate(() =>
-    !document.getElementById('panelPedido').hasAttribute('inert')));
+  await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
+  check('sin poder abrir WhatsApp la alerta sale como modal',
+    await page.locator('dialog.aviso-modal').isVisible());
+  const errTxt = await page.locator('dialog.aviso-modal').innerText();
+  check('la alerta nombra el problema y la salida',
+    /No se pudo abrir WhatsApp/.test(errTxt) && /ventanas emergentes/.test(errTxt),
+    errTxt.replace(/\n/g, ' | '));
+  check('con el envío fallido el carrito sigue intacto',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  check('con el envío fallido la modal de pago sigue abierta',
+    (await page.locator('.pago-modal').count()) === 1);
 
-  /* Respaldo de escritorio: sin share de archivos cae a wa.me. */
-  await page.click('#btnPagar');
-  await page.waitForSelector('.pago-modal', { timeout: 3000 });
-  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
-  await page.evaluate(() => { window.__shareModo = 'fail'; window.__whats = []; });
-  await page.click('#btnEnviarPago');
+  /* Escape cierra sólo el aviso; la modal de pago queda. */
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
-  const whats = await page.evaluate(() => window.__whats);
-  check('sin share, abre wa.me con el número de la empresa',
-    whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
-  const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
-  check('el respaldo avisa que hay que adjuntar la captura',
-    (await page.locator('.pago-aviso').innerText()).includes('Adjunta la foto'));
-  check('el mensaje del respaldo incluye la captura y el total',
-    cuerpo.includes('Captura de pago') && cuerpo.includes(totalEsperado),
-    cuerpo.slice(0, 140).replace(/\n/g, ' | '));
-  await page.evaluate(() => { window.__shareModo = 'ok'; });
+  check('Escape cierra el aviso sin cerrar el pago',
+    (await page.locator('dialog.aviso-modal[open]').count()) === 0
+    && (await page.locator('.pago-modal').count()) === 1);
 
-  /* Escape cierra primero la modal; el panel sigue abierto. */
+  /* Escape cierra la modal de pago; el panel sigue abierto. */
   await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
   check('Escape cierra la modal de pago',
     (await page.locator('.pago-modal').count()) === 0);
   check('con la modal cerrada el panel sigue abierto',
     await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto')));
+
+  /* Envío normal: siempre wa.me (WhatsApp Web en escritorio, la app en el
+     celular). La hoja de compartir del sistema nunca se usa. */
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
+  await page.evaluate(() => {
+    window.open = window.__openOk;
+    window.__whats = [];
+    window.__compartidos = [];
+  });
+  await page.click('#btnEnviarPago');
+  await page.waitForTimeout(300);
+  const whats = await page.evaluate(() => window.__whats);
+  const share = await page.evaluate(() => window.__compartidos);
+  check('el envío abre wa.me con el número de la empresa',
+    whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
+  check('el envío nunca pasa por la hoja de compartir del sistema',
+    share.length === 0, JSON.stringify(share));
+  const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
+  check('el mensaje de pago lleva el peso en kg',
+    cuerpo.includes('1.5 kg'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
+  const lineaTotalPago = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
+  check('el total del mensaje de pago coincide con el panel',
+    soloNumero(lineaTotalPago) === soloNumero(totalEsperado),
+    `${lineaTotalPago.trim()}  vs  ${totalEsperado}`);
+  check('el mensaje de pago incluye nombre, dirección y la tasa',
+    cuerpo.includes('María Pérez') && cuerpo.includes('Calle 5, casa 12')
+    && cuerpo.includes('Bs./US$') && cuerpo.includes('Medios de pago'));
+  check('el mensaje de pago sigue pidiendo la captura en el chat',
+    cuerpo.includes('Captura de pago'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
+  check('el envío exitoso cierra la modal de pago',
+    (await page.locator('.pago-modal').count()) === 0);
+  check('al enviar se vacía el carrito (contador en 0)',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '0',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  check('al enviar se borra el carrito guardado en localStorage',
+    await page.evaluate(() => {
+      const crudo = localStorage.getItem('myks-carrito');
+      return !crudo || JSON.stringify(JSON.parse(crudo)) === '{}';
+    }), await page.evaluate(() => localStorage.getItem('myks-carrito') || 'sin clave'));
+  check('al enviar se borran los datos del formulario',
+    await page.evaluate(() =>
+      document.getElementById('campoNombre').value === ''
+      && document.getElementById('campoDireccion').value === ''));
+  await page.screenshot({ path: path.join(REVIEW, 'aviso-envio.png') });
+  const enviadoTxt = await page.locator('dialog.aviso-modal').innerText();
+  check('el aviso de envío dice qué hacer con la foto',
+    /Adjunta la foto/.test(enviadoTxt), enviadoTxt.replace(/\n/g, ' | '));
+  check('el aviso de envío confirma que el carrito quedó vacío',
+    /carrito/.test(enviadoTxt), enviadoTxt.replace(/\n/g, ' | '));
+  check('el panel sigue abierto tras enviar',
+    await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto')));
+
+  /* Escape cierra el aviso; el panel sigue abierto y ya interactivo. */
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('Escape cierra el aviso de envío',
+    (await page.locator('dialog.aviso-modal[open]').count()) === 0);
+  check('con el aviso cerrado el panel sigue abierto',
+    await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto')));
+  check('con el aviso cerrado el panel vuelve a ser interactivo', await page.evaluate(() =>
+    !document.getElementById('panelPedido').hasAttribute('inert')));
 
   /* ---------- 14. Escape ---------- */
   await page.keyboard.press('Escape');
@@ -420,6 +511,16 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(REVIEW, 'desktop.png'), fullPage: true });
+
+  /* ---------- 15b. Volver a llenar el carrito ----------
+     El envío lo vació: las capturas de teléfono y la prueba final de
+     Limpiar necesitan un pedido real en pantalla. */
+  for (const id of ['c1', 'v1', 'v2', 'b1', 'l1', 'f1']) {
+    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+  }
+  check('el carrito vuelve a llenarse para las capturas',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
 
   /* ---------- 16. Teléfono ---------- */
   await page.setViewportSize({ width: 390, height: 844 });
@@ -462,6 +563,32 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(250);
   const foco = await page.evaluate(() => document.activeElement.id);
   check('al abrir, el foco entra al panel', foco === 'btnCerrarPanel', foco);
+
+  /* ---------- 18. Limpiar el pedido ---------- */
+  await page.fill('#campoNombre', 'Ana Pérez');
+  await page.fill('#campoDireccion', 'Calle 7, casa 3');
+  await page.click('#btnLimpiar');
+  await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
+  await page.click('.aviso-confirmar');
+  await page.waitForTimeout(350);
+  check('Limpiar vacía el carrito',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '0',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  check('Limpiar borra el carrito guardado en localStorage',
+    await page.evaluate(() => {
+      const crudo = localStorage.getItem('myks-carrito');
+      return !crudo || JSON.stringify(JSON.parse(crudo)) === '{}';
+    }), await page.evaluate(() => localStorage.getItem('myks-carrito') || 'sin clave'));
+  check('Limpiar deja el talonario en su estado vacío',
+    /Todavía no elegiste nada/.test(await page.locator('.talonario').innerText()));
+  check('Limpiar borra los datos del formulario',
+    await page.evaluate(() =>
+      document.getElementById('campoNombre').value === ''
+      && document.getElementById('campoDireccion').value === ''));
+  check('Limpiar cierra la confirmación',
+    (await page.locator('dialog.aviso-modal[open]').count()) === 0);
+  check('Limpiar retira su propio botón con el carrito vacío',
+    (await page.locator('#btnLimpiar').count()) === 0);
 
   check('sin excepciones de JavaScript al final', errores.length === 0, errores.join(' | ') || 'ninguna');
 

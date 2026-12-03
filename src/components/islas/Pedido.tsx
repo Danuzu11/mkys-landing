@@ -3,11 +3,12 @@ import { useStore } from '@nanostores/preact';
 import { CONFIG, urlWa } from '../../config';
 import type { DatosPedido, Linea, Producto } from '../../lib/tipos';
 import { estadoMonto, money, textoMonto, textoEntrega, totalDe } from '../../lib/pedido';
-import { items$, lineas$, prepararCarrito, quitar, total$ } from '../../stores/carrito';
+import { items$, lineas$, limpiarCarrito, prepararCarrito, quitar, total$ } from '../../stores/carrito';
 import {
   abrirPanel, aviso$, cerrarPanel, entrega$, limpiarAviso, mostrarAviso, panel$, pulso$,
   setEntrega,
 } from '../../stores/ui';
+import Aviso from './Aviso';
 import Pago from './Pago';
 
 const FONDOS = ['main', 'footer', '.rotulo', '.panel-gatillo'];
@@ -48,7 +49,6 @@ export default function Pedido() {
   const n = useStore(lineas$);
   const abierto = useStore(panel$) === 'abierto';
   const entrega = useStore(entrega$);
-  const aviso = useStore(aviso$);
   const pulso = useStore(pulso$);
 
   const [datos, setDatos] = useState<DatosPedido>({ nombre: '', direccion: '', nota: '' });
@@ -115,11 +115,11 @@ export default function Pedido() {
     return () => clearTimeout(t);
   }, [abierto]);
 
-  /* Escape cierra primero la modal de pago; con la modal cerrada, el panel.
-     Un solo oyente en toda la página. */
+  /* Escape cierra una capa por vez: primero la modal de aviso, luego la
+     de pago, y con ambas cerradas el panel. Un solo oyente en la página. */
   useEffect(() => {
     const alPulsarEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || pago) return;   // la modal cierra su propio Escape
+      if (e.key !== 'Escape' || pago || aviso$.get()) return;  // cada capa cierra la suya
       if (panel$.get() === 'abierto') {
         e.preventDefault();
         cerrarPanel();
@@ -149,8 +149,29 @@ export default function Pedido() {
     return () => clearTimeout(t);
   }, [pulso]);
 
-  const cambiarDato = (campo: keyof DatosPedido, valor: string) =>
+  const cambiarDato = (campo: keyof DatosPedido, valor: string) => {
     setDatos(prev => ({ ...prev, [campo]: valor }));
+    /* Corregir el campo apaga su marca roja al instante: el aviso ya
+       dijo qué faltaba, no hace falta volver a fallar para verlo. */
+    if (campo === 'nombre' || campo === 'direccion') {
+      setInvalidos(prev => ({ ...prev, [campo]: false }));
+    }
+  };
+
+  /* --- Limpiar todo el pedido --- */
+  const limpiarTodo = () => {
+    limpiarCarrito();
+    setDatos({ nombre: '', direccion: '', nota: '' });
+    setInvalidos({ nombre: false, direccion: false });
+    setEntrega('delivery');
+  };
+
+  const alLimpiar = () => {
+    mostrarAviso('Se borran todos los productos y tus datos del pedido. No se puede deshacer.', {
+      titulo: '¿Limpiar el pedido?',
+      accion: { etiqueta: 'Limpiar pedido', alEjecutar: limpiarTodo },
+    });
+  };
 
   /* --- Dirección desde Google Maps ---
      Dos caminos: escribirla a mano, o compartir la ubicación (botón que
@@ -208,13 +229,13 @@ export default function Pedido() {
       }
     }
     if (!datos.nombre) {
-      mostrarAviso('Pon tu nombre para saber quién hace el pedido.');
+      mostrarAviso('Pon tu nombre para saber quién hace el pedido.', { foco: '#campoNombre' });
       setInvalidos(prev => ({ ...prev, nombre: true }));
       document.getElementById('campoNombre')?.focus();
       return null;
     }
     if (entrega === 'delivery' && !datos.direccion) {
-      mostrarAviso('Pon tu dirección para que te lo podamos llevar.');
+      mostrarAviso('Pon tu dirección para que te lo podamos llevar.', { foco: '#campoDireccion' });
       setInvalidos(prev => ({ ...prev, direccion: true }));
       document.getElementById('campoDireccion')?.focus();
       return null;
@@ -228,6 +249,22 @@ export default function Pedido() {
     e.preventDefault();
     if (!validar()) return;
     setPago(true);
+  };
+
+  /* El pedido ya salió hacia WhatsApp: se cierra la modal de pago, se
+     vacía el carrito y los datos, y queda el aviso con el paso que sigue
+     (adjuntar la captura en el chat). */
+  const alEnviado = () => {
+    setPago(false);
+    limpiarCarrito();
+    setDatos({ nombre: '', direccion: '', nota: '' });
+    setInvalidos({ nombre: false, direccion: false });
+    setEntrega('delivery');
+    mostrarAviso(
+      'Tu pedido ya está escrito en el chat. Adjunta la foto del pago y envíalo. ' +
+      'Tu carrito quedó vacío para el próximo pedido.',
+      { titulo: 'Se abrió WhatsApp', tono: 'info' },
+    );
   };
 
   const sub = n ? `${n} ${n === 1 ? 'producto' : 'productos'} en el pedido` : 'Todavía no elegiste nada';
@@ -269,17 +306,19 @@ export default function Pedido() {
                 Vuelve a la lista de precios y agrega lo que necesites.
               </div>
             ) : (
-              items.map(({ p, l }) => <Renglon key={p.id} p={p} linea={l} />)
+              <>
+                {items.map(({ p, l }) => <Renglon key={p.id} p={p} linea={l} />)}
+                <div class="talon-pie">
+                  <button type="button" class="talon-limpiar" id="btnLimpiar" onClick={alLimpiar}>
+                    Limpiar pedido
+                  </button>
+                </div>
+              </>
             )}
           </div>
 
           <form class="campos" id="formPedido" noValidate onSubmit={alPagar}>
             <h3>Datos para la entrega</h3>
-
-            <div class={`aviso-error${aviso ? ' visible' : ''}`} id="avisoError" role="alert">
-              <svg aria-hidden="true"><use href="#i-alerta" /></svg>
-              <span id="avisoErrorTxt">{aviso}</span>
-            </div>
 
             <div class="modalidad" role="group" aria-label="Cómo lo quieres recibir">
               <button type="button" id="optDelivery" aria-pressed={entrega === 'delivery' ? 'true' : 'false'}
@@ -369,8 +408,11 @@ export default function Pedido() {
           datos={datos}
           entrega={entrega}
           onCerrar={() => setPago(false)}
+          onEnviado={alEnviado}
         />
       )}
+
+      <Aviso />
 
       <button
         type="button"

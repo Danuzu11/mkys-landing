@@ -152,6 +152,9 @@ h1{
 .btn-primario:hover{background:var(--verde);}
 .btn-contorno{border:2px solid var(--tinta);color:var(--tinta);background:transparent;}
 .btn-contorno:hover{background:var(--tinta);color:var(--verde-suave);}
+/* Acción destructiva (confirmación de "Limpiar pedido"): el único rojo sólido. */
+.btn-peligro{background:var(--alerta);color:#fff;}
+.btn-peligro:hover{background:var(--alerta-hondo);}
 .btn-ancho{width:100%;}
 
 /* ============================================================

@@ -29,10 +29,11 @@ The order is composed for the customer and delivered as a ready-to-send WhatsApp
 ## Capabilities and Constraints
 
 - Product catalog with category filters, price per unit, and a stock state (available / low / sold out) shown through text and icon, not color alone.
-- Cart with quantity adjustment and a running total; a product is added once and its amount is edited in place afterwards. Adding to cart requires no personal data.
+- Cart with quantity adjustment and a running total; a product is added once and its amount is edited in place afterwards. Adding to cart requires no personal data. «Limpiar pedido» empties the whole order — products, form fields and delivery mode — behind a confirmation.
 - Two fulfillment modes: delivery within the urbanización, and pickup at the store.
 - The address can be typed by hand or filled from the device's location as a Google Maps link (both paths are offered; the link travels in the order message).
-- One primary action: «Pagar pedido» opens a payment dialog with the total in Bs. and USD, the payment methods, and a mandatory payment-capture upload. The send button stays disabled until a capture is attached; sending shares the capture with the order text (or falls back to `wa.me` with instructions to attach it).
+- One primary action: «Pagar pedido» opens a payment dialog with the total in Bs. and USD, the payment methods, and a mandatory payment-capture upload. The send button stays disabled until a capture is attached; sending always opens WhatsApp (`wa.me` — WhatsApp Web on desktop, the WhatsApp app on the phone) with the order written out, and the capture is attached in the chat. Once the order goes out the cart is emptied for the next one; if WhatsApp cannot be opened, an alert says so and nothing is cleared.
+- Every warning and confirmation — validation, geolocation, the send result, clearing the order — appears as one centered modal dialog, never as an inline banner, so a message cannot be missed behind the order panel.
 - Address, RIF, and store identity visible on the page and shareable.
 - Opening hours are 8:30 a.m. to 7:30 p.m. Payment details are currently fictitious placeholders supplied by the owner for testing and must be replaced with the real ones before the page is shared.
 

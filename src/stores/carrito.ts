@@ -83,3 +83,10 @@ export function quitar(id: string) {
   delete copia[id];
   carrito$.set(copia);
 }
+
+/** Vacía el carrito y los borradores de las tarjetas: el pedido arranca de cero.
+    Se llama al limpiar a mano y cuando el pedido ya salió por WhatsApp. */
+export function limpiarCarrito(): void {
+  borradores$.set({});
+  carrito$.set({});
+}

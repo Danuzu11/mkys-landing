@@ -3,6 +3,7 @@ import { CONFIG } from '../../config';
 import type { DatosPedido, Entrega, Item } from '../../lib/tipos';
 import { money, moneyUsd } from '../../lib/pedido';
 import { armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
+import { aviso$, limpiarAviso, mostrarAviso } from '../../stores/ui';
 
 interface Props {
   total: number;
@@ -11,17 +12,18 @@ interface Props {
   entrega: Entrega;
   /** Cierra la modal y devuelve el foco al botón de pagar. */
   onCerrar: () => void;
+  /** El pedido salió: el padre cierra, vacía el carrito y avisa. */
+  onEnviado: () => void;
 }
 
 const fmtTasa = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 2 });
 
 /* Modal de pago: total en Bs. y dólares, medios de pago y la captura
    obligatoria. Sin archivo no se envía — el cobro no se puede evadir. */
-export default function Pago({ total, items, datos, entrega, onCerrar }: Props) {
+export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado }: Props) {
   const [tasa, setTasa] = useState<number>(CONFIG.tasaUsd);
   const [captura, setCaptura] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
-  const [aviso, setAviso] = useState('');
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cerrarRef = useRef<HTMLButtonElement>(null);
@@ -43,7 +45,8 @@ export default function Pago({ total, items, datos, entrega, onCerrar }: Props) 
   }, []);
 
   /* Trampa de foco: el panel queda inert mientras la modal manda;
-     Escape la cierra y el foco vuelve al botón que la abrió. */
+     Escape la cierra y el foco vuelve al botón que la abrió. Si hay una
+     modal de aviso abierta por encima, ella manda y ésta no se entromete. */
   useEffect(() => {
     const previo = document.activeElement as HTMLElement | null;
     const panel = document.getElementById('panelPedido');
@@ -51,6 +54,7 @@ export default function Pago({ total, items, datos, entrega, onCerrar }: Props) 
     cerrarRef.current?.focus();
 
     const alTecla = (e: KeyboardEvent) => {
+      if (aviso$.get()) return;   // la modal de aviso trampa sus propias teclas
       if (e.key === 'Escape') {
         e.preventDefault();
         onCerrar();
@@ -72,7 +76,9 @@ export default function Pago({ total, items, datos, entrega, onCerrar }: Props) 
     return () => {
       document.removeEventListener('keydown', alTecla);
       panel?.removeAttribute('inert');
-      previo?.focus?.();
+      /* El aviso que abrió el envío es quien tiene el foco ahora: no lo
+         devolvemos al botón de pagar por debajo de ella. */
+      if (!aviso$.get()) previo?.focus?.();
     };
   }, []);
 
@@ -82,7 +88,7 @@ export default function Pago({ total, items, datos, entrega, onCerrar }: Props) 
   const alElegir = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
     const f = input.files?.[0] ?? null;
-    setAviso('');
+    limpiarAviso();
     setCaptura(f);
     setPreview(f ? URL.createObjectURL(f) : '');
   };
@@ -93,40 +99,30 @@ export default function Pago({ total, items, datos, entrega, onCerrar }: Props) 
     if (fileRef.current) fileRef.current.value = '';
   };
 
-  const alEnviar = async () => {
+  /* El pedido sale SIEMPRE por WhatsApp: wa.me abre WhatsApp Web en
+     escritorio y la app en el celular. No hay hoja de compartir del
+     sistema — el mensaje siempre termina en nuestro chat. La captura no
+     viaja en el enlace (`wa.me?text=` no admite adjuntos), así que el
+     aviso posterior manda a adjuntarla en el chat. */
+  const alEnviar = () => {
     if (!captura) return;
     const texto = armarMensaje(datos, items, total, entrega, { usd, tasa });
 
-    /* Camino directo: el sistema comparte la foto con el pedido como pie
-       (WhatsApp la recibe como imagen con el texto encima). */
-    const puede = typeof navigator.canShare === 'function'
-      && navigator.canShare({ files: [captura] })
-      && typeof navigator.share === 'function';
-    if (puede) {
-      try {
-        await navigator.share({ files: [captura], text: texto });
-        onCerrar();
-        return;
-      } catch (err) {
-        if (err && (err as Error).name === 'AbortError') return;  // el usuario canceló
-        /* cualquier otro error cae al enlace directo */
-      }
-    }
-
-    /* Respaldo (escritorio sin share de archivos): wa.me con el pedido
-       escrito y la instrucción de adjuntar la captura en el chat. */
     let w: Window | null = null;
     try {
       w = window.open(linkWhatsApp(texto), '_blank');
     } catch {
       w = null;
     }
-    if (w) {
-      try { w.opener = null; } catch { /* noop */ }
-      setAviso('Se abrió WhatsApp con tu pedido escrito. Adjunta la foto del pago en el chat antes de enviar.');
-    } else {
-      setAviso('No se pudo abrir WhatsApp. Revisa que no estén bloqueadas las ventanas emergentes.');
+    if (!w) {
+      mostrarAviso(
+        'Revisa que no estén bloqueadas las ventanas emergentes del navegador e inténtalo de nuevo.',
+        { titulo: 'No se pudo abrir WhatsApp' },
+      );
+      return;
     }
+    try { w.opener = null; } catch { /* noop */ }
+    onEnviado();
   };
 
   return (
@@ -187,10 +183,9 @@ export default function Pago({ total, items, datos, entrega, onCerrar }: Props) 
           </div>
 
           <p class="pago-nota">
-            Se envía tu pedido junto con la foto del pago por WhatsApp.
+            Al enviar se abre WhatsApp con tu pedido escrito:
+            adjunta ahí la foto del pago antes de mandarlo.
           </p>
-
-          {aviso && <p class="pago-aviso" role="alert">{aviso}</p>}
         </div>
 
         <div class="pago-pie">
