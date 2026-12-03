@@ -273,3 +273,136 @@ footer{
   border-top:1px solid rgba(245,251,247,.22);
   font-size:.9375rem;color:var(--verde-bajo);
 }
+
+/* ============================================================
+   Pago — modal de cobro con captura
+   Va POR ENCIMA del panel (z-index > 90): manda ella, el panel
+   queda inert mientras tanto.
+   ============================================================ */
+.pago-fondo{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(26,24,21,.66);
+}
+.pago-modal{
+  position:fixed;z-index:110;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(440px,calc(100% - 32px));
+  max-height:calc(100dvh - 32px);
+  display:flex;flex-direction:column;
+  background:var(--verde-alto);background-image:var(--grano);
+  border:2px solid var(--tinta);border-radius:6px;
+  box-shadow:0 26px 70px rgba(26,24,21,.5);
+}
+@media (prefers-reduced-motion:no-preference){
+  .pago-modal{animation:pago-entra .22s cubic-bezier(.16,1,.3,1);}
+}
+@keyframes pago-entra{
+  from{opacity:0;transform:translate(-50%,-46%);}
+  to{opacity:1;transform:translate(-50%,-50%);}
+}
+.pago-cab{
+  flex:none;display:flex;align-items:flex-start;gap:12px;
+  padding:18px 18px 14px;
+  border-bottom:2px solid var(--tinta);
+}
+.pago-cab h2{
+  flex:1;font-family:var(--display);font-weight:800;
+  font-size:clamp(1.5rem,4vw,1.75rem);line-height:1.05;letter-spacing:-.02em;
+}
+.pago-cerrar{
+  flex:none;width:48px;height:48px;border-radius:4px;
+  border:2px solid var(--tinta);
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background .15s ease,color .15s ease;
+}
+.pago-cerrar:hover{background:var(--tinta);color:var(--verde-suave);}
+.pago-cerrar svg{width:22px;height:22px;}
+
+.pago-cuerpo{
+  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:18px;
+}
+.pago-monto{
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  background:var(--verde-suave);
+  border:1px solid var(--linea);border-radius:4px;
+  padding:20px 16px;margin-bottom:16px;
+}
+.pago-monto-etiq{
+  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--tinta-media);
+  margin-bottom:6px;
+}
+.pago-monto-bs{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(2.25rem,7vw,2.75rem);line-height:1;letter-spacing:-.03em;
+  color:var(--verde);font-variant-numeric:tabular-nums;
+}
+.pago-monto-usd{
+  font-family:var(--cuerpo);font-weight:700;font-size:1.25rem;
+  color:var(--tinta);margin-top:8px;font-variant-numeric:tabular-nums;
+}
+.pago-tasa{font-size:.875rem;color:var(--tinta-media);margin-top:4px;}
+
+.pago-medios{
+  background:var(--verde-suave);
+  border-left:3px solid var(--verde);
+  padding:13px 16px;margin-bottom:16px;
+}
+.pago-medios strong{
+  display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
+}
+.pago-medios p{font-size:1rem;color:var(--tinta-media);}
+
+.pago-captura label{display:block;font-weight:700;font-size:1rem;margin-bottom:7px;}
+.pago-captura .oblig{font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
+.pago-captura input[type="file"]{
+  width:100%;min-height:54px;padding:12px 14px;
+  background:var(--verde-alto);
+  border:2px dashed var(--tinta);border-radius:4px;
+  font-family:var(--cuerpo);font-size:1rem;
+}
+.pago-captura input[type="file"]::file-selector-button{
+  min-height:40px;margin-right:14px;padding:0 16px;
+  border:2px solid var(--tinta);border-radius:4px;
+  background:var(--tinta);color:var(--verde-suave);
+  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
+  cursor:pointer;
+}
+.pago-preview{
+  display:flex;align-items:center;gap:14px;
+  margin-top:14px;padding:12px;
+  background:var(--verde-suave);border:1px solid var(--linea);border-radius:4px;
+}
+.pago-preview img{
+  width:74px;height:74px;object-fit:cover;
+  border:2px solid var(--tinta);border-radius:4px;flex:none;
+}
+.pago-quitar{
+  min-height:48px;padding:0 14px;margin-left:auto;
+  font-size:.9375rem;font-weight:700;color:var(--alerta-hondo);
+  text-decoration:underline;text-underline-offset:4px;
+}
+.pago-nota{font-size:.9375rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
+.pago-aviso{
+  display:flex;gap:8px;align-items:flex-start;
+  background:#FBEEEB;border-left:3px solid var(--alerta);
+  padding:13px 16px;margin-top:14px;
+  font-size:.9375rem;font-weight:700;color:var(--alerta-hondo);
+}
+
+.pago-pie{
+  flex:none;padding:16px 18px 18px;
+  border-top:2px solid var(--tinta);
+  box-shadow:0 -10px 24px rgba(26,24,21,.12);
+}
+.pago-pie .btn-enviar{width:100%;}
+.pago-pie .btn-enviar[disabled]{
+  background:#5A615C;color:#F1F3F2;cursor:not-allowed;
+}
+.pago-pie .btn-enviar[disabled]:hover{background:#5A615C;}
+.pago-volver{
+  display:block;width:100%;min-height:48px;margin-top:10px;
+  font-size:1rem;font-weight:700;color:var(--tinta);
+  text-decoration:underline;text-underline-offset:4px;
+}

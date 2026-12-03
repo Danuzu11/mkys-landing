@@ -3,12 +3,12 @@ import { useStore } from '@nanostores/preact';
 import { CONFIG, urlWa } from '../../config';
 import type { DatosPedido, Linea, Producto } from '../../lib/tipos';
 import { estadoMonto, money, textoMonto, textoEntrega, totalDe } from '../../lib/pedido';
-import { armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
 import { items$, lineas$, prepararCarrito, quitar, total$ } from '../../stores/carrito';
 import {
   abrirPanel, aviso$, cerrarPanel, entrega$, limpiarAviso, mostrarAviso, panel$, pulso$,
   setEntrega,
 } from '../../stores/ui';
+import Pago from './Pago';
 
 const FONDOS = ['main', 'footer', '.rotulo', '.panel-gatillo'];
 
@@ -53,6 +53,7 @@ export default function Pedido() {
 
   const [datos, setDatos] = useState<DatosPedido>({ nombre: '', direccion: '', nota: '' });
   const [invalidos, setInvalidos] = useState({ nombre: false, direccion: false });
+  const [pago, setPago] = useState(false);
 
   const fondoRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -114,17 +115,19 @@ export default function Pedido() {
     return () => clearTimeout(t);
   }, [abierto]);
 
-  /* Escape cierra el panel. Un solo oyente en toda la página. */
+  /* Escape cierra primero la modal de pago; con la modal cerrada, el panel.
+     Un solo oyente en toda la página. */
   useEffect(() => {
     const alPulsarEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && panel$.get() === 'abierto') {
+      if (e.key !== 'Escape' || pago) return;   // la modal cierra su propio Escape
+      if (panel$.get() === 'abierto') {
         e.preventDefault();
         cerrarPanel();
       }
     };
     document.addEventListener('keydown', alPulsarEscape);
     return () => document.removeEventListener('keydown', alPulsarEscape);
-  }, []);
+  }, [pago]);
 
   /* Los gatillos que quedan en HTML estático (nav del rótulo) también abren:
      un único oyente de mando, sin repintar nada. abrirPanel es idempotente. */
@@ -189,26 +192,12 @@ export default function Pedido() {
     return datos;
   }
 
-  const alEnviar = (e: Event) => {
+  /* Valida el formulario y abre la modal de pago: sin cuenta válida no
+     hay cobro que mostrar. El envío en sí lo hace Pago.tsx. */
+  const alPagar = (e: Event) => {
     e.preventDefault();
-    const d = validar();
-    if (!d) return;
-    const texto = armarMensaje(d, items, total, entrega);
-    let w: Window | null = null;
-    try {
-      w = window.open(linkWhatsApp(texto), '_blank');
-    } catch {
-      w = null;
-    }
-    if (w) {
-      try {
-        w.opener = null;
-      } catch {
-        /* noop */
-      }
-    } else {
-      mostrarAviso('No se pudo abrir WhatsApp. Revisa que no esté bloqueadas las ventanas emergentes.');
-    }
+    if (!validar()) return;
+    setPago(true);
   };
 
   const sub = n ? `${n} ${n === 1 ? 'producto' : 'productos'} en el pedido` : 'Todavía no elegiste nada';
@@ -254,7 +243,7 @@ export default function Pedido() {
             )}
           </div>
 
-          <form class="campos" id="formPedido" noValidate onSubmit={alEnviar}>
+          <form class="campos" id="formPedido" noValidate onSubmit={alPagar}>
             <h3>Datos para la entrega</h3>
 
             <div class={`aviso-error${aviso ? ' visible' : ''}`} id="avisoError" role="alert">
@@ -302,7 +291,8 @@ export default function Pedido() {
             </div>
 
             <p class="nota-envio">
-              Se abre WhatsApp con el pedido ya escrito. Presionas <strong>enviar</strong> y listo.
+              Al pagar se abre la ventana de pago con el total en Bs. y dólares:
+              subes la foto del pago y todo llega a nuestro WhatsApp.
               <br />
               Nuestro número: <a id="linkWhats" href={urlWa} target="_blank" rel="noopener">{CONFIG.whatsappVisible}</a>
             </p>
@@ -314,12 +304,22 @@ export default function Pedido() {
             <span class="total-etiq">Total</span>
             <span class="total-val" id="totalPedido">{money(total)}</span>
           </div>
-          <button type="submit" form="formPedido" class="btn btn-primario btn-enviar" id="btnEnviar">
-            <svg aria-hidden="true"><use href="#i-chat" /></svg>
-            Enviar pedido por WhatsApp
+          <button type="submit" form="formPedido" class="btn btn-primario btn-enviar" id="btnPagar">
+            <svg aria-hidden="true"><use href="#i-check" /></svg>
+            Pagar pedido
           </button>
         </div>
       </aside>
+
+      {pago && (
+        <Pago
+          total={total}
+          items={items}
+          datos={datos}
+          entrega={entrega}
+          onCerrar={() => setPago(false)}
+        />
+      )}
 
       <button
         type="button"

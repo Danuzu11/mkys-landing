@@ -82,7 +82,21 @@ const server = http.createServer((req, res) => {
   page.on('pageerror', e => errores.push(e.message));
   await page.addInitScript(() => {
     window.__whats = [];
+    window.__compartidos = [];
+    /* Camino de escritorio (wa.me) simulado: window.open captura la URL. */
     window.open = (u) => { window.__whats.push(String(u)); return {}; };
+    /* Camino del celular (share con archivo) simulado de forma determinista:
+       __shareModo='fail' fuerza el respaldo a wa.me. */
+    window.__shareModo = 'ok';
+    navigator.canShare = (d) => !!(d && d.files && d.files.length);
+    navigator.share = (d) => {
+      if (window.__shareModo === 'fail') return Promise.reject(new Error('sin share'));
+      window.__compartidos.push({
+        text: d.text || '',
+        archivos: (d.files || []).map(f => f.name),
+      });
+      return Promise.resolve();
+    };
   });
 
   await page.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
@@ -287,20 +301,81 @@ const server = http.createServer((req, res) => {
   const totalEsperado = await page.locator('#totalPedido').innerText();
   await page.screenshot({ path: path.join(REVIEW, 'panel-desktop.png') });
 
-  /* ---------- 13. Envío por WhatsApp ---------- */
-  await page.click('#btnEnviar');
-  await page.waitForTimeout(200);
+  /* ---------- 13. Pago obligatorio con captura ---------- */
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  check('el botón Pagar abre la modal de pago', await page.locator('.pago-modal').isVisible());
+
+  const pagoTxt = await page.locator('.pago-modal').innerText();
+  check('la modal muestra el total en Bs. igual al panel',
+    pagoTxt.includes(totalEsperado) && /total a pagar/i.test(pagoTxt),
+    pagoTxt.slice(0, 120).replace(/\n/g, ' | '));
+  check('la modal muestra el equivalente en dólares',
+    /US\$\s*[\d.,]+/.test(pagoTxt), (pagoTxt.match(/US\$\s*[\d.,]+/) || [''])[0]);
+  check('la modal muestra los medios de pago',
+    pagoTxt.includes('Banco Provincial') && pagoTxt.includes('Pago móvil'));
+  check('sin captura el botón de envío está deshabilitado',
+    await page.locator('#btnEnviarPago').isDisabled());
+
+  /* Sube la captura: el candado se abre. */
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64');
+  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
+  check('con captura el botón de envío se habilita',
+    !(await page.locator('#btnEnviarPago').isDisabled()));
+  check('la modal muestra la vista previa de la captura',
+    await page.locator('.pago-preview img').isVisible());
+  check('la modal manda al panel a inert', await page.evaluate(() =>
+    document.getElementById('panelPedido').hasAttribute('inert')));
+
+  /* Camino del celular: share con el archivo y el pedido como pie. */
+  await page.click('#btnEnviarPago');
+  await page.waitForTimeout(250);
+  const share = await page.evaluate(() => window.__compartidos);
+  check('comparte la captura con el pedido por WhatsApp',
+    share.length === 1 && share[0].archivos.length === 1 && share[0].archivos[0] === 'pago.png',
+    JSON.stringify(share));
+  const cuerpoShare = share.length ? share[0].text : '';
+  check('el mensaje de pago incluye el peso en kg', cuerpoShare.includes('1.5 kg'),
+    cuerpoShare.slice(0, 140).replace(/\n/g, ' | '));
+  const lineaTotalPago = (cuerpoShare.split('\n').find(l => l.includes('Total')) || '');
+  check('el total del mensaje de pago coincide con el panel',
+    soloNumero(lineaTotalPago) === soloNumero(totalEsperado),
+    `${lineaTotalPago.trim()}  vs  ${totalEsperado}`);
+  check('el mensaje de pago incluye nombre, dirección y la tasa',
+    cuerpoShare.includes('María Pérez') && cuerpoShare.includes('Calle 5, casa 12')
+    && cuerpoShare.includes('Bs./US$') && cuerpoShare.includes('Medios de pago'));
+  check('el envío exitoso cierra la modal',
+    (await page.locator('.pago-modal').count()) === 0);
+  check('al cerrar la modal el panel vuelve a ser interactivo', await page.evaluate(() =>
+    !document.getElementById('panelPedido').hasAttribute('inert')));
+
+  /* Respaldo de escritorio: sin share de archivos cae a wa.me. */
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
+  await page.evaluate(() => { window.__shareModo = 'fail'; window.__whats = []; });
+  await page.click('#btnEnviarPago');
+  await page.waitForTimeout(250);
   const whats = await page.evaluate(() => window.__whats);
-  check('abre wa.me con el número de la empresa',
+  check('sin share, abre wa.me con el número de la empresa',
     whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
   const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
-  check('el mensaje incluye el peso en kg', cuerpo.includes('1.5 kg'), cuerpo.slice(0, 160).replace(/\n/g, ' | '));
-  const lineaTotal = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
-  check('el total del mensaje coincide con el panel',
-    soloNumero(lineaTotal) === soloNumero(totalEsperado),
-    `${lineaTotal.trim()}  vs  ${totalEsperado}`);
-  check('el mensaje incluye nombre y dirección',
-    cuerpo.includes('María Pérez') && cuerpo.includes('Calle 5, casa 12'));
+  check('el respaldo avisa que hay que adjuntar la captura',
+    (await page.locator('.pago-aviso').innerText()).includes('Adjunta la foto'));
+  check('el mensaje del respaldo incluye la captura y el total',
+    cuerpo.includes('Captura de pago') && cuerpo.includes(totalEsperado),
+    cuerpo.slice(0, 140).replace(/\n/g, ' | '));
+  await page.evaluate(() => { window.__shareModo = 'ok'; });
+
+  /* Escape cierra primero la modal; el panel sigue abierto. */
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  check('Escape cierra la modal de pago',
+    (await page.locator('.pago-modal').count()) === 0);
+  check('con la modal cerrada el panel sigue abierto',
+    await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto')));
 
   /* ---------- 14. Escape ---------- */
   await page.keyboard.press('Escape');
