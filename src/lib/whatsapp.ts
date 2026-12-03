@@ -15,6 +15,7 @@ export function armarMensaje(
   total: number,
   entrega: Entrega,
   pago?: InfoPago,
+  factura?: string,
 ): string {
   const partes = [
     `*${CONFIG.nombre} — Pedido*`,
@@ -36,6 +37,11 @@ export function armarMensaje(
     `Cliente: ${d.nombre}`,
   );
   if (d.nota) partes.push(`Nota: ${d.nota}`);
+  /* El link sólo viaja si la factura quedó registrada: un enlace roto en el
+     chat de un cliente es peor que no ponerlo. */
+  if (factura) {
+    partes.push('', `Tu factura (con el estado de tu pedido):`, factura);
+  }
   partes.push('', 'Pedido enviado desde la página.');
   return partes.join('\n');
 }

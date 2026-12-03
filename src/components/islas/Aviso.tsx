@@ -92,6 +92,21 @@ export default function Aviso() {
               {aviso.accion.etiqueta}
             </button>
           </>
+        ) : aviso?.enlace ? (
+          <>
+            <button type="button" class="btn btn-contorno aviso-entender" onClick={cerrarAviso}>
+              Entendido
+            </button>
+            <a
+              class="btn btn-primario aviso-factura"
+              href={aviso.enlace.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg aria-hidden="true"><use href="#i-elegir" /></svg>
+              {aviso.enlace.etiqueta}
+            </a>
+          </>
         ) : (
           <button type="button" class="btn btn-primario aviso-entender" onClick={cerrarAviso}>
             Entendido

@@ -52,8 +52,10 @@ const soloNumero = s => (s || '').replace(/[^\d.,]/g, '');
 
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]);
-  /* La raíz es el home (dist/index.html); la tienda se pide por su ruta. */
-  const file = path.join(SERVIDOR, rel === '/' ? 'index.html' : rel);
+  /* La raíz es el home (dist/index.html); la tienda y la factura se piden
+     por su ruta. Las rutas que terminan en / resuelven a su index.html:
+     Astro las genera como directorio. */
+  const file = path.join(SERVIDOR, rel.endsWith('/') ? `${rel}index.html` : rel);
   fs.readFile(file, (err, data) => {
     if (err) { res.statusCode = 404; res.end('no encontrado'); return; }
     const ext = path.extname(file).toLowerCase();
@@ -97,6 +99,36 @@ const server = http.createServer((req, res) => {
       });
       return Promise.resolve();
     };
+  });
+
+  /* ---- Supabase simulado ----
+     /env.js apunta a un origen falso y todas sus rutas se contestan acá:
+     el flujo real corre de punta a punta sin tocar el proyecto. */
+  const SB = 'https://sb.test';
+  const subidas = [];      // POST /storage/v1/object/<bucket>/<ruta>
+  const inserts = [];      // POST /rest/v1/transacciones (payload)
+  let facturaRta = { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
+
+  await page.route('**/env.js', r => r.fulfill({
+    contentType: 'application/javascript; charset=utf-8',
+    body: `window.__MKYS = ${JSON.stringify({ supabaseUrl: SB, supabaseAnonKey: 'clave-de-prueba' })};`,
+  }));
+
+  await page.route(`${SB}/**`, async r => {
+    const req = r.request();
+    const u = new URL(req.url());
+    if (u.pathname.startsWith('/storage/v1/object/')) {
+      subidas.push(u.pathname);
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: u.pathname }) });
+    }
+    if (u.pathname.startsWith('/rest/v1/transacciones')) {
+      inserts.push(req.postDataJSON());
+      return r.fulfill({ status: 201, contentType: 'application/json', body: '' });
+    }
+    if (u.pathname.startsWith('/functions/v1/factura')) {
+      return r.fulfill({ status: facturaRta.status, contentType: 'application/json', body: facturaRta.body });
+    }
+    return r.fulfill({ status: 404, contentType: 'text/plain', body: 'sin ruta simulada' });
   });
 
   await page.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
@@ -398,7 +430,10 @@ const server = http.createServer((req, res) => {
   check('la modal manda al panel a inert', await page.evaluate(() =>
     document.getElementById('panelPedido').hasAttribute('inert')));
 
-  /* Ventana emergente bloqueada: la alerta sale como modal, no como banda. */
+  /* Intento 1 con la ventana emergente bloqueada: la alerta sale como modal
+     y, aunque no se pueda abrir WhatsApp, la factura ya quedó registrada. */
+  subidas.length = 0;
+  inserts.length = 0;
   await page.evaluate(() => {
     window.__openOk = window.open;
     window.open = () => null;
@@ -416,6 +451,20 @@ const server = http.createServer((req, res) => {
     await page.locator('.panel-gatillo .cuenta').innerText());
   check('con el envío fallido la modal de pago sigue abierta',
     (await page.locator('.pago-modal').count()) === 1);
+  check('aunque falle WhatsApp, la captura subió al bucket',
+    subidas.length === 1 && subidas[0].startsWith('/storage/v1/object/capturas-pago/'),
+    JSON.stringify(subidas));
+  const primerInsert = inserts[0] || {};
+  check('aunque falle WhatsApp, la factura quedó en pendiente',
+    inserts.length === 1 && primerInsert.estado === 'pendiente',
+    JSON.stringify(inserts).slice(0, 220));
+  check('la ruta de la captura es exactamente el id de la factura',
+    !!primerInsert.id && subidas[0] === `/storage/v1/object/capturas-pago/${primerInsert.id}.png`,
+    `${subidas[0]}  vs  ${primerInsert.id}`);
+  const idFactura = primerInsert.id;
+  check('el id de la factura es un uuid v4',
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(String(idFactura)),
+    String(idFactura));
 
   /* Escape cierra sólo el aviso; la modal de pago queda. */
   await page.keyboard.press('Escape');
@@ -442,15 +491,27 @@ const server = http.createServer((req, res) => {
     window.__whats = [];
     window.__compartidos = [];
   });
+  /* Reintento con el mismo carrito y la misma foto: la identidad no cambia. */
+  subidas.length = 0;
+  inserts.length = 0;
   await page.click('#btnEnviarPago');
   await page.waitForTimeout(300);
   const whats = await page.evaluate(() => window.__whats);
   const share = await page.evaluate(() => window.__compartidos);
+  check('el reintento reutiliza la misma captura (idempotencia)',
+    subidas.length === 1 && subidas[0] === `/storage/v1/object/capturas-pago/${idFactura}.png`,
+    JSON.stringify(subidas));
+  check('el reintento no crea una segunda factura',
+    inserts.length === 1 && inserts[0].id === idFactura,
+    JSON.stringify(inserts).slice(0, 220));
   check('el envío abre wa.me con el número de la empresa',
     whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
   check('el envío nunca pasa por la hoja de compartir del sistema',
     share.length === 0, JSON.stringify(share));
   const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
+  check('el mensaje de pago lleva el link de la factura',
+    !!idFactura && cuerpo.includes(`/factura/?i=${idFactura}`),
+    (cuerpo.match(/factura\/\?i=[^\s]*/) || ['sin link'])[0]);
   check('el mensaje de pago lleva el peso en kg',
     cuerpo.includes('1.5 kg'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
   const lineaTotalPago = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
@@ -482,6 +543,10 @@ const server = http.createServer((req, res) => {
     /Adjunta la foto/.test(enviadoTxt), enviadoTxt.replace(/\n/g, ' | '));
   check('el aviso de envío confirma que el carrito quedó vacío',
     /carrito/.test(enviadoTxt), enviadoTxt.replace(/\n/g, ' | '));
+  const enlaceFactura = await page.locator('.aviso-factura').getAttribute('href');
+  check('el aviso ofrece abrir la factura recién creada',
+    !!enlaceFactura && enlaceFactura.includes(`/factura/?i=${idFactura}`),
+    String(enlaceFactura));
   check('el panel sigue abierto tras enviar',
     await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto')));
 
@@ -589,6 +654,91 @@ const server = http.createServer((req, res) => {
     (await page.locator('dialog.aviso-modal[open]').count()) === 0);
   check('Limpiar retira su propio botón con el carrito vacío',
     (await page.locator('#btnLimpiar').count()) === 0);
+
+  /* ---------- 19. Página de la factura ---------- */
+  const facturaDePrueba = {
+    id: idFactura,
+    created_at: new Date().toISOString(),
+    nombre: 'María Pérez',
+    direccion: 'Calle 5, casa 12',
+    nota: 'Sin tomate',
+    entrega: 'delivery',
+    items: [
+      { id: 'c1', nombre: 'Carne molida de res', expresion: '1.5 kg', precio: 890, unidad: 'kilo', total: 1335 },
+      { id: 'v1', nombre: 'Arroz blanco 1 kg', expresion: '3 unidades', precio: 120, unidad: 'bolsa', total: 360 },
+    ],
+    total_bs: 3560,
+    tasa_usd: 934,
+    total_usd: 3.81,
+    estado: 'en_proceso',
+    /* Data URI: la captura se ve de verdad en la captura de pantalla. */
+    captura_url: `data:image/png;base64,${png.toString('base64')}`,
+  };
+
+  facturaRta = { status: 200, body: JSON.stringify({ factura: facturaDePrueba }) };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${base}/factura/?i=${idFactura}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.factura-hoja', { timeout: 5000 });
+  const facturaTxt = await page.locator('.factura-hoja').innerText();
+
+  check('la factura abre el libro con captura y productos',
+    await page.locator('.factura-hoja').isVisible());
+  check('la factura muestra si el pedido está listo',
+    /En preparación/.test(facturaTxt), facturaTxt.slice(0, 160).replace(/\n/g, ' | '));
+  check('la factura lista los productos que compró',
+    facturaTxt.includes('Carne molida de res') && facturaTxt.includes('Arroz blanco 1 kg'));
+  check('la factura muestra el total en Bs.',
+    facturaTxt.includes('Bs. 3.560'), (facturaTxt.match(/Bs\.\s*[\d.]+/) || [''])[0]);
+  const srcFoto = await page.locator('.factura-foto img').getAttribute('src');
+  check('la factura muestra la captura del pago',
+    String(srcFoto).startsWith('data:image/png;base64,'), String(srcFoto).slice(0, 48));
+  check('la factura muestra al cliente y su dirección',
+    facturaTxt.includes('María Pérez') && facturaTxt.includes('Calle 5, casa 12'));
+  check('la factura identifica al local y su RIF',
+    facturaTxt.includes('Bodegón MYKS') && facturaTxt.includes('V-19144828-2'));
+  check('la factura no expongo el uuid de la factura en pantalla',
+    !facturaTxt.includes(String(idFactura)), String(idFactura));
+  let fm = await page.evaluate(() => ({
+    s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth
+  }));
+  check('la factura no desborda en escritorio', fm.s <= fm.c + 1, `${fm.s} vs ${fm.c}`);
+  await page.screenshot({ path: path.join(REVIEW, 'factura-desktop.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  fm = await page.evaluate(() => ({
+    s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth
+  }));
+  check('la factura no desborda en teléfono', fm.s <= fm.c + 1, `${fm.s} vs ${fm.c}`);
+  await page.screenshot({ path: path.join(REVIEW, 'factura-mobile.png'), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  /* Entregada -> 410: el link se cierra. */
+  facturaRta = { status: 410, body: JSON.stringify({ error: 'cerrada' }) };
+  await page.goto(`${base}/factura/?i=${idFactura}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.factura-vacia', { timeout: 5000 });
+  const facturaCerrada = await page.locator('.factura-vacia').innerText();
+  check('entregada, el link de la factura se cierra',
+    /ya no está disponible/.test(facturaCerrada), facturaCerrada.replace(/\n/g, ' | '));
+  await page.screenshot({ path: path.join(REVIEW, 'factura-cerrada.png') });
+
+  /* Inexistente -> 404. */
+  facturaRta = { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
+  await page.goto(`${base}/factura/?i=11111111-2222-4333-8444-555555555555`,
+    { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.factura-vacia', { timeout: 5000 });
+  check('una factura inexistente lo dice claro',
+    /No encontramos esa factura/.test(await page.locator('.factura-vacia').innerText()));
+
+  /* Sin id o con un id que no es uuid: ni siquiera se consulta. */
+  await page.goto(`${base}/factura/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.factura-vacia', { timeout: 5000 });
+  check('un enlace sin id no pide nada',
+    /Enlace incompleto/.test(await page.locator('.factura-vacia').innerText()));
+  await page.goto(`${base}/factura/?i=hola`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.factura-vacia', { timeout: 5000 });
+  check('un id que no es uuid no llega a consultarse',
+    /Enlace incompleto/.test(await page.locator('.factura-vacia').innerText()));
 
   check('sin excepciones de JavaScript al final', errores.length === 0, errores.join(' | ') || 'ninguna');
 

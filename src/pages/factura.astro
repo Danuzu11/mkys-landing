@@ -1,0 +1,15 @@
+---
+/* Factura virtual — la página que abre el link del WhatsApp.
+   Sólo isla de datos: no lleva el panel del pedido ni el cargador. */
+import Base from '../layouts/Base.astro';
+import Factura from '../components/islas/Factura';
+import '../styles/factura.css';
+---
+<Base
+  titulo="Tu factura — Bodegón MYKS"
+  descripcion="Factura de tu pedido en Bodegón MYKS: lo que compraste, el total y el estado de tu entrega."
+>
+  <main class="factura-pagina">
+    <Factura client:load />
+  </main>
+</Base>

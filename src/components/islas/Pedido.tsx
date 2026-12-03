@@ -4,6 +4,7 @@ import { CONFIG, urlWa } from '../../config';
 import type { DatosPedido, Linea, Producto } from '../../lib/tipos';
 import { estadoMonto, money, textoMonto, textoEntrega, totalDe } from '../../lib/pedido';
 import { items$, lineas$, limpiarCarrito, prepararCarrito, quitar, total$ } from '../../stores/carrito';
+import { olvidarFactura } from '../../lib/factura';
 import {
   abrirPanel, aviso$, cerrarPanel, entrega$, limpiarAviso, mostrarAviso, panel$, pulso$,
   setEntrega,
@@ -161,6 +162,8 @@ export default function Pedido() {
   /* --- Limpiar todo el pedido --- */
   const limpiarTodo = () => {
     limpiarCarrito();
+    /* Carrito vacío = identidad de factura nueva para el próximo pedido. */
+    olvidarFactura();
     setDatos({ nombre: '', direccion: '', nota: '' });
     setInvalidos({ nombre: false, direccion: false });
     setEntrega('delivery');
@@ -253,17 +256,26 @@ export default function Pedido() {
 
   /* El pedido ya salió hacia WhatsApp: se cierra la modal de pago, se
      vacía el carrito y los datos, y queda el aviso con el paso que sigue
-     (adjuntar la captura en el chat). */
-  const alEnviado = () => {
+     (adjuntar la captura en el chat) y, si la factura se registró, el
+     link para verla. */
+  const alEnviado = (link: string | null) => {
     setPago(false);
     limpiarCarrito();
+    olvidarFactura();
     setDatos({ nombre: '', direccion: '', nota: '' });
     setInvalidos({ nombre: false, direccion: false });
     setEntrega('delivery');
     mostrarAviso(
-      'Tu pedido ya está escrito en el chat. Adjunta la foto del pago y envíalo. ' +
-      'Tu carrito quedó vacío para el próximo pedido.',
-      { titulo: 'Se abrió WhatsApp', tono: 'info' },
+      link
+        ? 'Tu pedido ya está escrito en el chat. Adjunta la foto del pago y envíalo. '
+          + 'Tu carrito quedó vacío para el próximo pedido.'
+        : 'Tu pedido ya está escrito en el chat. Adjunta la foto del pago y envíalo. '
+          + 'Esta vez no pudimos crear tu factura en línea. Tu carrito quedó vacío.',
+      {
+        titulo: 'Se abrió WhatsApp',
+        tono: 'info',
+        ...(link ? { enlace: { href: link, etiqueta: 'Ver mi factura' } } : {}),
+      },
     );
   };
 

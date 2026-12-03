@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../config';
 import type { DatosPedido, Entrega, Item } from '../../lib/tipos';
 import { money, moneyUsd } from '../../lib/pedido';
+import { guardarPedido, idDeFactura, urlDeFactura } from '../../lib/factura';
 import { armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
 import { aviso$, limpiarAviso, mostrarAviso } from '../../stores/ui';
 
@@ -12,8 +13,8 @@ interface Props {
   entrega: Entrega;
   /** Cierra la modal y devuelve el foco al botón de pagar. */
   onCerrar: () => void;
-  /** El pedido salió: el padre cierra, vacía el carrito y avisa. */
-  onEnviado: () => void;
+  /** El pedido salió: `link` es la factura registrada, o null si no se pudo. */
+  onEnviado: (link: string | null) => void;
 }
 
 const fmtTasa = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 2 });
@@ -24,6 +25,7 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
   const [tasa, setTasa] = useState<number>(CONFIG.tasaUsd);
   const [captura, setCaptura] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cerrarRef = useRef<HTMLButtonElement>(null);
@@ -101,28 +103,52 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
 
   /* El pedido sale SIEMPRE por WhatsApp: wa.me abre WhatsApp Web en
      escritorio y la app en el celular. No hay hoja de compartir del
-     sistema — el mensaje siempre termina en nuestro chat. La captura no
-     viaja en el enlace (`wa.me?text=` no admite adjuntos), así que el
-     aviso posterior manda a adjuntarla en el chat. */
-  const alEnviar = () => {
-    if (!captura) return;
-    const texto = armarMensaje(datos, items, total, entrega, { usd, tasa });
+     sistema — el mensaje siempre termina en nuestro chat.
 
-    let w: Window | null = null;
+     Antes de abrirlo se intenta registrar la factura en Supabase (foto en
+     el bucket + fila), porque es lo que permite mandarle el link al
+     cliente. Si eso falla o se pasa del tope, el pedido sale igual sin
+     link: WhatsApp es el canal, la factura es un extra.
+
+     La captura no viaja en el enlace (`wa.me?text=` no admite adjuntos),
+     así que el aviso posterior manda a adjuntarla en el chat. */
+  const alEnviar = async () => {
+    if (!captura || enviando) return;
+    setEnviando(true);
     try {
-      w = window.open(linkWhatsApp(texto), '_blank');
-    } catch {
-      w = null;
+      const id = idDeFactura(items, captura);
+      const guardado = await guardarPedido({
+        id,
+        nombre: datos.nombre,
+        direccion: datos.direccion,
+        nota: datos.nota,
+        entrega,
+        items,
+        totalBs: total,
+        tasaUsd: tasa,
+        archivo: captura,
+      });
+      const link = guardado.ok ? urlDeFactura(window.location.origin, id) : '';
+      const texto = armarMensaje(datos, items, total, entrega, { usd, tasa }, link || undefined);
+
+      let w: Window | null = null;
+      try {
+        w = window.open(linkWhatsApp(texto), '_blank');
+      } catch {
+        w = null;
+      }
+      if (!w) {
+        mostrarAviso(
+          'Revisa que no estén bloqueadas las ventanas emergentes del navegador e inténtalo de nuevo.',
+          { titulo: 'No se pudo abrir WhatsApp' },
+        );
+        return;
+      }
+      try { w.opener = null; } catch { /* noop */ }
+      onEnviado(link || null);
+    } finally {
+      setEnviando(false);
     }
-    if (!w) {
-      mostrarAviso(
-        'Revisa que no estén bloqueadas las ventanas emergentes del navegador e inténtalo de nuevo.',
-        { titulo: 'No se pudo abrir WhatsApp' },
-      );
-      return;
-    }
-    try { w.opener = null; } catch { /* noop */ }
-    onEnviado();
   };
 
   return (
@@ -193,11 +219,11 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
             type="button"
             class="btn btn-primario btn-enviar"
             id="btnEnviarPago"
-            disabled={!captura}
+            disabled={!captura || enviando}
             onClick={alEnviar}
           >
             <svg aria-hidden="true"><use href="#i-chat" /></svg>
-            Enviar pedido y captura
+            {enviando ? 'Guardando tu pedido…' : 'Enviar pedido y captura'}
           </button>
           <button type="button" class="pago-volver" onClick={onCerrar}>
             Volver al pedido

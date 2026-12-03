@@ -1,0 +1,172 @@
+/* ============================================================
+   Factura — el "libro" abierto
+   Captura del pago a la izquierda, productos a la derecha, y los
+   datos de entrega cerrando la hoja. Sólo se usa en /factura/.
+   ============================================================ */
+.factura-pagina{
+  min-height:70vh;
+  padding:clamp(24px,5vw,56px) 20px 64px;
+}
+
+.factura-hoja{
+  max-width:960px;margin:0 auto;
+  background:var(--blanco);background-image:var(--grano);
+  border:2px solid var(--tinta);border-radius:6px;
+  box-shadow:0 26px 70px rgba(26,24,21,.18);
+  overflow:hidden;
+}
+
+/* --- Cabecera --- */
+.factura-cab{
+  display:flex;flex-wrap:wrap;gap:16px;
+  align-items:flex-start;justify-content:space-between;
+  padding:24px 26px;
+  border-bottom:2px solid var(--tinta);
+}
+.factura-cab h1{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(1.875rem,3vw,2.1rem);line-height:1.05;letter-spacing:-.02em;
+  margin-bottom:6px;
+}
+.factura-cab .marca-l{
+  font-family:var(--cuerpo);font-weight:700;font-size:1.0625rem;
+  letter-spacing:.05em;text-transform:uppercase;
+}
+.factura-cab .fecha{
+  display:block;font-weight:400;font-size:.9375rem;
+  letter-spacing:0;text-transform:none;color:var(--tinta-media);margin-top:4px;
+}
+
+/* Sello de estado: la misma lógica que el sello PEDIDO — verde porque es
+   una confirmación, tinta cuando todavía está en camino. */
+.factura-estado{
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:48px;padding:0 16px;border-radius:4px;
+  border:2px solid var(--tinta);background:var(--verde-suave);
+  font-family:var(--cuerpo);font-weight:700;font-size:1rem;color:var(--tinta);
+}
+.factura-estado svg{width:20px;height:20px;flex:none;}
+.factura-estado[data-estado='en_proceso']{background:var(--tinta);color:var(--verde-suave);}
+.factura-estado[data-estado='listo']{background:var(--verde);border-color:var(--verde);color:#fff;}
+
+/* --- Cuerpo: las dos hojas del libro --- */
+.factura-cuerpo{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+}
+.factura-hoja-h2{
+  font-family:var(--cuerpo);font-weight:700;font-size:1.375rem;
+  letter-spacing:.04em;text-transform:uppercase;margin-bottom:14px;
+}
+
+.factura-foto{
+  padding:26px;
+  background:var(--verde-alto);
+  border-right:2px solid var(--tinta);
+}
+.factura-foto img{
+  display:block;width:100%;height:auto;
+  border:2px solid var(--tinta);border-radius:4px;background:var(--blanco);
+}
+.factura-foto-nota{font-size:.9375rem;color:var(--tinta-media);margin-top:10px;}
+
+.factura-productos{padding:26px;}
+.factura-renglon{
+  display:flex;gap:12px;align-items:baseline;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid var(--linea-suave);
+}
+.factura-renglon:last-of-type{border-bottom:0;}
+.factura-renglon .nom{font-weight:700;font-size:1.0625rem;line-height:1.3;}
+.factura-renglon .nom small{
+  display:block;font-weight:400;font-size:.9375rem;color:var(--tinta-media);
+}
+.factura-renglon .importe{
+  font-family:var(--cuerpo);font-weight:700;font-size:1.125rem;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+
+.factura-total{
+  display:flex;justify-content:space-between;align-items:baseline;
+  gap:14px;margin-top:18px;padding-top:16px;
+  border-top:2px solid var(--tinta);
+}
+.factura-total .etiq{
+  font-family:var(--cuerpo);font-weight:700;font-size:1.125rem;
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.factura-total .val{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(1.9rem,3.4vw,2.5rem);letter-spacing:-.03em;
+  color:var(--verde);font-variant-numeric:tabular-nums;
+}
+.factura-total .usd{
+  display:block;font-family:var(--cuerpo);font-weight:400;font-size:1rem;
+  letter-spacing:0;text-transform:none;color:var(--tinta-media);text-align:right;
+}
+
+/* --- Datos de entrega --- */
+.factura-datos{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:18px;padding:22px 26px;
+  background:var(--verde-suave);
+  border-top:2px solid var(--tinta);
+}
+.factura-datos dt{font-weight:700;font-size:1rem;margin-bottom:4px;}
+.factura-datos dd{margin:0;font-size:1rem;color:var(--tinta-media);}
+.factura-datos dd.vacio{font-style:normal;opacity:.7;}
+
+/* --- Pie de acciones --- */
+/* Ojo con el `footer` global de ui.css (fondo negro): dentro de la hoja
+   el pie tiene que ser papel, o el botón de contorno queda ilegible. */
+.factura-pie{
+  display:flex;flex-wrap:wrap;gap:12px;
+  align-items:center;justify-content:space-between;
+  padding:18px 26px;
+  background:var(--blanco);background-image:none;
+  color:var(--tinta);
+  border-top:2px solid var(--tinta);
+}
+.factura-acciones{display:flex;flex-wrap:wrap;gap:12px;}
+.factura-pie a{font-weight:700;color:var(--verde);text-underline-offset:4px;}
+
+/* --- Estados vacíos y de error --- */
+.factura-vacia{
+  max-width:560px;margin:0 auto;text-align:center;
+  padding:clamp(28px,6vw,48px) 24px;
+  background:var(--blanco);background-image:var(--grano);
+  border:2px solid var(--tinta);border-radius:6px;
+  box-shadow:0 26px 70px rgba(26,24,21,.18);
+}
+.factura-vacia h1{
+  /* Rol documentado «Panel title»: Anton sólo a 30px o más. */
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(1.875rem,3vw,2.1rem);line-height:1.05;
+  letter-spacing:-.02em;margin-bottom:12px;
+}
+.factura-vacia p{font-size:1.0625rem;color:var(--tinta-media);margin-bottom:22px;}
+.factura-vacia .btn{margin:0 auto;}
+
+.factura-carga{
+  max-width:960px;margin:0 auto;padding:48px 24px;text-align:center;
+  font-family:var(--cuerpo);font-weight:700;font-size:1.0625rem;
+  color:var(--tinta-media);
+}
+.factura-carga h1{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(1.875rem,3vw,2.1rem);line-height:1.05;
+  letter-spacing:-.02em;color:var(--tinta);margin-bottom:10px;
+}
+
+/* --- Apilado en móvil: la captura arriba, los productos abajo --- */
+@media (max-width:760px){
+  .factura-cuerpo{grid-template-columns:1fr;}
+  .factura-foto{border-right:0;border-bottom:2px solid var(--tinta);}
+  .factura-cab{padding:20px;}
+  .factura-foto,.factura-productos{padding:20px;}
+  .factura-datos,.factura-pie{padding:20px;}
+}
+
+/* El gatillo flotante del carrito no tiene nada que hacer en una factura
+   (desde acá no se pide nada) y en el celular tapa un renglón de precio.
+   El del rótulo sigue ahí por si quieren volver a pedir. */
+body:has(.factura-pagina) .panel-gatillo{display:none;}

@@ -11,6 +11,8 @@ export interface Aviso {
   foco?: string;
   /** Confirmación: segundo botón destructivo que ejecuta una acción. */
   accion?: { etiqueta: string; alEjecutar: () => void };
+  /** Segundo botón que abre una página (p. ej. la factura recién creada). */
+  enlace?: { href: string; etiqueta: string };
 }
 
 /* Estado efímero de la UI: no se persiste, es estado de pantalla.
