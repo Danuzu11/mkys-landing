@@ -42,7 +42,7 @@ Cita: "que pudiera compartir directo la direccion desde google maps, la mayoria 
 | T1 | S1 | inline | hecho | 737b980 feat(tienda): editar cantidad en la tarjeta (52/52, 8/8, 51/51) |
 | T2 | S2 | inline | hecho | feat(pago): modal de pago obligatoria con captura (67/67) |
 | T3 | S3 | inline | hecho | feat(ubicacion): dirección desde Google Maps (73/73) |
-| T4 | S1-S3 | inline | pendiente | docs: DESIGN.md + copia alineada |
+| T4 | S1-S3 | inline | hecho | docs(design): DESIGN.md y PRODUCT.md al flujo nuevo |
 
 ## Log
 
@@ -52,3 +52,4 @@ L3 (2026-12-02): verificación de API de tasa: `open.er-api.com/v6/latest/USD` r
 L4 (2026-12-02): T1 completado — 737b980. Verificación: npm run typecheck OK, build OK, npm test 52/52 (7 nuevas: sello PEDIDO, botón Editar cantidad, no-suma, foco, recalculo en vivo, no-duplicado), test:coherencia 8/8, test:home 51/51. Riesgo: item 3 (compartido) mitigado — `agregar()` conserva firma; suma eliminada es el cambio pedido.
 L5 (2026-12-03): T2 completado. Durante el desarrollo el archivo Pedido.tsx se corrompió (162 bytes nulos por reinicio del servidor) — reparado truncando la cola y reescribiéndola. El usuario commiteó 21763ed en paralelo trayendo config.tasaUsd/pedido.moneyUsd. Verificación: typecheck OK, build OK, npm test 67/67 (15 nuevas de pago: modal, total Bs/USD, candado de captura, preview, inert, share con archivo, respaldo wa.me, aviso de adjuntar, Escape en capas), 8/8, 51/51. La tasa en vivo funcionó en test (934 Bs./US$ vía open.er-api). Riesgo: item 3 — `armarMensaje` gana parámetro opcional `pago` (compat atrás), id de botón `btnEnviar`→`btnPagar` es cambio pedido.
 L6 (2026-12-03): T3 completado. Botón "Usar mi ubicación" bajo el campo de dirección (geolocalización → enlace `google.com/maps?q=lat,lng`), chip verde al detectar enlaces de Maps pegados a mano (google.com/maps, maps.app.goo.gl, goo.gl/maps), con nota de ayuda para el flujo manual. Playwright: `context.setGeolocation` + `grantPermissions` (¡`page.setGeolocation` no existe!). Verificación: typecheck OK, build OK, npm test 73/73 (6 nuevas de Maps), 8/8, 51/51. Riesgo: none — cambio aditivo en el campo de dirección, validación existente intacta.
+L7 (2026-12-03): T4 completado — FEATURE CERRADA. Copia: Como.astro paso 2 → "Pagas y nos envías el pedido"; panel-nota → "paga… el pedido y la foto del pago llegan". Docs: DESIGN.md (sello PEDIDO permanente, botones Editar cantidad/Pagar pedido, secciones nuevas Payment Dialog y Address Field) y PRODUCT.md (posicionamiento con pago por captura, capacidades actualizadas). Verificación final: typecheck OK, build OK, 73/73 + 8/8 + 51/51. Commits: f2541b8 (T0), 737b980 (T1), 5e156d6 (T2), e465d5a (T3), ee7e4b5 (T4 docs). Pendiente único: push a origin — decisión del usuario.

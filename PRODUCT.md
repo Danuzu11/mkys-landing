@@ -12,11 +12,11 @@ Neighbors of Urbanización Don Perucho (Venezuela) buying groceries and staples 
 
 ## Product Purpose
 
-A single landing page for Bodegón MYKS that lets a neighbor choose products, see price and availability, and send a complete order to the store through WhatsApp in one action. Success is an order handed off without the customer needing an account, an app, or a support call.
+A single landing page for Bodegón MYKS that lets a neighbor choose products, see price and availability, pay in advance by uploading the payment capture, and hand the complete order to the store through WhatsApp in one action. Success is a paid order handed off without the customer needing an account, an app, or a support call.
 
 ## Positioning
 
-The order is composed for the customer and delivered as a ready-to-send WhatsApp message. There is no cart checkout, no registration, and no payment step in the page itself — the store confirms the order conversationally.
+The order is composed for the customer and delivered as a ready-to-send WhatsApp message together with the payment capture. There is no cart checkout and no registration; payment happens beforehand by the store's own means (bank transfer or mobile payment), and the customer uploads the photo of the payment as proof. The store confirms the order conversationally.
 
 ## Operating Context
 
@@ -29,9 +29,10 @@ The order is composed for the customer and delivered as a ready-to-send WhatsApp
 ## Capabilities and Constraints
 
 - Product catalog with category filters, price per unit, and a stock state (available / low / sold out) shown through text and icon, not color alone.
-- Cart with quantity adjustment and a running total; adding to cart requires no personal data.
+- Cart with quantity adjustment and a running total; a product is added once and its amount is edited in place afterwards. Adding to cart requires no personal data.
 - Two fulfillment modes: delivery within the urbanización, and pickup at the store.
-- One primary action that opens WhatsApp with the order message already written; the customer presses send.
+- The address can be typed by hand or filled from the device's location as a Google Maps link (both paths are offered; the link travels in the order message).
+- One primary action: «Pagar pedido» opens a payment dialog with the total in Bs. and USD, the payment methods, and a mandatory payment-capture upload. The send button stays disabled until a capture is attached; sending shares the capture with the order text (or falls back to `wa.me` with instructions to attach it).
 - Address, RIF, and store identity visible on the page and shareable.
 - Opening hours are 8:30 a.m. to 7:30 p.m. Payment details are currently fictitious placeholders supplied by the owner for testing and must be replaced with the real ones before the page is shared.
 

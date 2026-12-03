@@ -257,8 +257,8 @@ export default function Pedido() {
 
         <div class="panel-cuerpo" id="panelCuerpo">
           <p class="panel-nota">
-            Revisa lo que elegiste, pon tus datos y mándalo. No hay registro ni cuenta:
-            el pedido llega escrito a nuestro WhatsApp y nosotros lo confirmamos.
+            Revisa lo que elegiste, pon tus datos y paga. No hay registro ni cuenta:
+            el pedido y la foto del pago llegan a nuestro WhatsApp y nosotros lo confirmamos.
           </p>
 
           <div class="talonario">
