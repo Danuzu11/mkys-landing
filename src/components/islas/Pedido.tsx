@@ -152,6 +152,36 @@ export default function Pedido() {
   const cambiarDato = (campo: keyof DatosPedido, valor: string) =>
     setDatos(prev => ({ ...prev, [campo]: valor }));
 
+  /* --- Dirección desde Google Maps ---
+     Dos caminos: escribirla a mano, o compartir la ubicación (botón que
+     pide geolocalización y deja el enlace del pin en el campo). Un enlace
+     pegado a mano también se reconoce y se marca con el chip. */
+  const [ubicando, setUbicando] = useState(false);
+  const esLinkMaps = /^(https?:\/\/)?(www\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i
+    .test(datos.direccion.trim());
+
+  const alUsarUbicacion = () => {
+    if (!navigator.geolocation) {
+      mostrarAviso('Este navegador no puede compartir tu ubicación. Escribe la dirección a mano.');
+      return;
+    }
+    setUbicando(true);
+    limpiarAviso();
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        const enlace = `https://www.google.com/maps?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        cambiarDato('direccion', enlace);
+        setUbicando(false);
+      },
+      () => {
+        setUbicando(false);
+        mostrarAviso('No pudimos obtener tu ubicación. Revisa el permiso o escribe la dirección a mano.');
+      },
+      { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 },
+    );
+  };
+
   function validar(): DatosPedido | null {
     limpiarAviso();
     setInvalidos({ nombre: false, direccion: false });
@@ -281,6 +311,27 @@ export default function Pedido() {
                      required={entrega === 'delivery'}
                      aria-invalid={invalidos.direccion ? 'true' : 'false'}
                      onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
+              <div class="campo-mapa">
+                <button
+                  type="button"
+                  class="btn-mapa"
+                  id="btnUbicacion"
+                  disabled={ubicando}
+                  onClick={alUsarUbicacion}
+                >
+                  <svg aria-hidden="true"><use href="#i-pin" /></svg>
+                  {ubicando ? 'Localizando…' : 'Usar mi ubicación'}
+                </button>
+                {esLinkMaps && (
+                  <span class="chip-maps" role="status">
+                    <svg aria-hidden="true"><use href="#i-check" /></svg>
+                    Enlace de Google Maps
+                  </span>
+                )}
+              </div>
+              <p class="campo-mapa-nota">
+                También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
+              </p>
             </div>
 
             <div class="campo">

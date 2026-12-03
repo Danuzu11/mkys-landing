@@ -172,6 +172,29 @@
 }
 .campo textarea{min-height:86px;resize:vertical;}
 .campo input[aria-invalid="true"],.campo textarea[aria-invalid="true"]{border-color:var(--alerta);background:#FBEEEB;}
+
+/* --- Dirección desde Google Maps: manual o compartida --- */
+.campo-mapa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;}
+.btn-mapa{
+  min-height:48px;padding:0 16px;
+  border:2px solid var(--tinta);border-radius:4px;
+  background:transparent;color:var(--tinta);
+  font-weight:700;font-size:.9375rem;
+  display:inline-flex;align-items:center;gap:8px;
+  transition:background .15s ease,color .15s ease;
+}
+.btn-mapa:hover{background:var(--tinta);color:var(--verde-suave);}
+.btn-mapa[disabled]{opacity:.6;cursor:progress;}
+.btn-mapa[disabled]:hover{background:transparent;color:var(--tinta);}
+/* Chip verde: el enlace ya está en el campo y viaja en el mensaje. */
+.chip-maps{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 11px;border-radius:3px;
+  background:var(--verde);color:#fff;
+  font-weight:700;font-size:.8125rem;letter-spacing:.04em;
+}
+.chip-maps svg{width:1em;height:1em;}
+.campo-mapa-nota{font-size:.875rem;color:var(--tinta-media);margin-top:8px;}
 .aviso-error{
   display:none;gap:8px;align-items:flex-start;
   background:#FBEEEB;border-left:3px solid var(--alerta);

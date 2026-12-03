@@ -301,6 +301,33 @@ const server = http.createServer((req, res) => {
   const totalEsperado = await page.locator('#totalPedido').innerText();
   await page.screenshot({ path: path.join(REVIEW, 'panel-desktop.png') });
 
+  /* ---------- 12. Dirección desde Google Maps ----------
+     Geolocalización mockeada: el botón escribe el enlace del pin y el
+     chip verde marca que es un enlace de Maps (también si se pega a mano). */
+  await page.context().grantPermissions(['geolocation'], { origin: base });
+  await page.context().setGeolocation({ latitude: 10.4806, longitude: -66.9036 });  // Caracas
+  await page.click('#btnUbicacion');
+  await page.waitForFunction(
+    () => (document.getElementById('campoDireccion')?.value || '').includes('google.com/maps?q='),
+    null, { timeout: 5000 });
+  const enlacePin = await page.inputValue('#campoDireccion');
+  check('Usar mi ubicación escribe el enlace del pin en el campo',
+    enlacePin.includes('google.com/maps?q=10.480600,-66.903600'), enlacePin);
+  check('el chip verde de Google Maps aparece con el enlace',
+    await page.locator('.chip-maps').isVisible());
+  check('el botón vuelve a habilitarse tras localizar',
+    !(await page.locator('#btnUbicacion').isDisabled()));
+
+  await page.fill('#campoDireccion', 'https://maps.app.goo.gl/abc123');
+  check('un enlace de Maps pegado a mano también activa el chip',
+    await page.locator('.chip-maps').isVisible());
+  await page.fill('#campoDireccion', 'https://www.google.com/maps/search/?api=1&query=10.48,-66.90');
+  check('también un enlace google.com/maps pegado a mano',
+    await page.locator('.chip-maps').isVisible());
+  await page.fill('#campoDireccion', 'Calle 5, casa 12');
+  check('una dirección escrita a mano no muestra el chip',
+    (await page.locator('.chip-maps').count()) === 0);
+
   /* ---------- 13. Pago obligatorio con captura ---------- */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
