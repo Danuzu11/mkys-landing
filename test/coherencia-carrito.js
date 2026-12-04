@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const RAIZ = 'C:/Users/AMD/Desktop/mkys_landing/dist';
+const RAIZ = 'C:/Users/AMD/Desktop/mkys_landing/dist/client';
 const tipos = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
 

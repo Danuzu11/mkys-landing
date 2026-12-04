@@ -13,14 +13,14 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = path.join(ROOT, 'dist', 'client');
 
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {
   console.error('ERROR: no hay build. Ejecuta antes: npm run build');
   process.exit(2);
 }
 if (!fs.existsSync(path.join(DIST, 'videos', 'myks-hero.mp4'))) {
-  console.error('ERROR: falta dist/videos/myks-hero.mp4 — el vídeo del home no se restauró');
+  console.error('ERROR: falta dist/client/videos/myks-hero.mp4 — el vídeo del home no se restauró');
   process.exit(2);
 }
 

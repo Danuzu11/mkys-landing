@@ -64,7 +64,7 @@ Checks: typecheck, build, test, test:home, test:coherencia.
 
 - T1 (S3) — Migración `fase2_catalogo_productos`: tabla, grants, RLS, seed de 16 filas + probes — inline — completada
 - T2 (S2,S5) — Endpoints `src/pages/api/productos.ts`, `pedido.ts`, `factura.ts` con rate limit — inline — pendiente
-- T3 (S7) — Adaptador `@astrojs/node` + etapa final del Dockerfile — inline — pendiente
+- T3 (S7) — Adaptador `@astrojs/node` + etapa final del Dockerfile + raíz `dist/client` en la suite — inline — completada
 - T4 (S1,S2) — Cliente sin `@supabase/supabase-js`: fetchs a `/api/*`, WhatsApp desde la respuesta — inline — pendiente
 - T5 (S4) — Eliminar `env.js` del flujo (`scripts/env.mjs`, `40-mkys-env.sh`, `<head>`) — inline — pendiente
 - T6 (S1,S2,S5) — Pruebas: adaptar suite + precio manipulado + rate limit + foto inválida — inline — pendiente
@@ -81,3 +81,5 @@ L2 (2026-12-04) — Aprobación del plan completo: "hermoso vamos a ello"
 L3 (2026-12-04) — Decisiones del plan: API propia en endpoints Astro + `@astrojs/node` híbrido; el servidor usa la clave anon (RLS queda como segunda puerta); la Edge Function `factura` se llama desde el servidor (service role fuera de Dokploy); rate limit por IP en memoria; el nombre del bucket NO va a `.env`; seed desde `src/data/catalogo.json` (16 productos, ids de texto corto → PK `text`, no uuid).
 
 L4 (2026-12-04) — T1 completada. RED observado (`tabla_existe: false`); migración `fase2_catalogo_productos` aplicada vía MCP (`success: true`): tabla `productos` + RLS + policy `catalogo_publico_select` + grants de sólo lectura + seed de 16 filas + `notify pgrst`. Probes GREEN: `anon` lee 16 filas; `anon` insert → 42501; privilegios select=true / insert=update=delete=truncate=false; `GET /rest/v1/productos` → 200 con 16 ids; `POST` → 401 (42501); advisor de seguridad sin hallazgos nuevos de `productos` (los 4 existentes son del cron preexistente que el usuario pidió dejar quieto).
+
+L5 (2026-12-04) — T3 completada, **antes que T2** porque `prerender = false` exige el adaptador. `@astrojs/node@11.1.14` + `adapter: node({ mode: 'standalone' })` con `output: 'static'` (modo híbrido). Build verde: 3 páginas pre-renderizadas + `dist/server/entry.mjs`; layout nuevo `dist/client` + `dist/server`. Dockerfile reescrito a etapa `node:22-alpine` (runtime lee `HOST=0.0.0.0` y `PORT=80`, copia `node_modules` y ejecuta el generador de `env.js` antes de `node dist/server/entry.mjs`); `docker/40-mkys-env.sh` apunta ahora a `/app/dist/client/env.js`. Raíz estática de los 5 tests → `dist/client`. Verificado con el adaptador: standalone lee `PORT`/`HOST` en runtime (Context7, fuente `standalone.ts`). Runner en serie: typecheck ✓, build ✓, **127/127**, **51/51**, **8/8**. Nota: el deploy funcional de `/api` recién opera cuando Dokploy corra la nueva imagen (no se pushea sin confirmación del usuario).

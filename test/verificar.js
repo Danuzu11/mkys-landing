@@ -36,7 +36,7 @@ for (const a of ARGUMENTOS) {
 }
 
 const ARG_URL = baseDeUrl(ARGUMENTOS);
-const SERVIDOR = path.join(ROOT, 'dist');
+const SERVIDOR = path.join(ROOT, 'dist', 'client');
 /* La tienda vive en /tienda/ desde la creación del home con vídeo:
    el build se prueba en esa ruta, no en la raíz. */
 const PAGINA = 'tienda/index.html';

@@ -19,7 +19,7 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@astrojs/node": "^11.1.14",
+    "@astrojs/node": "^11.1.15",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2"
   },
