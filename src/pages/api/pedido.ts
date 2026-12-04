@@ -1,0 +1,225 @@
+/* POST /api/pedido — la única puerta de entrada para guardar un pedido.
+
+   El navegador manda sólo la INTENCIÓN: uuid, datos de contacto, entrega,
+   renglones {id, modo, valor} y la foto. Los precios, el stock, el total,
+   el mensaje de WhatsApp y el link los calcula ESTE servidor contra la
+   tabla `productos`: editar el HTML no cambia lo que se guarda ni lo que
+   llega al chat. La escritura sigue pasando por RLS con la clave anon —
+   el servidor no es dueño de la base, sólo añade la validación que RLS
+   no puede hacer (que el total corresponda a los renglones). */
+import type { APIRoute } from 'astro';
+import type { Entrega, Item, Linea, Modo, Producto } from '../../lib/tipos';
+import { CONFIG } from '../../config';
+import { estadoMonto, itemsParaGuardar, totalDe } from '../../lib/pedido';
+import { armarMensaje } from '../../lib/whatsapp';
+import {
+  cfgServidor, ES_UUID_V4, ipDe, limitarPedido, type CfgServidor,
+} from '../../lib/api-servidor';
+
+export const prerender = false;
+
+/** La política del bucket sólo acepta estas extensiones; el tipo manda. */
+const EXT_POR_TIPO: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+};
+const MODOS: Modo[] = ['peso', 'monto', 'unidad'];
+const TOPE_ARCHIVO = 10 * 1024 * 1024; // 10 MB: la recodificación del cliente deja todo muy por debajo
+const ID_PRODUCTO = /^[a-z0-9]{1,20}$/;
+const TOPE_TEXTO = 500; // sanción de abuso, no de negocio: el formulario no limita
+
+const json = (estado: number, cuerpo: unknown) =>
+  Response.json(cuerpo, { status: estado });
+
+async function traerCatalogo(cfg: CfgServidor): Promise<Producto[] | null> {
+  try {
+    const r = await fetch(
+      `${cfg.url}/rest/v1/productos?select=id,nombre,cat,precio,unidad,stock&order=orden`,
+      { headers: { apikey: cfg.clave, Authorization: `Bearer ${cfg.clave}` } },
+    );
+    if (!r.ok) return null;
+    return (await r.json()) as Producto[];
+  } catch {
+    return null;
+  }
+}
+
+type Resultado = 'ok' | 'duplicado' | 'fallo';
+
+async function subirCaptura(
+  cfg: CfgServidor, id: string, ext: string, archivo: File,
+): Promise<Resultado> {
+  try {
+    const r = await fetch(`${cfg.url}/storage/v1/object/capturas-pago/${id}.${ext}`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.clave,
+        Authorization: `Bearer ${cfg.clave}`,
+        'Content-Type': archivo.type,
+      },
+      body: await archivo.arrayBuffer(),
+    });
+    if (r.ok) return 'ok';
+    const texto = await r.text();
+    /* El reintento reutiliza el mismo uuid y por tanto el mismo nombre:
+       si ya existe, la foto de este pedido ya está subida. */
+    if (r.status === 409 || /duplicate|already exists/i.test(texto)) return 'duplicado';
+    return 'fallo';
+  } catch {
+    return 'fallo';
+  }
+}
+
+async function insertarFila(cfg: CfgServidor, fila: Record<string, unknown>): Promise<Resultado> {
+  try {
+    const r = await fetch(`${cfg.url}/rest/v1/transacciones`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.clave,
+        Authorization: `Bearer ${cfg.clave}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(fila),
+    });
+    if (r.ok) return 'ok';
+    const texto = await r.text();
+    /* Clave duplicada = el reintento del mismo pedido: la fila ya existe
+       con este id y el link sigue siendo el bueno. */
+    if (r.status === 409 || /23505|duplicate|already exists/i.test(texto)) return 'duplicado';
+    return 'fallo';
+  } catch {
+    return 'fallo';
+  }
+}
+
+interface RenglonEntrada { id: string; l: Linea }
+
+function leerItems(crudo: unknown): RenglonEntrada[] | null {
+  if (!Array.isArray(crudo) || crudo.length < 1 || crudo.length > 50) return null;
+  const salida: RenglonEntrada[] = [];
+  for (const x of crudo) {
+    const r = x as { id?: unknown; modo?: unknown; valor?: unknown };
+    if (typeof r?.id !== 'string' || !ID_PRODUCTO.test(r.id)) return null;
+    if (typeof r.modo !== 'string' || !MODOS.includes(r.modo as Modo)) return null;
+    if (typeof r.valor !== 'number' || !isFinite(r.valor) || r.valor <= 0 || r.valor > 1e7) return null;
+    salida.push({ id: r.id, l: { modo: r.modo as Modo, valor: r.valor } });
+  }
+  return salida;
+}
+
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
+
+  /* El límite va primero: es la puerta anti-script y no cuesta nada. */
+  let socket: string | undefined;
+  try { socket = ctx.clientAddress; } catch { socket = undefined; }
+  const espera = limitarPedido(ipDe(request, socket));
+  if (espera > 0) {
+    return new Response(
+      JSON.stringify({ ok: false, motivo: 'limite' }),
+      { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(espera) } },
+    );
+  }
+
+  const cfg = cfgServidor();
+  if (!cfg) return json(500, { ok: false, motivo: 'sin-config' });
+
+  let fd: FormData;
+  try {
+    fd = await request.formData();
+  } catch {
+    return json(400, { ok: false, motivo: 'forma' });
+  }
+
+  const id = String(fd.get('id') ?? '');
+  const nombre = String(fd.get('nombre') ?? '').trim();
+  const direccion = String(fd.get('direccion') ?? '').trim();
+  const nota = String(fd.get('nota') ?? '').trim();
+  const entrega = String(fd.get('entrega') ?? '');
+  const captura = fd.get('captura');
+
+  if (!ES_UUID_V4.test(id)) return json(400, { ok: false, motivo: 'id' });
+  if (nombre.length < 2 || nombre.length > 120) return json(400, { ok: false, motivo: 'nombre' });
+  if (direccion.length > TOPE_TEXTO || nota.length > TOPE_TEXTO) return json(400, { ok: false, motivo: 'largos' });
+  if (entrega !== 'delivery' && entrega !== 'retiro') return json(400, { ok: false, motivo: 'entrega' });
+  /* Misma regla que el formulario: sin dirección no hay delivery. */
+  if (entrega === 'delivery' && !direccion) return json(400, { ok: false, motivo: 'direccion' });
+  if (!(captura instanceof File)) return json(400, { ok: false, motivo: 'captura' });
+  const ext = EXT_POR_TIPO[captura.type];
+  if (!ext) return json(400, { ok: false, motivo: 'tipo' });
+  if (captura.size <= 0 || captura.size > TOPE_ARCHIVO) return json(400, { ok: false, motivo: 'peso' });
+
+  let renglones: RenglonEntrada[] | null;
+  try {
+    renglones = leerItems(JSON.parse(String(fd.get('items') ?? '')));
+  } catch {
+    renglones = null;
+  }
+  if (!renglones) return json(400, { ok: false, motivo: 'items' });
+
+  /* La autoridad del precio: el catálogo se lee de la base, jamás de lo
+     que mande el cliente. Si un id no existe o no alcanza el stock, el
+     pedido no pasa — aunque el total que traiga diga otra cosa. */
+  const productos = await traerCatalogo(cfg);
+  if (!productos) return json(502, { ok: false, motivo: 'catalogo' });
+  const porId = new Map(productos.map((p) => [p.id, p]));
+
+  const items: Item[] = [];
+  for (const { id: pid, l } of renglones) {
+    const p = porId.get(pid);
+    if (!p) return json(400, { ok: false, motivo: 'producto' });
+    const estado = estadoMonto(p, l);
+    if (!estado.ok) return json(400, { ok: false, motivo: 'stock', msg: estado.msg });
+    items.push({ p, l });
+  }
+
+  const total = items.reduce((s, x) => s + totalDe(x.p, x.l), 0);
+  const tasa = CONFIG.tasaUsd;
+
+  /* Primero la foto, después la fila: una fila sin foto es una factura
+     rota, un objeto huérfano es ruido invisible (anon no puede ni verlo). */
+  const subida = await subirCaptura(cfg, id, ext, captura);
+  if (subida === 'fallo') return json(502, { ok: false, motivo: 'subida' });
+
+  const ruta = `capturas-pago/${id}.${ext}`;
+  const insert = await insertarFila(cfg, {
+    id,
+    nombre,
+    direccion: direccion || null,
+    nota: nota || null,
+    entrega,
+    items: itemsParaGuardar(items),
+    total_bs: total,
+    tasa_usd: tasa,
+    captura_path: ruta,
+    estado: 'pendiente',
+  });
+  if (insert === 'fallo') return json(502, { ok: false, motivo: 'insert' });
+
+  /* El mensaje se arma ACÁ con los números de ACÁ: el chat y la base
+     dicen lo mismo, y ninguno de los dos sale de un navegador manipulado. */
+  const origen = (request.headers.get('origin') || new URL(request.url).origin).replace(/\/+$/, '');
+  const link = `${origen}/factura/?i=${id}`;
+  const mensaje = armarMensaje(
+    { nombre, direccion, nota },
+    items,
+    total,
+    entrega as Entrega,
+    { usd: total / tasa, tasa },
+    link,
+  );
+
+  return json(200, {
+    ok: true,
+    id,
+    link,
+    mensaje,
+    totalBs: total,
+    tasaUsd: tasa,
+    items: itemsParaGuardar(items),
+  });
+};

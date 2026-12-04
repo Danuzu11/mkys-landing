@@ -84,6 +84,19 @@ export function itemsDe(carrito: Carrito, productos: Producto[]): Item[] {
 
 export const totalItems = (items: Item[]) => items.reduce((s, x) => s + totalDe(x.p, x.l), 0);
 
+/** Renglón como queda guardado en `transacciones.items` (jsonb).
+    Reutiliza los mismos helpers que el panel y el mensaje de WhatsApp. */
+export function itemsParaGuardar(items: Item[]) {
+  return items.map(({ p, l }) => ({
+    id: p.id,
+    nombre: p.nombre,
+    expresion: textoMonto(p, l),
+    precio: p.precio,
+    unidad: p.unidad,
+    total: totalDe(p, l),
+  }));
+}
+
 /** Migración del formato legado (número suelto) y de ids fuera del catálogo. */
 export function normalizarCarrito(carrito: Carrito, productos: Producto[]): Carrito {
   const salida: Carrito = {};

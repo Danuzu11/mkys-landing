@@ -1,7 +1,7 @@
 /* Factura online: identidad idempotente, captura lista para el bucket y
    guardado del pedido. Sin DOM salvo para recodificar la foto. */
 import type { Entrega, Item } from './tipos';
-import { textoMonto, totalDe } from './pedido';
+import { itemsParaGuardar } from './pedido';
 import { supabase } from './supabase';
 
 export const BUCKET = 'capturas-pago';
@@ -129,19 +129,6 @@ export async function prepararCaptura(archivo: File): Promise<{ blob: Blob; ext:
   const blob = await new Promise<Blob | null>(res => lienzo.toBlob(res, 'image/jpeg', 0.9));
   if (!blob) return { blob: archivo, ext };
   return { blob, ext: 'jpg' };
-}
-
-/** Renglón como queda guardado en `transacciones.items` (jsonb).
-    Reutiliza los mismos helpers que el panel y el mensaje de WhatsApp. */
-export function itemsParaGuardar(items: Item[]) {
-  return items.map(({ p, l }) => ({
-    id: p.id,
-    nombre: p.nombre,
-    expresion: textoMonto(p, l),
-    precio: p.precio,
-    unidad: p.unidad,
-    total: totalDe(p, l),
-  }));
 }
 
 export type MotivoFallo = 'sin-config' | 'subida' | 'insert' | 'tiempo' | 'error';
