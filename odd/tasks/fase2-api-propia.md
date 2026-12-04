@@ -1,0 +1,83 @@
+# Fase 2 — API propia: Supabase invisible al navegador y cálculo server-side
+
+Objetivo: mover todos los fetchs de Supabase detrás de endpoints de Astro (mismo dominio),
+calcular precios y stock en el servidor y eliminar las credenciales del navegador.
+Rama: `main` — commits por fase, sin push hasta confirmación del usuario (workflow de `factura-online`).
+Runner (en serie, PowerShell sin `&&`): `npm run typecheck` → `npm run build` → `npm test` → `npm run test:home` → `npm run test:coherencia`.
+
+## Specs
+
+### S1 — Ocultamiento total de la infraestructura
+Cita: "las reglas de los fecths infra y que usamos supabase debe quedar OCULTO o por lo menos para la mayroia del mundo"
+Cita: "entre mas oculto este todo mejor"
+- El navegador no realiza ninguna petición a `*.supabase.co`.
+- Ni la clave anon ni la URL de Supabase aparecen en el bundle ni en `env.js`.
+- Ninguna ruta `/rest/v1`, `/storage/v1`, `/functions/v1` se ve en la red del cliente.
+Checks: suite con mock de `/api`, grep sobre `dist/`, prueba de red manual.
+
+### S2 — El servidor es el dueño del precio
+Cita: "simulemos un backend que haga el caclulo sin tener peligro que me hagan la clasica de editar el html"
+- `POST /api/pedido` ignora cualquier precio o total enviado por el cliente.
+- Total, stock y mensaje de WhatsApp salen de la respuesta del servidor.
+Checks: test "precio manipulado no pasa" (RED → GREEN).
+
+### S3 — Tabla `productos` con el inventario ficticio
+Cita: "ya crea tablas y emepcemos a llenarlas"
+Cita: "el inventario es ficticio"
+- Tabla `productos`: `id text PK` (ids cortos del JSON: `c1`, `v1`… — **no uuid**), `nombre`, `cat`, `precio numeric ≥ 0`, `unidad`, `stock int ≥ 0`.
+- RLS habilitado + policy `SELECT TO anon` (catálogo público: los precios ya se muestran en la página).
+- Sin GRANT de escritura para `anon`/`authenticated`.
+- Seed = los **16** productos de `src/data/catalogo.json`.
+- Probes: anon lee 16 filas; anon no INSERT/UPDATE/DELETE/TRUNCATE; HTTP `GET /rest/v1/productos` → 200 con 16; `POST` → 4xx.
+Checks: probes SQL (rol) + HTTP con clave anon.
+
+### S4 — Variables de entorno: sólo las dos de siempre
+Cita: "dime si tengo que agregar el nombre del butcket al .env para traerme el bucket y que mas y como agregarlo"
+Respuesta incorporada al alcance:
+- El nombre del bucket **NO** va a `.env` (no es secreto; el bucket `capturas-pago` ya existe desde la Fase 1).
+- Sólo `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY`, ahora leídas **sólo por el servidor**.
+- `SUPABASE_SERVICE_KEY` **no** entra a Dokploy (la service role vive en los secretos de Supabase, la usa la Edge Function `factura`).
+- `env.js` queda fuera del flujo: `scripts/env.mjs`, `docker/40-mkys-env.sh` y su carga en `<head>`.
+Checks: grep de credenciales sobre `dist/` → cero; build verde.
+
+### S5 — Límite de tasa contra scripts
+Cita: "me hacen mil pedido insertandome un script"
+- Más de N `POST /api/pedido` por IP en la ventana → 429.
+- Límite en memoria (contenedor único), sin servicios nuevos.
+Checks: test de rate limit.
+
+### S6 — Sin complejidad de más; comportamiento existente conservado
+Cita: "ente mas seguridad sin complejiodad tengamos mejor"
+- Sin servicios nuevos ni secrets nuevos en Dokploy.
+- Se conservan: idempotencia en `localStorage`, guard de carrito vacío, alertas en modal `<dialog>`, envío por `wa.me` (nunca `navigator.share`), 404/410 en `/factura/`.
+Checks: suite adaptada al 100%.
+
+### S7 — Deploy híbrido
+Cita: "creemos el plan de la fase 2 completa para implementar y luego empezar a alinear todo"
+- `@astrojs/node` (`mode: 'standalone'`) con `output: 'static'` y `export const prerender = false` sólo en `/api`.
+- Las 3 páginas siguen pre-renderizadas en `dist/`.
+- Dockerfile: etapa final `node:22-alpine` con `CMD ["node", "dist/server/entry.mjs"]` (documentado en `Dockerfile:13-17`); fuera `docker/40-mkys-env.sh`.
+- Runner en serie verde al cierre.
+Checks: typecheck, build, test, test:home, test:coherencia.
+
+## Tasks
+
+- T1 (S3) — Migración `fase2_catalogo_productos`: tabla, grants, RLS, seed de 16 filas + probes — inline — completada
+- T2 (S2,S5) — Endpoints `src/pages/api/productos.ts`, `pedido.ts`, `factura.ts` con rate limit — inline — pendiente
+- T3 (S7) — Adaptador `@astrojs/node` + etapa final del Dockerfile — inline — pendiente
+- T4 (S1,S2) — Cliente sin `@supabase/supabase-js`: fetchs a `/api/*`, WhatsApp desde la respuesta — inline — pendiente
+- T5 (S4) — Eliminar `env.js` del flujo (`scripts/env.mjs`, `40-mkys-env.sh`, `<head>`) — inline — pendiente
+- T6 (S1,S2,S5) — Pruebas: adaptar suite + precio manipulado + rate limit + foto inválida — inline — pendiente
+- T7 (S4,S7) — Docs (`DEPLOY.md`, `DESIGN.md`, `PRODUCT.md`) y cierre — inline — pendiente
+
+Ruta declarada: **todas inline** — cadena secuencial con contrato compartido (T4 consume el contrato de T2; T6 depende de T2); sin unidades independientes que justifiquen un writer paralelo. Disparador de writer no se activa (no hay paralelismo ni backstop de contexto).
+
+## Log
+
+L1 (2026-12-04) — Solicitud original: "perfecto ente mas seguridad sin complejiodad tengamos mejor, creemos el plan de la fase 2 completa para implementar y luego empezar a alinear todo, como tienes el MCP de supabase ya crea tablas y emepcemos a llenarlas y dime si tengo que agregar el nombre del butcket al .env para traerme el bucket y que mas y como agregarlo — solo con esto por ahora el inventario es ficticio PERO simulemos un backend que haga el caclulo sin tener peligro que me hagan la clasica de editar el html"
+
+L2 (2026-12-04) — Aprobación del plan completo: "hermoso vamos a ello"
+
+L3 (2026-12-04) — Decisiones del plan: API propia en endpoints Astro + `@astrojs/node` híbrido; el servidor usa la clave anon (RLS queda como segunda puerta); la Edge Function `factura` se llama desde el servidor (service role fuera de Dokploy); rate limit por IP en memoria; el nombre del bucket NO va a `.env`; seed desde `src/data/catalogo.json` (16 productos, ids de texto corto → PK `text`, no uuid).
+
+L4 (2026-12-04) — T1 completada. RED observado (`tabla_existe: false`); migración `fase2_catalogo_productos` aplicada vía MCP (`success: true`): tabla `productos` + RLS + policy `catalogo_publico_select` + grants de sólo lectura + seed de 16 filas + `notify pgrst`. Probes GREEN: `anon` lee 16 filas; `anon` insert → 42501; privilegios select=true / insert=update=delete=truncate=false; `GET /rest/v1/productos` → 200 con 16 ids; `POST` → 401 (42501); advisor de seguridad sin hallazgos nuevos de `productos` (los 4 existentes son del cron preexistente que el usuario pidió dejar quieto).
