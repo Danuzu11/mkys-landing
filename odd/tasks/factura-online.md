@@ -46,6 +46,20 @@ Cita: "las RLS debemos configurarlas de una para que no puedan acceder a nuestro
 Cita: "luego creamos un dashboard para cambiar los status por ahora dejemoslo asi hago los cambios manuales yo"
 Cita: "estos tickets de compra luego se alinearan con las ventas que se hace del negocio pero por ahora manejemosla aparte"
 - Sin dashboard en esta feature. Se documenta el SQL manual para mover `estado`.
+- SQL manual (SQL Editor de Supabase, rol `postgres`):
+
+  ```sql
+  -- ver los pedidos
+  select id, created_at, nombre, entrega, total_bs, estado
+    from public.transacciones
+   order by created_at desc limit 50;
+
+  -- mover el estado (en 'entregado' o 'rechazado' el link deja de responder)
+  update public.transacciones
+     set estado = 'en_proceso'   -- 'listo' | 'entregado' | 'rechazado'
+   where id = '<uuid de la factura>';
+  ```
+- Estados: `pendiente → en_proceso → listo → entregado`, más `rechazado`.
 
 ### S7 — `.env` y buckets
 Cita: "NO ME TOQUE EL .ENV crealo pero sera la unica ves que lo puedas ver"
@@ -97,3 +111,14 @@ L11 (2026-12-03): T6 y T7 — runner completo: `typecheck` OK, `build` OK (3 pá
 L12 (2026-12-03): commits — `be98e5e` (T2 entorno), `f671dda` (T3+T4+T5+T6, **984 líneas: excede el presupuesto de ~400**; razón — `test/verificar.js` es una sola suite secuencial que no se puede partir sin dejar un commit en rojo, y separar pruebas del código que verifican rompe la regla de "tests con su código"), `f6a2c22` (T7 docs). Sin push: decisión del usuario. **Sigue sin haber `.env` ni variables en Dokploy — es lo único que falta para que esto funcione en producción.**
 
 L13 (2026-12-03): hueco encontrado antes del verificador y corregido con RED→GREEN. El reintento de un envío reutiliza el mismo `id`, así que PostgREST contesta **409 clave duplicada**; `guardar()` lo trataba como fallo y el segundo intento mandaba el WhatsApp **sin link** aunque la factura existiera. Corregido: `esDuplicado()` reconoce `code === '23505'` y el `insert` duplicado se toma como éxito (la fila ya existe con ese id = mismo carrito y misma foto). El test ahora hace que el mock devuelva 409 de verdad en el reintento y añade la comprobación `duplicados === 1`. Verificado: sin el fix **RED** (falla esperando `.aviso-factura`), con el fix **GREEN 125/125**, más `typecheck` OK, `build` OK, `51/51` y `8/8`.
+
+L14 (2026-12-04): verificación independiente (`gentle-ai-verify`, baseline `a8a66e6`). Veredictos: S2/S3/S4/S5/S8 **CUMPLE** — el riesgo declarado (ítem 2, RLS sobre fotos de pago y datos de clientes) **no se pudo refutar**: probes de rol en transacción revertida, `pg_policies` sólo con las2 policies de INSERT, endpoints de list/get/sign devolviendo vacío o404, una sola Edge Function, `service_role` sólo en `Deno.env.get`, cero secretos en el repo o en `dist/`. S1/S6/S7 **NO CUMPLE**. Corregido:
+
+- **S1 (blocker real)**: la identidad vivía en una variable de módulo, así que dos pestañas del mismo carrito generaban dos uuid — el probe `probe-dos-pestanas.js` daba **2 objetos** y un WhatsApp con `Total: Bs. 0` sin link. Ahora la identidad vive en `localStorage` (`myks-factura`, compartida entre pestañas), se borra al enviar, y `alEnviar` se niega a mandar un pedido con el carrito vacío (el `storage event` vacía el carrito de la otra pestaña mientras la modal está abierta). Probe relanzado: **`filas_totales: 1`, `objetos_totales: 1`**, la segunda pestaña no manda nada.
+- **Advisory convertido en fix**: `guardarPedido` ya no puede lanzar — un fallo del `import()` diferido habría cortado el `try` y el pedido no salía por WhatsApp.
+- **S6**: el SQL manual para mover `estado` quedó documentado en la propia spec.
+- **S7**: `.env` y `.env.example` **no los pude crear** — el runtime bloquea escribir `.env*` (`permission.rejected`) y no se saltó el bloqueo. Queda como paso manual del usuario; `DEPLOY.md` documenta ahora las dos variables, avisa que `SUPABASE_SERVICE_KEY` **no** hace falta en Dokploy, y corrige la sección "Fase 2 con API propia" que ya no aplica.
+
+Advisories aceptados sin cambio: la URL firmada (600 s) sigue descargando la foto hasta10 min después de cerrar el link; `anon` puede subir objetos con nombre uuid arbitrario (riesgo de spam de disco — misma clase que poder crear pedidos sin registro, resoluble cuando haya autenticación o límite de tasa); el 410 en vivo no lo re-ejecutó el verificador porque exige una fila persistente, pero sí quedó probado en L9; y `test:home` en paralelo con `build` da falso negativo (correr en serie).
+
+Verificación final: `typecheck` OK, `build` OK (3 páginas), **127/127**, **51/51**, **8/8**, detector de Impeccable **0 hallazgos**.

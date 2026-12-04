@@ -114,6 +114,15 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
      así que el aviso posterior manda a adjuntarla en el chat. */
   const alEnviar = async () => {
     if (!captura || enviando) return;
+    /* El carrito se sincroniza entre pestañas (storage event): si otra pestaña
+       lo vació mientras esta modal estaba abierta, no se manda un pedido en
+       cero — el insert lo rechazaría el CHECK y el WhatsApp saldría roto. */
+    if (!items.length) {
+      mostrarAviso('Tu pedido está vacío. Agrega algo desde la lista de precios.', {
+        titulo: 'Tu pedido está vacío',
+      });
+      return;
+    }
     setEnviando(true);
     try {
       const id = idDeFactura(items, captura);

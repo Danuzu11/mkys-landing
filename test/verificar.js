@@ -482,6 +482,12 @@ const server = http.createServer((req, res) => {
   check('el id de la factura es un uuid v4',
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(String(idFactura)),
     String(idFactura));
+  /* La identidad vive en localStorage: así una segunda pestaña con el mismo
+     carrito reutiliza el mismo id en vez de crear una segunda factura. */
+  const identidad = await page.evaluate(() => localStorage.getItem('myks-factura'));
+  check('la identidad de la factura queda en localStorage (compartida entre pestañas)',
+    !!identidad && JSON.parse(String(identidad)).id === idFactura,
+    String(identidad).slice(0, 140));
 
   /* Escape cierra sólo el aviso; la modal de pago queda. */
   await page.keyboard.press('Escape');
@@ -552,6 +558,8 @@ const server = http.createServer((req, res) => {
       const crudo = localStorage.getItem('myks-carrito');
       return !crudo || JSON.stringify(JSON.parse(crudo)) === '{}';
     }), await page.evaluate(() => localStorage.getItem('myks-carrito') || 'sin clave'));
+  check('al enviar se borra también la identidad de la factura',
+    (await page.evaluate(() => localStorage.getItem('myks-factura'))) === null);
   check('al enviar se borran los datos del formulario',
     await page.evaluate(() =>
       document.getElementById('campoNombre').value === ''

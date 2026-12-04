@@ -22,8 +22,34 @@ function uuid(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
-let id: string | null = null;
-let firma: string | null = null;
+/* Identidad de la factura guardada en localStorage: una sola por combinación
+   carrito + captura, compartida entre pestañas. Si viviera en una variable de
+   módulo, dos pestañas del mismo carrito generarían dos uuid y saldrían dos
+   facturas para un mismo pedido. */
+const CLAVE_IDENTIDAD = 'myks-factura';
+
+let memoria: { firma: string; id: string } | null = null;
+
+function leerIdentidad(): { firma: string; id: string } | null {
+  try {
+    const crudo = localStorage.getItem(CLAVE_IDENTIDAD);
+    if (!crudo) return null;
+    const x = JSON.parse(crudo) as { firma?: unknown; id?: unknown };
+    return typeof x.firma === 'string' && typeof x.id === 'string'
+      ? { firma: x.firma, id: x.id }
+      : null;
+  } catch {
+    /* Sin localStorage (modo privado, sin permisos): nos quedamos en memoria. */
+    return memoria;
+  }
+}
+
+function guardarIdentidad(firma: string, id: string): void {
+  memoria = { firma, id };
+  try {
+    localStorage.setItem(CLAVE_IDENTIDAD, JSON.stringify({ firma, id }));
+  } catch { /* modo privado: vale la copia en memoria */ }
+}
 
 /** Identidad de la factura: uno sólo por combinación carrito + captura.
     Un reintento con el mismo carrito y la misma foto reutiliza el id, así que
@@ -35,18 +61,20 @@ export function idDeFactura(
   carrito: unknown,
   captura: { name: string; size: number },
 ): string {
-  const siguiente = `${JSON.stringify(carrito)}|${captura.name}|${captura.size}`;
-  if (!id || firma !== siguiente) {
-    id = uuid();
-    firma = siguiente;
-  }
-  return id;
+  const firma = `${JSON.stringify(carrito)}|${captura.name}|${captura.size}`;
+  const guardada = leerIdentidad();
+  if (guardada && guardada.firma === firma) return guardada.id;
+  const nueva = uuid();
+  guardarIdentidad(firma, nueva);
+  return nueva;
 }
 
 /** Se llama cuando el pedido ya salió: el próximo empieza con id nuevo. */
 export function olvidarFactura(): void {
-  id = null;
-  firma = null;
+  memoria = null;
+  try {
+    localStorage.removeItem(CLAVE_IDENTIDAD);
+  } catch { /* modo privado: basta con la copia en memoria */ }
 }
 
 export function urlDeFactura(origen: string, idFactura: string): string {
@@ -116,7 +144,7 @@ export function itemsParaGuardar(items: Item[]) {
   }));
 }
 
-export type MotivoFallo = 'sin-config' | 'subida' | 'insert' | 'tiempo';
+export type MotivoFallo = 'sin-config' | 'subida' | 'insert' | 'tiempo' | 'error';
 export type ResultadoGuardado = { ok: true; ruta: string } | { ok: false; motivo: MotivoFallo };
 
 export interface PedidoAGuardar {
@@ -184,8 +212,13 @@ async function conTope<T>(p: Promise<T>, ms: number, alVencer: T): Promise<T> {
   }
 }
 
-/** Guarda la factura con un tope: el pedido no puede quedar sin salir por
-    una red lenta — si se pasa del tope, se manda sólo por WhatsApp. */
-export function guardarPedido(p: PedidoAGuardar): Promise<ResultadoGuardado> {
-  return conTope(guardar(p), 15_000, { ok: false, motivo: 'tiempo' });
+/** Guarda la factura con un tope y sin poder lanzar: el pedido no puede
+    quedar sin salir por una red lenta, un fallo de red o una importación
+    diferida que falle — si algo se rompe, se manda sólo por WhatsApp. */
+export async function guardarPedido(p: PedidoAGuardar): Promise<ResultadoGuardado> {
+  try {
+    return await conTope(guardar(p), 15_000, { ok: false, motivo: 'tiempo' });
+  } catch {
+    return { ok: false, motivo: 'error' };
+  }
 }
