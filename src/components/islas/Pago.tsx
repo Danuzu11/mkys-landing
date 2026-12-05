@@ -19,6 +19,13 @@ interface Props {
 
 const fmtTasa = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 2 });
 
+/* Lo que se ve en la ventana recién abierta mientras el servidor responde:
+   feedback inmediato en lugar de una pestaña en blanco. */
+const PLACEHOLDER_PEDIDO = `<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Bodegón MYKS</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#EAF6EF;color:#1A1815;font-family:system-ui,sans-serif;text-align:center;padding:24px">
+<p style="font-size:1.125rem;margin:0">Preparando tu pedido…</p></body></html>`;
+
 /* Modal de pago: total en Bs. y dólares, medios de pago y la captura
    obligatoria. Sin archivo no se envía — el cobro no se puede evadir. */
 export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado }: Props) {
@@ -105,10 +112,16 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
      escritorio y la app en el celular. No hay hoja de compartir del
      sistema — el mensaje siempre termina en nuestro chat.
 
-     Antes de abrirlo se envía a /api/pedido (foto + intención), que es lo
-     que permite mandarle al cliente el link con los números del servidor.
-     Si eso falla o se pasa del tope, el pedido sale igual con el mensaje
-     local y sin link: WhatsApp es el canal, la factura es un extra.
+     Antes de esperar al servidor se abre la ventana de WhatsApp
+     SINCRÓNICAMENTE, dentro del gesto del clic: el navegador sólo
+     permite window.open mientras la activación del usuario vive
+     (~5 s) y guardar el pedido puede tardar más (reencode + subida).
+     Tras la respuesta sólo se navega esa ventana ya abierta — mover
+     la ubicación de una ventana propia nunca está bloqueado.
+
+     Si la ventana no se abre o se cierra durante la espera, el aviso
+     trae un enlace clicable a wa.me: un clic en un enlace jamás se
+     bloquea. El pedido ya quedó guardado en cualquiera de los caminos.
 
      La captura no viaja en el enlace (`wa.me?text=` no admite adjuntos),
      así que el aviso posterior manda a adjuntarla en el chat. */
@@ -124,6 +137,23 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
       return;
     }
     setEnviando(true);
+
+    /* Ventana YA, dentro del gesto: cualquier await de aquí en adelante
+       la dejaría bloqueada por el popup blocker. */
+    let w: Window | null = null;
+    try {
+      w = window.open('about:blank', '_blank');
+    } catch {
+      w = null;
+    }
+    if (w) {
+      try {
+        w.document.write(PLACEHOLDER_PEDIDO);
+        w.document.close();
+      } catch { /* el navegador no deja escribir: queda en blanco, no rompe */ }
+      try { w.opener = null; } catch { /* noop */ }
+    }
+
     try {
       const id = idDeFactura(items, captura);
       const guardado = await guardarPedido({
@@ -144,22 +174,31 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
       const texto = guardado.ok
         ? guardado.mensaje
         : armarMensaje(datos, items, total, entrega, { usd, tasa });
+      const url = linkWhatsApp(texto);
 
-      let w: Window | null = null;
-      try {
-        w = window.open(linkWhatsApp(texto), '_blank');
-      } catch {
-        w = null;
+      /* Sólo se navega la ventana abierta; si el usuario la cerró mientras
+         esperábamos, queda el enlace del aviso. */
+      let navego = false;
+      if (w && !w.closed) {
+        try {
+          w.location.href = url;
+          navego = true;
+        } catch {
+          navego = false;
+        }
       }
-      if (!w) {
+      if (navego) {
+        onEnviado(link || null);
+      } else {
         mostrarAviso(
-          'Revisa que no estén bloqueadas las ventanas emergentes del navegador e inténtalo de nuevo.',
-          { titulo: 'No se pudo abrir WhatsApp' },
+          'Revisa que no estén bloqueadas las ventanas emergentes del navegador. '
+          + 'Si no se abre sola, usa el botón de abajo: tu pedido ya está escrito.',
+          {
+            titulo: 'No se pudo abrir WhatsApp',
+            enlace: { href: url, etiqueta: 'Abrir WhatsApp' },
+          },
         );
-        return;
       }
-      try { w.opener = null; } catch { /* noop */ }
-      onEnviado(link || null);
     } finally {
       setEnviando(false);
     }

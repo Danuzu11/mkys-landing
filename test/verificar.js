@@ -85,8 +85,39 @@ const server = http.createServer((req, res) => {
   await page.addInitScript(() => {
     window.__whats = [];
     window.__compartidos = [];
-    /* Camino de escritorio (wa.me) simulado: window.open captura la URL. */
-    window.open = (u) => { window.__whats.push(String(u)); return {}; };
+    window.__orden = [];
+    window.__placeholder = false;
+    /* Camino de escritorio (wa.me): la ventana se abre en el gesto con
+       about:blank y DESPUÉS se navega con w.location.href (S1). El stub
+       registra la navegación final —lo que el usuario vería— y el orden
+       open→api, que es la prueba de que el open va antes de cualquier await. */
+    window.open = (u) => {
+      const url = String(u ?? '');
+      window.__orden.push('open');
+      const w = {
+        closed: false,
+        opener: null,
+        document: {
+          write() { window.__placeholder = true; },
+          close() {},
+        },
+        location: {},
+      };
+      Object.defineProperty(w.location, 'href', {
+        get: () => '',
+        set: (v) => { window.__whats.push(String(v)); window.__orden.push('navega'); },
+      });
+      /* Compat defensivo: si algo aún abre la ventana con la URL directa,
+         el registro no se pierde. */
+      if (url && url !== 'about:blank') window.__whats.push(url);
+      return w;
+    };
+    /* Marca el inicio del guardado en la misma pila de órdenes. */
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = (u, ...args) => {
+      if (String(u).includes('/api/pedido')) window.__orden.push('api');
+      return fetchOriginal(u, ...args);
+    };
     /* Camino del celular (share con archivo) simulado de forma determinista:
        __shareModo='fail' fuerza el respaldo a wa.me. */
     window.__shareModo = 'ok';
@@ -522,7 +553,8 @@ const server = http.createServer((req, res) => {
     document.getElementById('panelPedido').hasAttribute('inert')));
 
   /* Intento 1 con la ventana emergente bloqueada: la alerta sale como modal
-     y, aunque no se pueda abrir WhatsApp, el pedido ya quedó registrado. */
+     con un enlace directo a wa.me, y aunque no se pueda abrir la ventana,
+     el pedido ya quedó registrado. */
   subidas.length = 0;
   inserts.length = 0;
   pedidos.length = 0;
@@ -538,6 +570,12 @@ const server = http.createServer((req, res) => {
   check('la alerta nombra el problema y la salida',
     /No se pudo abrir WhatsApp/.test(errTxt) && /ventanas emergentes/.test(errTxt),
     errTxt.replace(/\n/g, ' | '));
+  /* S1: si la ventana queda bloqueada, el aviso ofrece un enlace clicable
+     — un clic en un enlace jamás lo bloquea el navegador. */
+  const enlaceBloqueo = await page.locator('dialog.aviso-modal .aviso-factura').getAttribute('href');
+  check('el aviso de bloqueo ofrece un enlace directo a WhatsApp',
+    !!enlaceBloqueo && enlaceBloqueo.includes('wa.me/584247146194'),
+    String(enlaceBloqueo));
   check('con el envío fallido el carrito sigue intacto',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
@@ -596,6 +634,8 @@ const server = http.createServer((req, res) => {
     window.open = window.__openOk;
     window.__whats = [];
     window.__compartidos = [];
+    window.__orden = [];
+    window.__placeholder = false;
   });
   /* Reintento con el mismo carrito y la misma foto: la identidad no cambia. */
   subidas.length = 0;
@@ -605,6 +645,15 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(300);
   const whats = await page.evaluate(() => window.__whats);
   const share = await page.evaluate(() => window.__compartidos);
+  /* S1: la ventana se abre en el gesto — ANTES de que el fetch a la API
+     empiece. Sin este orden, el popup blocker la mata tras el await. */
+  const orden = await page.evaluate(() => window.__orden);
+  check('la ventana se abre en el gesto, ANTES de llamar a la API',
+    orden.indexOf('open') !== -1 && orden.indexOf('api') !== -1
+    && orden.indexOf('open') < orden.indexOf('api'),
+    JSON.stringify(orden));
+  check('la ventana abierta muestra el placeholder mientras espera',
+    await page.evaluate(() => window.__placeholder === true));
   check('el reintento reutiliza la misma captura (idempotencia)',
     subidas.length === 1 && subidas[0] === `/storage/v1/object/capturas-pago/${idFactura}.png`,
     JSON.stringify(subidas));
