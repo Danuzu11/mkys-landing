@@ -141,14 +141,14 @@ const server = http.createServer((req, res) => {
     if (l.modo === 'peso') return `• ${fmtKg(l.valor)} kg de ${p.nombre} — ${t}`;
     return `• ${l.valor} × ${p.nombre} — ${t}`;
   };
-  const armarMensaje = (d, items, total, entrega, factura) => {
+  const armarMensaje = (d, items, total, entrega, pago, factura) => {
     const partes = [
       '*Bodegón MYKS — Pedido*',
       '',
       ...items.map(({ p, l }) => lineaTexto(p, l)),
       '',
       `*Total: ${money(total)}*`,
-      `Equivalente: US$ ${usdFmt.format(total / TASA)} (tasa ${TASA} Bs./US$)`,
+      `Equivalente: US$ ${usdFmt.format(pago.usd)} (tasa ${pago.tasa} Bs./US$)`,
       'Medios de pago: Cuenta 500000 · Banco Provincial · Pago móvil 0412558995',
       'Captura de pago: la adjunto en este chat.',
       '',
@@ -209,7 +209,10 @@ const server = http.createServer((req, res) => {
       inserts.push(fila);
 
       const link = `${u.origin}/factura/?i=${id}`;
-      const mensaje = armarMensaje({ nombre, direccion, nota }, renglones, total, entrega, link);
+      const mensaje = armarMensaje(
+        { nombre, direccion, nota }, renglones, total, entrega,
+        { usd: total / TASA, tasa: TASA }, link,
+      );
       respuestas.push({ id, ok: true });
       return r.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ ok: true, id, link, mensaje, totalBs: total, tasaUsd: TASA,

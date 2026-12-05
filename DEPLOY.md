@@ -91,8 +91,8 @@ funciona pero sin factura.
 
 ```bash
 npm run typecheck       # sin errores
-npm test                # 130/130 — tienda, pago, factura y envío
-npm run test:api        # 10/10  — contrato del servidor (hermético)
+npm test                # 135/135 — tienda, pago, factura y envío
+npm run test:api        # 25/25  — contrato del servidor (hermético)
 npm run test:home       # 51/51  — portada con vídeo
 npm run test:coherencia # 8/8    — coherencia del carrito
 ```

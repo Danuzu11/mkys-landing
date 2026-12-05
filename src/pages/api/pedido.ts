@@ -13,8 +13,8 @@ import { CONFIG } from '../../config';
 import { esFlexible, fmtKg, itemsParaGuardar, kilosDe, totalDe } from '../../lib/pedido';
 import { armarMensaje } from '../../lib/whatsapp';
 import {
-  cfgServidor, encabezados, ES_UUID_V4, fetchConTope, limiteDeRecurso,
-  traerCatalogo, type CfgServidor,
+  bloquearCuerpo, bloquearEntrada, cfgServidor, encabezados, ES_UUID_V4,
+  fetchConTope, traerCatalogo, type CfgServidor,
 } from '../../lib/api-servidor';
 
 export const prerender = false;
@@ -107,38 +107,21 @@ function leerItems(crudo: unknown): RenglonEntrada[] | null {
 export const POST: APIRoute = async (ctx) => {
   const { request } = ctx;
 
-  /* El límite va primero: es la puerta anti-script y no cuesta nada. */
-  let socket: string | undefined;
-  try { socket = ctx.clientAddress; } catch { socket = undefined; }
-  const bloqueado = limiteDeRecurso('pedido', request, socket, TOPE_PEDIDOS);
-  if (bloqueado) return bloqueado;
+  /* Primero el origen, después el límite: un Origin distinto (incluido
+     `null` de un iframe sandbox) ni gasta presupuesto, y la respuesta es
+     la misma que en /api/factura — el preludio vive en un helper. */
+  const rechazo = bloquearEntrada('pedido', ctx, TOPE_PEDIDOS);
+  if (rechazo) return rechazo;
 
   const cfg = cfgServidor();
   if (!cfg) return json(500, { ok: false, motivo: 'sin-config' });
 
-  /* Origen: el POST sólo se acepta desde este sitio — o sin cabecera, que
-     es un cliente script que paga con su propia IP. Un Origin distinto
-     (incluido `null` de un iframe sandbox) ni gasta presupuesto
-     (hallazgo R1-CROSS-ORIGIN-ORDER-POST). */
-  const origen = request.headers.get('origin');
-  const host = request.headers.get('host');
-  if (origen) {
-    let coincide = false;
-    try { coincide = new URL(origen).host === host; } catch { coincide = false; }
-    if (!coincide) return json(403, { ok: false, motivo: 'origen' });
-  }
-
-  /* Tope de cuerpo ANTES de parsearlo: se EXIGE Content-Length — sin
-     cabecera (body chunked) o con valor no numérico no se parsea nada,
-     así request.formData() jamás bufferiza bytes arbitrarios en el único
-     proceso que sirve el sitio (CRITICAL R4-BODY-CHUNKED / R1-PEDIDO-
-     CHUNKED-BYPASS: mirar sólo el número dejaba colarse lo chunked). */
-  const crudo = request.headers.get('content-length');
-  if (crudo === null) return json(411, { ok: false, motivo: 'largo' });
-  const largo = Number(crudo);
-  if (!Number.isFinite(largo) || largo > TOPE_CUERPO) {
-    return json(413, { ok: false, motivo: 'peso' });
-  }
+  /* Tope de cuerpo ANTES de parsearlo (CRITICAL R4-BODY-CHUNKED): se
+     exige Content-Length y se respeta el tope, así request.formData()
+     jamás bufferiza bytes arbitrarios en el único proceso que sirve el
+     sitio — el body chunked se quedaba fuera con la guarda vieja. */
+  const cuerpo = bloquearCuerpo(request, TOPE_CUERPO);
+  if (cuerpo) return cuerpo;
 
   let fd: FormData;
   try {
@@ -194,6 +177,9 @@ export const POST: APIRoute = async (ctx) => {
     else grupos.set(pid, { p, lineas: [l] });
   }
   for (const { p, lineas } of grupos.values()) {
+    /* 1e-9: tolerancia de coma flotante — kilosDe divide valor/precio en
+       modo monto, y sin ella un redondeo microscópico rechazaría un
+       pedido que sí alcanza. */
     const exigido = lineas.reduce((s, l) => s + kilosDe(p, l), 0);
     if (exigido > p.stock + 1e-9) {
       const disp = esFlexible(p) ? `${fmtKg(p.stock)} kg` : `${p.stock} unidades`;
@@ -230,7 +216,9 @@ export const POST: APIRoute = async (ctx) => {
      El origen del link es el que pasó el filtro de arriba (o la URL de la
      petición si no venía cabecera): un script ya no inyecta un dominio
      ajeno en el link (hallazgo R1-ORIGIN-DERIVED-LINK). */
-  const origenLink = (origen || new URL(request.url).origin).replace(/\/+$/, '');
+  /* El header ya pasó el filtro de arriba (o no venía): nunca un origen
+     ajeno puede terminar en el link (hallazgo R1-ORIGIN-DERIVED-LINK). */
+  const origenLink = (request.headers.get('origin') || new URL(request.url).origin).replace(/\/+$/, '');
   const link = `${origenLink}/factura/?i=${id}`;
   const mensaje = armarMensaje(
     { nombre, direccion, nota },

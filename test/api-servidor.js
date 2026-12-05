@@ -85,6 +85,38 @@ function pedido(url, campos, archivo, xff) {
 }
 
 async function main() {
+  /* Guardia de frescura: si src/ es más nuevo que el build, este test
+     estaría mintiendo contra un dist viejo (hallazgo R3-STALE-DIST). */
+  {
+    const entrada = path.join(RAIZ, 'dist', 'server', 'entry.mjs');
+    if (!fs.existsSync(entrada)) {
+      console.error('ERROR: no hay build. Ejecuta antes: npm run build');
+      process.exit(2);
+    }
+    const build = fs.statSync(entrada).mtimeMs;
+    let masNuevo = 0;
+    let quien = '';
+    const caminar = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) { caminar(p); continue; }
+        if (!/\.(ts|tsx|astro|mjs)$/.test(e.name)) continue;
+        const t = fs.statSync(p).mtimeMs;
+        if (t > masNuevo) { masNuevo = t; quien = p; }
+      }
+    };
+    caminar(path.join(RAIZ, 'src'));
+    const cfgMjs = fs.statSync(path.join(RAIZ, 'astro.config.mjs')).mtimeMs;
+    if (cfgMjs > masNuevo) { masNuevo = cfgMjs; quien = 'astro.config.mjs'; }
+    check('el build es más nuevo que src/ (sin dist viejo)',
+      masNuevo <= build,
+      masNuevo <= build ? 'entry.mjs vigente' : `desactualizado: ${path.relative(RAIZ, quien)}`);
+    if (masNuevo > build) {
+      console.error('Corre "npm run build" antes de test:api.');
+      process.exit(1);
+    }
+  }
+
   const mock = mockSupabase();
   await new Promise((r) => mock.servidor.listen(0, '127.0.0.1', r));
   const mockUrl = `http://127.0.0.1:${mock.servidor.address().port}`;
@@ -393,6 +425,77 @@ async function main() {
       } finally {
         sinCfg.kill();
       }
+    }
+
+    /* 11. Un Origin ajeno NO gasta presupuesto: el filtro va antes del
+          límite (hallazgos R1-CROSS-ORIGIN-SPENDS-BUDGET / R3-ORIGIN-
+          BUDGET / R4-RATE-BEFORE-ORIGIN). */
+    {
+      for (let i = 0; i < 11; i++) {
+        await fetch(`${api}/pedido`, {
+          method: 'POST',
+          headers: { Origin: 'https://evil.example', 'X-Forwarded-For': '71.0.0.1' },
+          body: '',
+        });
+      }
+      const sano = await fetch(`${api}/pedido`, {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': '71.0.0.1' },
+        body: '',
+      });
+      check('11 cross-origin NO gastan presupuesto (la 12ª sin Origin sigue sana)',
+        sano.status === 400, `status=${sano.status}`);
+    }
+
+    /* 12. Límite de /api/factura (60/min, documentado) y su guarda de
+          cuerpo — antes sin ninguna aserción (R3-FACTURA-LIMIT-UNTESTED). */
+    {
+      const estados = [];
+      for (let i = 0; i < 60; i++) {
+        const r = await fetch(`${api}/factura`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '72.0.0.1' },
+          body: JSON.stringify({ id: '11111111-2222-4333-8444-555555555555' }),
+        });
+        estados.push(r.status);
+      }
+      const once = await fetch(`${api}/factura`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '72.0.0.1' },
+        body: JSON.stringify({ id: '11111111-2222-4333-8444-555555555555' }),
+      });
+      const sinCL = await new Promise((resolver) => {
+        const req = http.request({
+          host: '127.0.0.1', port: puerto, method: 'POST', path: '/api/factura',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '72.0.0.2' },
+        }, (res) => {
+          res.resume();
+          res.on('end', () => resolver(res.statusCode));
+        });
+        req.on('error', () => resolver(0));
+        req.write('{"id":"x"}');
+        req.end();
+      });
+      check('factura: las primeras 60 pasan el límite',
+        estados.length === 60 && estados.every((s) => s !== 429), estados.join(','));
+      check('factura: la 61ª -> 429',
+        once.status === 429, `status=${once.status}`);
+      check('factura sin Content-Length -> 411 antes de parsear',
+        sinCL === 411, `status=${sinCL}`);
+    }
+
+    /* 13. Divergencia JSON↔DB: el id que el navegador conoce pero la
+          tabla no -> 400 motivo producto (R3-CATALOG-DIVERGENCE). */
+    {
+      const r = await pedido(`${api}/pedido`, {
+        id: '9d8e7f60-1a2b-4c3d-8e4f-5a6b7c8d9e0f',
+        nombre: 'Prueba T10', entrega: 'retiro',
+        items: JSON.stringify([{ id: 'zzz', modo: 'peso', valor: 1 }]),
+      }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '73.0.0.1');
+      const b = await r.json();
+      check('id que la base no conoce -> 400 motivo producto',
+        r.status === 400 && b.motivo === 'producto',
+        `status=${r.status} motivo=${b.motivo}`);
     }
   } finally {
     servidor.kill();

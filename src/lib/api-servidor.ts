@@ -11,10 +11,22 @@ export interface CfgServidor {
 /** Credenciales leídas en runtime: manda el proceso Node (Dokploy); en
     desarrollo, Vite entrega el `.env` por `import.meta.env`. Las dos vías
     son de servidor — el navegador no recibe ninguna. */
+let yaAvisoSinConfig = false;
+
 export function cfgServidor(): CfgServidor | null {
   const url = process.env.PUBLIC_SUPABASE_URL ?? import.meta.env.PUBLIC_SUPABASE_URL;
   const clave = process.env.PUBLIC_SUPABASE_ANON_KEY ?? import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !clave) return null;
+  if (!url || !clave) {
+    /* Éste es el estado que DEPLOY.md describe como actual en producción:
+       sin estas variables todos los pedidos pierden su factura en
+       silencio — se avisa una vez por proceso para que el contenedor
+       tenga señal (hallazgo R4-SINCONFIG-NO-LOG). */
+    if (!yaAvisoSinConfig) {
+      yaAvisoSinConfig = true;
+      console.error('[mkys] faltan PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY: los endpoints responden sin-config');
+    }
+    return null;
+  }
   return { url: url.replace(/\/+$/, ''), clave };
 }
 
@@ -31,7 +43,7 @@ export const ES_UUID_V4 =
 
 /* Límite de tasa en memoria: un solo proceso, un solo Map, sin servicios
    externos. Las claves son `${recurso}:${ip}` para que los presupuestos de
-   /api/pedido, /api/factura y /api/productos no se pisen entre sí. */
+   /api/pedido y /api/factura no se pisen entre sí. */
 const VENTANA_MS = 60_000;
 const hitos = new Map<string, number[]>();
 let ultimaPoda = 0;
@@ -61,11 +73,31 @@ export function limitar(clave: string, tope: number): number {
 
 /* IP real detrás del proxy de Dokploy: Traefik AÑADE la IP del cliente al
    final del X-Forwarded-For, así que el ÚLTIMO salto es el único que el
-   cliente no controla — el primero es spoofable y con él se evadía el 429
-   (hallazgo CRITICAL R1-ratelimit-xff / R3-xff-rate-limit-bypass / R4-XFF
-   de la revisión). Sin cabeceras, manda el socket: nada de confiar en lo
-   que el cliente se puede inventar. */
+   cliente no controla — el primero es spoofable (hallazgo CRITICAL
+   R1-ratelimit-xff / R3-xff / R4-XFF). PERO sólo se confía en esa
+   cabecera cuando el PEER es una dirección local o privada (hay un proxy
+   de verdad delante): si el puerto se toca directo con una IP pública,
+   la cabecera la escribe el atacante y manda la IP real del socket
+   (hallazgo R1-XFF-LAST-HOP-TRUST / R4-XFF-NEEDS-PROXY). Residuo
+   conocido y aceptado: un peer DENTRO de la red privada también puede
+   mentir — eso ya es estar dentro de la red. */
+function esDireccionLocal(ip: string): boolean {
+  if (ip === '::1' || ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) {
+    return true; // IPv6 de loopback o ULA
+  }
+  const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 127) return true;                                   // loopback
+  if (a === 10) return true;                                    // privada
+  if (a === 172 && b >= 16 && b <= 31) return true;             // privada (incluye la red docker)
+  if (a === 192 && b === 168) return true;                      // privada
+  return false;
+}
+
 export function ipDe(request: Request, socket?: string): string {
+  if (socket && !esDireccionLocal(socket)) return socket; // peer público: la cabecera la miente
   const xff = request.headers.get('x-forwarded-for');
   if (xff) {
     const saltos = xff.split(',').map((s) => s.trim()).filter(Boolean);
@@ -88,16 +120,67 @@ export function limiteDeRecurso(
   );
 }
 
-/* Catálogo: UNA sola consulta para las dos puertas (/api/productos y el
-   cálculo de precios de /api/pedido) — hallazgo R2-duplicated-catalog-query. */
+/* El preluido de entrada, UNA sola vez para los dos endpoints: primero el
+   origen (un Origin distinto ni llega a gastar presupuesto — hallazgo
+   R1-CROSS-ORIGIN-SPENDS-BUDGET / R3-ORIGIN-BUDGET / R4-RATE-BEFORE-
+   ORIGIN — y la respuesta es la misma en las dos rutas), después el
+   límite. Orden idéntico en todos lados: antes vivía copiado y ya había
+   derivado (R2-ORIGIN-PRELUDE-DUP). */
+export function bloquearEntrada(
+  recurso: string,
+  ctx: { request: Request; clientAddress?: string },
+  tope: number,
+): Response | null {
+  const { request } = ctx;
+  const origen = request.headers.get('origin');
+  if (origen) {
+    const host = request.headers.get('host');
+    let coincide = false;
+    try { coincide = new URL(origen).host === host; } catch { coincide = false; }
+    if (!coincide) {
+      return new Response(JSON.stringify({ ok: false, motivo: 'origen' }), {
+        status: 403, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+  }
+  let socket: string | undefined;
+  try { socket = ctx.clientAddress; } catch { socket = undefined; }
+  return limiteDeRecurso(recurso, request, socket, tope);
+}
+
+/** Tope de cuerpo ANTES de parsearlo: se EXIGE Content-Length — sin
+    cabecera (body chunked) o con valor no numérico no se parsea nada
+    (CRITICAL R4-BODY-CHUNKED / R1-PEDIDO-CHUNKED-BYPASS / R3-FACTURA-
+    BODY: mirar sólo el número dejaba colarse lo chunked). Devuelve
+    null si el cuerpo es aceptable. */
+export function bloquearCuerpo(request: Request, tope: number): Response | null {
+  const crudo = request.headers.get('content-length');
+  if (crudo === null) {
+    return new Response(JSON.stringify({ ok: false, motivo: 'largo' }), {
+      status: 411, headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const largo = Number(crudo);
+  if (!Number.isFinite(largo) || largo > tope) {
+    return new Response(JSON.stringify({ ok: false, motivo: 'peso' }), {
+      status: 413, headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  return null;
+}
+
+/* Catálogo: una sola consulta con la que se calculan los precios al
+   guardar (el endpoint /api/productos ya no existe — el catálogo del
+   navegador vive en el JSON). */
 export const CONSULTA_CATALOGO =
   'rest/v1/productos?select=id,nombre,cat,precio,unidad,stock&order=orden';
 
 /* Tope por llamada al upstream: en serie (catálogo → foto → fila) el peor
-   caso queda en ~15 s, igual que el tope del cliente (hallazgo
-   R4-SERIAL-TIMEOUT: con10 s cada uno se llegaba a30 s y el cliente ya
-   había rendido el link). */
-const TOPE_UPSTREAM_MS = 5_000;
+   caso queda en ~12 s, holgadamente por debajo de los15 s del cliente
+   incluso con el recodificado de la foto dentro de ese mismo reloj
+   (hallazgo R4-SERIAL-BUDGET: con5 s cada uno se llegaba a15 s justo en
+   el límite y el cliente ya había rendido el link). */
+const TOPE_UPSTREAM_MS = 4_000;
 
 export async function traerCatalogo(cfg: CfgServidor): Promise<Producto[] | null> {
   try {

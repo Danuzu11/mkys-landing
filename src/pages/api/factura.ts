@@ -3,42 +3,29 @@
    se llama desde el servidor y sólo se redevuelven sus estados: 200 con la
    factura, 404 si no existe, 410 si ya se entregó o rechazó. */
 import type { APIRoute } from 'astro';
-import { cfgServidor, encabezados, ES_UUID_V4, fetchConTope, limiteDeRecurso } from '../../lib/api-servidor';
+import { bloquearCuerpo, bloquearEntrada, cfgServidor, encabezados, ES_UUID_V4, fetchConTope } from '../../lib/api-servidor';
 
 export const prerender = false;
 
 const TOPE_CONSULTAS = 60; // por IP y minuto: las facturas se consultan poco
+const TOPE_CUERPO_JSON = 4096; // el body es sólo {id: uuid} — 4 KB sobran
 
 export const POST: APIRoute = async (ctx) => {
   const { request } = ctx;
 
-  let socket: string | undefined;
-  try { socket = ctx.clientAddress; } catch { socket = undefined; }
-  const bloqueado = limiteDeRecurso('factura', request, socket, TOPE_CONSULTAS);
-  if (bloqueado) return bloqueado;
-
-  /* Mismo filtro de origen que /api/pedido: un Origin distinto ni llega
-     a tocar el cuerpo (hallazgo R1-CROSS-ORIGIN-ORDER-POST). */
-  const origen = request.headers.get('origin');
-  const host = request.headers.get('host');
-  if (origen) {
-    let coincide = false;
-    try { coincide = new URL(origen).host === host; } catch { coincide = false; }
-    if (!coincide) return Response.json({ ok: false, motivo: 'origen' }, { status: 403 });
-  }
+  /* Mismo preludio que /api/pedido (helper compartido): primero el
+     origen — un Origin distinto ni toca el cuerpo ni gasta presupuesto
+     (R1-CROSS-ORIGIN-ORDER-POST) — y después el límite. */
+  const rechazo = bloquearEntrada('factura', ctx, TOPE_CONSULTAS);
+  if (rechazo) return rechazo;
 
   const cfg = cfgServidor();
   if (!cfg) return Response.json({ ok: false, motivo: 'sin-config' }, { status: 500 });
 
-  /* Tope de cuerpo ANTES de parsearlo: aquí el body es JSON chico (≤4 KB)
-     y se exige Content-Length como en /api/pedido (hallazgos
-     R1-FACTURA-UNBOUNDED-BODY / R3-FACTURA-BODY). */
-  const crudo = request.headers.get('content-length');
-  if (crudo === null) return Response.json({ ok: false, motivo: 'largo' }, { status: 411 });
-  const largo = Number(crudo);
-  if (!Number.isFinite(largo) || largo > 4096) {
-    return Response.json({ ok: false, motivo: 'peso' }, { status: 413 });
-  }
+  /* Tope de cuerpo ANTES de parsearlo (hallazgos R1-FACTURA-UNBOUNDED-
+     BODY / R3-FACTURA-BODY): se exige Content-Length, como en pedido. */
+  const cuerpo = bloquearCuerpo(request, TOPE_CUERPO_JSON);
+  if (cuerpo) return cuerpo;
 
   let id = '';
   try {
