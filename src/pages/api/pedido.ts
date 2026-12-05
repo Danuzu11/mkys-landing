@@ -158,11 +158,22 @@ export const POST: APIRoute = async (ctx) => {
   }
   if (!renglones) return json(400, { ok: false, motivo: 'items' });
 
+  /* Catálogo y subida no dependen uno del otro: se piden en paralelo y el
+     peor caso baja de ~12 s a ~8 s antes del insert (S2 — el usuario veía
+     "Guardando tu pedido…" demasiado tiempo). El insert sigue esperando a
+     los dos: la fila nunca existe sin foto y el total exige el catálogo.
+     Un pedido rechazado después (stock) puede dejar la foto huérfana en el
+     bucket — ruido invisible que anon no puede ver ni listar. */
+  const [productos, subida] = await Promise.all([
+    traerCatalogo(cfg),
+    subirCaptura(cfg, id, ext, captura),
+  ]);
+  if (!productos) return json(502, { ok: false, motivo: 'catalogo' });
+  if (subida === 'fallo') return json(502, { ok: false, motivo: 'subida' });
+
   /* La autoridad del precio: el catálogo se lee de la base, jamás de lo
      que mande el cliente. Si un id no existe o no alcanza el stock, el
      pedido no pasa — aunque el total que traiga diga otra cosa. */
-  const productos = await traerCatalogo(cfg);
-  if (!productos) return json(502, { ok: false, motivo: 'catalogo' });
   const porId = new Map(productos.map((p) => [p.id, p]));
 
   /* Stock AGREGADO por producto (hallazgo R3-items-duplicados): varios
@@ -191,11 +202,8 @@ export const POST: APIRoute = async (ctx) => {
   const total = items.reduce((s, x) => s + totalDe(x.p, x.l), 0);
   const tasa = CONFIG.tasaUsd;
 
-  /* Primero la foto, después la fila: una fila sin foto es una factura
-     rota, un objeto huérfano es ruido invisible (anon no puede ni verlo). */
-  const subida = await subirCaptura(cfg, id, ext, captura);
-  if (subida === 'fallo') return json(502, { ok: false, motivo: 'subida' });
-
+  /* La foto ya subió en paralelo con el catálogo; acá sólo queda la fila
+     (nunca existe sin foto). */
   const ruta = `capturas-pago/${id}.${ext}`;
   const insert = await insertarFila(cfg, {
     id,
