@@ -3,29 +3,39 @@
    se llama desde el servidor y sólo se redevuelven sus estados: 200 con la
    factura, 404 si no existe, 410 si ya se entregó o rechazó. */
 import type { APIRoute } from 'astro';
-import { cfgServidor, ES_UUID_V4 } from '../../lib/api-servidor';
+import { cfgServidor, encabezados, ES_UUID_V4, fetchConTope, ipDe, limitar } from '../../lib/api-servidor';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ request }) => {
+const TOPE_CONSULTAS = 60; // por IP y minuto: las facturas se consultan poco
+
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
+
+  let socket: string | undefined;
+  try { socket = ctx.clientAddress; } catch { socket = undefined; }
+  const espera = limitar(`factura:${ipDe(request, socket)}`, TOPE_CONSULTAS);
+  if (espera > 0) {
+    return new Response(
+      JSON.stringify({ ok: false, motivo: 'limite' }),
+      { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(espera) } },
+    );
+  }
+
   const cfg = cfgServidor();
-  if (!cfg) return Response.json({ error: 'sin-config' }, { status: 500 });
+  if (!cfg) return Response.json({ ok: false, motivo: 'sin-config' }, { status: 500 });
 
   let id = '';
   try {
     const cuerpo = (await request.json()) as { id?: unknown };
     id = typeof cuerpo?.id === 'string' ? cuerpo.id : '';
   } catch { /* cuerpo ilegible: se responde abajo */ }
-  if (!ES_UUID_V4.test(id)) return Response.json({ error: 'id' }, { status: 400 });
+  if (!ES_UUID_V4.test(id)) return Response.json({ ok: false, motivo: 'id' }, { status: 400 });
 
   try {
-    const r = await fetch(`${cfg.url}/functions/v1/factura`, {
+    const r = await fetchConTope(`${cfg.url}/functions/v1/factura`, {
       method: 'POST',
-      headers: {
-        apikey: cfg.clave,
-        Authorization: `Bearer ${cfg.clave}`,
-        'Content-Type': 'application/json',
-      },
+      headers: encabezados(cfg, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ id }),
     });
     const texto = await r.text();
@@ -34,6 +44,6 @@ export const POST: APIRoute = async ({ request }) => {
       headers: { 'Content-Type': 'application/json' },
     });
   } catch {
-    return Response.json({ error: 'funcion' }, { status: 502 });
+    return Response.json({ ok: false, motivo: 'funcion' }, { status: 502 });
   }
 };

@@ -10,10 +10,11 @@
 import type { APIRoute } from 'astro';
 import type { Entrega, Item, Linea, Modo, Producto } from '../../lib/tipos';
 import { CONFIG } from '../../config';
-import { estadoMonto, itemsParaGuardar, totalDe } from '../../lib/pedido';
+import { esFlexible, fmtKg, itemsParaGuardar, kilosDe, totalDe } from '../../lib/pedido';
 import { armarMensaje } from '../../lib/whatsapp';
 import {
-  cfgServidor, ES_UUID_V4, ipDe, limitarPedido, type CfgServidor,
+  cfgServidor, encabezados, ES_UUID_V4, fetchConTope, ipDe, limitar,
+  traerCatalogo, type CfgServidor,
 } from '../../lib/api-servidor';
 
 export const prerender = false;
@@ -28,24 +29,18 @@ const EXT_POR_TIPO: Record<string, string> = {
 };
 const MODOS: Modo[] = ['peso', 'monto', 'unidad'];
 const TOPE_ARCHIVO = 10 * 1024 * 1024; // 10 MB: la recodificación del cliente deja todo muy por debajo
+/* Cuerpo completo (archivo + campos + bordes multipart): se rechaza ANTES de
+   parsearlo — el hallazgo R4-BODY-BUFFER/R1-unbounded-multipart-parse. */
+const TOPE_CUERPO = TOPE_ARCHIVO + 1_000_000;
 const ID_PRODUCTO = /^[a-z0-9]{1,20}$/;
+const TOPE_RENGLONES = 50;
+const TOPE_VALOR = 1e7;
+const TOPE_NOMBRE = { min: 2, max: 120 };
 const TOPE_TEXTO = 500; // sanción de abuso, no de negocio: el formulario no limita
+const TOPE_PEDIDOS = 10; // por IP y minuto — la S5 anti-script
 
 const json = (estado: number, cuerpo: unknown) =>
   Response.json(cuerpo, { status: estado });
-
-async function traerCatalogo(cfg: CfgServidor): Promise<Producto[] | null> {
-  try {
-    const r = await fetch(
-      `${cfg.url}/rest/v1/productos?select=id,nombre,cat,precio,unidad,stock&order=orden`,
-      { headers: { apikey: cfg.clave, Authorization: `Bearer ${cfg.clave}` } },
-    );
-    if (!r.ok) return null;
-    return (await r.json()) as Producto[];
-  } catch {
-    return null;
-  }
-}
 
 type Resultado = 'ok' | 'duplicado' | 'fallo';
 
@@ -53,13 +48,9 @@ async function subirCaptura(
   cfg: CfgServidor, id: string, ext: string, archivo: File,
 ): Promise<Resultado> {
   try {
-    const r = await fetch(`${cfg.url}/storage/v1/object/capturas-pago/${id}.${ext}`, {
+    const r = await fetchConTope(`${cfg.url}/storage/v1/object/capturas-pago/${id}.${ext}`, {
       method: 'POST',
-      headers: {
-        apikey: cfg.clave,
-        Authorization: `Bearer ${cfg.clave}`,
-        'Content-Type': archivo.type,
-      },
+      headers: encabezados(cfg, { 'Content-Type': archivo.type }),
       body: await archivo.arrayBuffer(),
     });
     if (r.ok) return 'ok';
@@ -75,14 +66,12 @@ async function subirCaptura(
 
 async function insertarFila(cfg: CfgServidor, fila: Record<string, unknown>): Promise<Resultado> {
   try {
-    const r = await fetch(`${cfg.url}/rest/v1/transacciones`, {
+    const r = await fetchConTope(`${cfg.url}/rest/v1/transacciones`, {
       method: 'POST',
-      headers: {
-        apikey: cfg.clave,
-        Authorization: `Bearer ${cfg.clave}`,
+      headers: encabezados(cfg, {
         'Content-Type': 'application/json',
         Prefer: 'return=minimal',
-      },
+      }),
       body: JSON.stringify(fila),
     });
     if (r.ok) return 'ok';
@@ -99,13 +88,13 @@ async function insertarFila(cfg: CfgServidor, fila: Record<string, unknown>): Pr
 interface RenglonEntrada { id: string; l: Linea }
 
 function leerItems(crudo: unknown): RenglonEntrada[] | null {
-  if (!Array.isArray(crudo) || crudo.length < 1 || crudo.length > 50) return null;
+  if (!Array.isArray(crudo) || crudo.length < 1 || crudo.length > TOPE_RENGLONES) return null;
   const salida: RenglonEntrada[] = [];
   for (const x of crudo) {
     const r = x as { id?: unknown; modo?: unknown; valor?: unknown };
     if (typeof r?.id !== 'string' || !ID_PRODUCTO.test(r.id)) return null;
     if (typeof r.modo !== 'string' || !MODOS.includes(r.modo as Modo)) return null;
-    if (typeof r.valor !== 'number' || !isFinite(r.valor) || r.valor <= 0 || r.valor > 1e7) return null;
+    if (typeof r.valor !== 'number' || !isFinite(r.valor) || r.valor <= 0 || r.valor > TOPE_VALOR) return null;
     salida.push({ id: r.id, l: { modo: r.modo as Modo, valor: r.valor } });
   }
   return salida;
@@ -117,7 +106,7 @@ export const POST: APIRoute = async (ctx) => {
   /* El límite va primero: es la puerta anti-script y no cuesta nada. */
   let socket: string | undefined;
   try { socket = ctx.clientAddress; } catch { socket = undefined; }
-  const espera = limitarPedido(ipDe(request, socket));
+  const espera = limitar(`pedido:${ipDe(request, socket)}`, TOPE_PEDIDOS);
   if (espera > 0) {
     return new Response(
       JSON.stringify({ ok: false, motivo: 'limite' }),
@@ -127,6 +116,13 @@ export const POST: APIRoute = async (ctx) => {
 
   const cfg = cfgServidor();
   if (!cfg) return json(500, { ok: false, motivo: 'sin-config' });
+
+  /* Tope de cuerpo ANTES de parsearlo: sin esta guarda, request.formData()
+     bufferiza bytes arbitrarios en el único proceso que sirve el sitio. */
+  const largo = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(largo) && largo > TOPE_CUERPO) {
+    return json(413, { ok: false, motivo: 'peso' });
+  }
 
   let fd: FormData;
   try {
@@ -143,7 +139,9 @@ export const POST: APIRoute = async (ctx) => {
   const captura = fd.get('captura');
 
   if (!ES_UUID_V4.test(id)) return json(400, { ok: false, motivo: 'id' });
-  if (nombre.length < 2 || nombre.length > 120) return json(400, { ok: false, motivo: 'nombre' });
+  if (nombre.length < TOPE_NOMBRE.min || nombre.length > TOPE_NOMBRE.max) {
+    return json(400, { ok: false, motivo: 'nombre' });
+  }
   if (direccion.length > TOPE_TEXTO || nota.length > TOPE_TEXTO) return json(400, { ok: false, motivo: 'largos' });
   if (entrega !== 'delivery' && entrega !== 'retiro') return json(400, { ok: false, motivo: 'entrega' });
   /* Misma regla que el formulario: sin dirección no hay delivery. */
@@ -168,15 +166,26 @@ export const POST: APIRoute = async (ctx) => {
   if (!productos) return json(502, { ok: false, motivo: 'catalogo' });
   const porId = new Map(productos.map((p) => [p.id, p]));
 
-  const items: Item[] = [];
+  /* Stock AGREGADO por producto (hallazgo R3-items-duplicados): varios
+     renglones del mismo id se exigen juntos contra el stock total, uno
+     por uno cada línea pasaría el chequeo individual en conjunto no. */
+  const grupos = new Map<string, { p: Producto; lineas: Linea[] }>();
   for (const { id: pid, l } of renglones) {
     const p = porId.get(pid);
     if (!p) return json(400, { ok: false, motivo: 'producto' });
-    const estado = estadoMonto(p, l);
-    if (!estado.ok) return json(400, { ok: false, motivo: 'stock', msg: estado.msg });
-    items.push({ p, l });
+    const grupo = grupos.get(pid);
+    if (grupo) grupo.lineas.push(l);
+    else grupos.set(pid, { p, lineas: [l] });
+  }
+  for (const { p, lineas } of grupos.values()) {
+    const exigido = lineas.reduce((s, l) => s + kilosDe(p, l), 0);
+    if (exigido > p.stock + 1e-9) {
+      const disp = esFlexible(p) ? `${fmtKg(p.stock)} kg` : `${p.stock} unidades`;
+      return json(400, { ok: false, motivo: 'stock', msg: `Solo quedan ${disp} de ${p.nombre}.` });
+    }
   }
 
+  const items: Item[] = renglones.map(({ id: pid, l }) => ({ p: porId.get(pid)!, l }));
   const total = items.reduce((s, x) => s + totalDe(x.p, x.l), 0);
   const tasa = CONFIG.tasaUsd;
 
