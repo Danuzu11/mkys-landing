@@ -1,11 +1,6 @@
-/* Factura online: identidad idempotente, captura lista para el bucket y
-   guardado del pedido. Sin DOM salvo para recodificar la foto. */
-import type { Entrega, Item } from './tipos';
-import { itemsParaGuardar } from './pedido';
-import { supabase } from './supabase';
-
-export const BUCKET = 'capturas-pago';
-export const TABLA = 'transacciones';
+/* Factura online: identidad idempotente, captura lista para el envío y
+   guardado del pedido vía /api/pedido. Sin DOM salvo para recodificar la foto. */
+import type { Entrega, Modo } from './tipos';
 
 /** Por encima de estos cortes la captura se recodifica; si no, viaja tal cual. */
 const TOPE_PESO = 1_500_000;   // 1.5 MB
@@ -101,8 +96,8 @@ function decodificar(src: Blob): Promise<HTMLImageElement> {
   });
 }
 
-/** Deja la captura lista para el bucket. Si el navegador no la decodifica
-    (heic en algunos navegadores) o ya está compacta, se sube tal cual. */
+/** Deja la captura lista para el envío. Si el navegador no la decodifica
+    (heic en algunos navegadores) o ya está compacta, viaja tal cual. */
 export async function prepararCaptura(archivo: File): Promise<{ blob: Blob; ext: string }> {
   const ext = extension(archivo.type);
   let img: HTMLImageElement;
@@ -132,7 +127,17 @@ export async function prepararCaptura(archivo: File): Promise<{ blob: Blob; ext:
 }
 
 export type MotivoFallo = 'sin-config' | 'subida' | 'insert' | 'tiempo' | 'error';
-export type ResultadoGuardado = { ok: true; ruta: string } | { ok: false; motivo: MotivoFallo };
+export type ResultadoGuardado =
+  | { ok: true; link: string; mensaje: string }
+  | { ok: false; motivo: MotivoFallo };
+
+/** Un renglón tal como lo manda el navegador: sólo la intención de compra,
+    sin precios ni totales — esos los calcula el servidor. */
+export interface ItemIntencion {
+  id: string;
+  modo: Modo;
+  valor: number;
+}
 
 export interface PedidoAGuardar {
   id: string;
@@ -140,53 +145,49 @@ export interface PedidoAGuardar {
   direccion: string;
   nota: string;
   entrega: Entrega;
-  items: Item[];
-  totalBs: number;
-  tasaUsd: number;
+  items: ItemIntencion[];
   archivo: File;
 }
 
-function esDuplicado(e: { message?: string; code?: string; status?: number | string }): boolean {
-  const m = (e.message || '').toLowerCase();
-  return e.code === '23505' || e.status === 409 || m.includes('already exists') || m.includes('duplicate');
+/** Motivos que el servidor devuelve tal cual; todo lo demás — validación,
+    catálogo caído, límite de tasa — es un fallo genérico para el caller,
+    que sólo mira `ok`. */
+function motivoDe(crudo: unknown): MotivoFallo {
+  const m = (crudo as { motivo?: unknown } | null | undefined)?.motivo;
+  return m === 'sin-config' || m === 'subida' || m === 'insert' ? m : 'error';
 }
 
 async function guardar(p: PedidoAGuardar): Promise<ResultadoGuardado> {
-  const sb = await supabase();
-  if (!sb) return { ok: false, motivo: 'sin-config' };
-
+  /* La recodificación sigue en el navegador: el servidor recibe la foto ya
+     compacta y sólo valida tipo y peso. */
   const { blob, ext } = await prepararCaptura(p.archivo);
-  const objeto = `${p.id}.${ext}`;
-  const ruta = `${BUCKET}/${objeto}`;
+  const nombreArchivo = `${p.id}.${ext}`;
+  /* Un blob sin tipo viaja como jpeg, igual que el Content-Type que mandaba
+     la subida directa al bucket. */
+  const captura = blob.type ? blob : new File([blob], nombreArchivo, { type: 'image/jpeg' });
 
-  /* Primero la foto, después la fila: una fila sin foto es una factura rota,
-     un objeto huérfano es ruido invisible (anon no puede ni verlo). */
-  const { error: subida } = await sb.storage.from(BUCKET).upload(objeto, blob, {
-    contentType: blob.type || 'image/jpeg',
-  });
-  /* Un reintento reutiliza el mismo id y por tanto el mismo nombre: si ya
-     existe, la foto de este pedido ya está subida y seguimos adelante. */
-  if (subida && !esDuplicado(subida)) return { ok: false, motivo: 'subida' };
+  /* Sólo la intención: id, datos, entrega, renglones {id,modo,valor} y la
+     foto. Los precios, el total, el mensaje y el link los calcula el
+     servidor — editar el HTML no cambia lo que llega al chat (S2). */
+  const fd = new FormData();
+  fd.append('id', p.id);
+  fd.append('nombre', p.nombre);
+  fd.append('direccion', p.direccion);
+  fd.append('nota', p.nota);
+  fd.append('entrega', p.entrega);
+  fd.append('items', JSON.stringify(p.items));
+  fd.append('captura', captura, nombreArchivo);
 
-  /* `insert` sin `.select()`: PostgREST responde con cuerpo vacío (verificado
-     contra el proyecto), así que no necesita permiso de SELECT. El RLS
-     rechaza rutas ajenas al id y estados distintos de 'pendiente'.
-     Clave duplicada = el reintento del mismo pedido: la fila ya existe con
-     este id (mismo carrito, misma foto) y el link sigue siendo el bueno. */
-  const { error: insert } = await sb.from(TABLA).insert({
-    id: p.id,
-    nombre: p.nombre,
-    direccion: p.direccion.trim() || null,
-    nota: p.nota.trim() || null,
-    entrega: p.entrega,
-    items: itemsParaGuardar(p.items),
-    total_bs: p.totalBs,
-    tasa_usd: p.tasaUsd,
-    captura_path: ruta,
-    estado: 'pendiente',
-  });
-  if (insert && !esDuplicado(insert)) return { ok: false, motivo: 'insert' };
-  return { ok: true, ruta };
+  const r = await fetch('/api/pedido', { method: 'POST', body: fd });
+  let cuerpo: { ok?: unknown; motivo?: unknown; link?: unknown; mensaje?: unknown } | null = null;
+  try { cuerpo = await r.json(); } catch { cuerpo = null; }
+  if (r.ok && cuerpo?.ok === true
+    && typeof cuerpo.link === 'string' && typeof cuerpo.mensaje === 'string') {
+    return { ok: true, link: cuerpo.link, mensaje: cuerpo.mensaje };
+  }
+  /* El servidor trata al duplicado como éxito (mismo id = mismo link): aquí
+     sólo queda mapear los fallos. */
+  return { ok: false, motivo: motivoDe(cuerpo) };
 }
 
 async function conTope<T>(p: Promise<T>, ms: number, alVencer: T): Promise<T> {
@@ -200,8 +201,8 @@ async function conTope<T>(p: Promise<T>, ms: number, alVencer: T): Promise<T> {
 }
 
 /** Guarda la factura con un tope y sin poder lanzar: el pedido no puede
-    quedar sin salir por una red lenta, un fallo de red o una importación
-    diferida que falle — si algo se rompe, se manda sólo por WhatsApp. */
+    quedar sin salir por una red lenta, un fallo de red o una respuesta
+    ilegible — si algo se rompe, se manda sólo por WhatsApp. */
 export async function guardarPedido(p: PedidoAGuardar): Promise<ResultadoGuardado> {
   try {
     return await conTope(guardar(p), 15_000, { ok: false, motivo: 'tiempo' });

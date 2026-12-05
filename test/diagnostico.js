@@ -5,6 +5,9 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const RAIZ = path.join(ROOT, 'dist', 'client');
+/* La tienda pide el catálogo a /api/productos: el mock sirve los mismos
+   16 productos del JSON para que las etiquetas se rendericen como antes. */
+const CATALOGO = require('../src/data/catalogo.json');
 const server = http.createServer((req, res) => {
   let rel = decodeURIComponent(req.url.split('?')[0]);
   if (rel.endsWith('/')) rel += 'index.html';
@@ -23,6 +26,10 @@ const server = http.createServer((req, res) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.route('**/api/productos', r => r.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ productos: CATALOGO.productos }),
+  }));
   await page.goto(`${base}/tienda/`, { waitUntil: 'load' });
   await page.waitForTimeout(500);
 

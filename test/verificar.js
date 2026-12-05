@@ -101,52 +101,130 @@ const server = http.createServer((req, res) => {
     };
   });
 
-  /* ---- Supabase simulado ----
-     /env.js apunta a un origen falso y todas sus rutas se contestan acá:
-     el flujo real corre de punta a punta sin tocar el proyecto. */
-  const SB = 'https://sb.test';
-  const subidas = [];      // POST /storage/v1/object/<bucket>/<ruta>
-  const inserts = [];      // POST /rest/v1/transacciones (payload)
-  const idsVistos = new Set();  // PostgREST responde clave duplicada al reintento
-  let duplicados = 0;            // cuántas veces el reintento se encontró la fila
-  let facturaRta = { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
+  /* ---- API propia simulada ----
+     La suite sirve dist/client con un servidor estático, así que los fetchs
+     del navegador a /api/* se interceptan acá. El servidor-mock es el dueño
+     de los precios: calcula total y mensaje con src/data/catalogo.json, igual
+     que el endpoint real, para que las aserciones reciban los mismos números
+     que antes. /env.js sigue mockeado con un origen falso: cualquier ruta
+     que vuelva a supabase.co falla acá mismo. */
+  const CATALOGO = require('../src/data/catalogo.json');
+  const TASA = 932;   // CONFIG.tasaUsd del build
+  const EXT_POR_TIPO = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+    'image/heic': 'heic', 'image/heif': 'heif',
+  };
+  const subidas = [];     // lo que el servidor sube al bucket (por pedido)
+  const inserts = [];     // fila que el servidor insertaría en `transacciones`
+  const pedidos = [];     // FormData recibido en POST /api/pedido
+  const respuestas = [];  // {id, ok} de cada POST /api/pedido
+  const idsVistos = new Set();  // el servidor ya conoció este id (reintento)
+  let duplicados = 0;            // cuántas veces el reintento trajo un id conocido
+  /* id -> respuesta de POST /api/factura; cualquier otro id responde 404. */
+  const facturas = new Map();
 
   await page.route('**/env.js', r => r.fulfill({
     contentType: 'application/javascript; charset=utf-8',
-    body: `window.__MKYS = ${JSON.stringify({ supabaseUrl: SB, supabaseAnonKey: 'clave-de-prueba' })};`,
+    body: `window.__MKYS = ${JSON.stringify({ supabaseUrl: 'https://sb.test', supabaseAnonKey: 'clave-de-prueba' })};`,
   }));
 
-  await page.route(`${SB}/**`, async r => {
+  /* Espejos puros de src/lib/pedido.ts y src/lib/whatsapp.ts: el mensaje lo
+     arma el servidor con los precios del catálogo, no el navegador. */
+  const num = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 0 });
+  const money = n => `Bs. ${num.format(n)}`;
+  const usdFmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtKg = v => { const s = (Math.round(v * 100) / 100).toFixed(2); return s.replace(/\.?0+$/, '') || '0'; };
+  const totalDe = (p, l) => (l.modo === 'monto' ? l.valor : p.precio * l.valor);
+  const kilosDe = (p, l) => (l.modo === 'monto' ? (p.precio > 0 ? l.valor / p.precio : 0) : l.valor);
+  const lineaTexto = (p, l) => {
+    const t = money(totalDe(p, l));
+    if (l.modo === 'monto') return `• ${money(l.valor)} en ${p.nombre} (${fmtKg(kilosDe(p, l))} kg) — ${t}`;
+    if (l.modo === 'peso') return `• ${fmtKg(l.valor)} kg de ${p.nombre} — ${t}`;
+    return `• ${l.valor} × ${p.nombre} — ${t}`;
+  };
+  const armarMensaje = (d, items, total, entrega, factura) => {
+    const partes = [
+      '*Bodegón MYKS — Pedido*',
+      '',
+      ...items.map(({ p, l }) => lineaTexto(p, l)),
+      '',
+      `*Total: ${money(total)}*`,
+      `Equivalente: US$ ${usdFmt.format(total / TASA)} (tasa ${TASA} Bs./US$)`,
+      'Medios de pago: Cuenta 500000 · Banco Provincial · Pago móvil 0412558995',
+      'Captura de pago: la adjunto en este chat.',
+      '',
+      entrega === 'delivery' ? `Delivery — ${d.direccion}` : 'Retiro en el local',
+      `Cliente: ${d.nombre}`,
+    ];
+    if (d.nota) partes.push(`Nota: ${d.nota}`);
+    partes.push('', 'Tu factura (con el estado de tu pedido):', factura,
+      '', 'Pedido enviado desde la página.');
+    return partes.join('\n');
+  };
+
+  await page.route('**/api/**', async r => {
     const req = r.request();
     const u = new URL(req.url());
-    if (u.pathname.startsWith('/storage/v1/object/')) {
-      subidas.push(u.pathname);
-      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ Key: u.pathname }) });
+
+    if (u.pathname === '/api/productos') {
+      return r.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ productos: CATALOGO.productos }) });
     }
-    if (u.pathname.startsWith('/rest/v1/transacciones')) {
-      const payload = req.postDataJSON();
-      inserts.push(payload);
-      if (payload && idsVistos.has(payload.id)) {
-        duplicados += 1;
-        return r.fulfill({
-          status: 409,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            code: '23505',
-            details: `Key (id)=(${payload.id}) already exists.`,
-            hint: null,
-            message: 'duplicate key value violates unique constraint "transacciones_pkey"',
-          }),
-        });
+
+    if (u.pathname === '/api/factura') {
+      const id = (req.postDataJSON() || {}).id;
+      const rta = facturas.get(id) || { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
+      return r.fulfill({ status: rta.status, contentType: 'application/json', body: rta.body });
+    }
+
+    if (u.pathname === '/api/pedido') {
+      const fd = await new Response(req.postDataBuffer(), {
+        headers: { 'content-type': req.headers()['content-type'] || '' },
+      }).formData();
+      const captura = fd.get('captura');
+      if (!captura || typeof captura === 'string') {
+        respuestas.push({ id: String(fd.get('id') ?? ''), ok: false });
+        return r.fulfill({ status: 400, contentType: 'application/json',
+          body: JSON.stringify({ ok: false, motivo: 'captura' }) });
       }
-      if (payload) idsVistos.add(payload.id);
-      return r.fulfill({ status: 201, contentType: 'application/json', body: '' });
+      const id = String(fd.get('id') ?? '');
+      const nombre = String(fd.get('nombre') ?? '');
+      const direccion = String(fd.get('direccion') ?? '');
+      const nota = String(fd.get('nota') ?? '');
+      const entrega = String(fd.get('entrega') ?? '');
+      const items = JSON.parse(String(fd.get('items') ?? '[]'));
+      pedidos.push({ id, campos: [...fd.keys()], items,
+        captura: { name: captura.name, size: captura.size, type: captura.type } });
+
+      /* La autoridad del precio: el total sale del catálogo, no del cliente. */
+      const porId = new Map(CATALOGO.productos.map(p => [p.id, p]));
+      const renglones = items.map(i => ({ p: porId.get(i.id), l: i })).filter(x => x.p);
+      const total = renglones.reduce((s, x) => s + totalDe(x.p, x.l), 0);
+      const ext = EXT_POR_TIPO[captura.type] || 'jpg';
+
+      if (idsVistos.has(id)) duplicados += 1; else idsVistos.add(id);
+      subidas.push(`/storage/v1/object/capturas-pago/${id}.${ext}`);
+      const fila = { id, nombre, direccion: direccion || null, nota: nota || null,
+        entrega, items: renglones.map(({ p, l }) => ({ id: p.id, total: totalDe(p, l) })),
+        total_bs: total, tasa_usd: TASA,
+        captura_path: `capturas-pago/${id}.${ext}`, estado: 'pendiente' };
+      inserts.push(fila);
+
+      const link = `${u.origin}/factura/?i=${id}`;
+      const mensaje = armarMensaje({ nombre, direccion, nota }, renglones, total, entrega, link);
+      respuestas.push({ id, ok: true });
+      return r.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, id, link, mensaje, totalBs: total, tasaUsd: TASA,
+          items: fila.items }) });
     }
-    if (u.pathname.startsWith('/functions/v1/factura')) {
-      return r.fulfill({ status: facturaRta.status, contentType: 'application/json', body: facturaRta.body });
-    }
+
     return r.fulfill({ status: 404, contentType: 'text/plain', body: 'sin ruta simulada' });
   });
+
+  /* Las páginas auxiliares (movimiento reducido, fuentes lentas) también
+     son la tienda: su catálogo viene del mismo endpoint. */
+  const mockProductos = r => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ productos: CATALOGO.productos }) });
 
   await page.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
 
@@ -185,6 +263,7 @@ const server = http.createServer((req, res) => {
 
   const ctxRM = await browser.newContext({ reducedMotion: 'reduce' });
   const pRM = await ctxRM.newPage();
+  await pRM.route('**/api/productos', mockProductos);
   await pRM.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
   const rm = await pRM.evaluate(() => ({
     display: getComputedStyle(document.getElementById('cargador')).display,
@@ -198,6 +277,7 @@ const server = http.createServer((req, res) => {
   /* La red colgada no puede dejar la página tapada: el tope duro manda. */
   const ctxLento = await browser.newContext();
   const pLento = await ctxLento.newPage();
+  await pLento.route('**/api/productos', mockProductos);
   await pLento.route('**/*.woff2', async r => { await new Promise(x => setTimeout(x, 6000)); await r.continue(); });
   await pLento.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
   const tLento = Date.now();
@@ -448,9 +528,10 @@ const server = http.createServer((req, res) => {
     document.getElementById('panelPedido').hasAttribute('inert')));
 
   /* Intento 1 con la ventana emergente bloqueada: la alerta sale como modal
-     y, aunque no se pueda abrir WhatsApp, la factura ya quedó registrada. */
+     y, aunque no se pueda abrir WhatsApp, el pedido ya quedó registrado. */
   subidas.length = 0;
   inserts.length = 0;
+  pedidos.length = 0;
   await page.evaluate(() => {
     window.__openOk = window.open;
     window.open = () => null;
@@ -482,6 +563,14 @@ const server = http.createServer((req, res) => {
   check('el id de la factura es un uuid v4',
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(String(idFactura)),
     String(idFactura));
+  /* S2: el navegador sólo manda la intención del pedido. */
+  const campos = pedidos[0] ? pedidos[0].campos : [];
+  check('el navegador envía sólo la intención (id, datos, entrega, items, captura)',
+    JSON.stringify([...new Set(campos)].sort())
+      === JSON.stringify(['captura', 'direccion', 'entrega', 'id', 'items', 'nombre', 'nota']),
+    JSON.stringify(campos));
+  check('el navegador no envía precios ni totales: los calcula el servidor',
+    pedidos.length === 1 && campos.every(c => !/precio|total|tasa/i.test(c)), JSON.stringify(campos));
   /* La identidad vive en localStorage: así una segunda pestaña con el mismo
      carrito reutiliza el mismo id en vez de crear una segunda factura. */
   const identidad = await page.evaluate(() => localStorage.getItem('myks-factura'));
@@ -517,6 +606,7 @@ const server = http.createServer((req, res) => {
   /* Reintento con el mismo carrito y la misma foto: la identidad no cambia. */
   subidas.length = 0;
   inserts.length = 0;
+  pedidos.length = 0;
   await page.click('#btnEnviarPago');
   await page.waitForTimeout(300);
   const whats = await page.evaluate(() => window.__whats);
@@ -527,8 +617,11 @@ const server = http.createServer((req, res) => {
   check('el reintento no crea una segunda factura',
     inserts.length === 1 && inserts[0].id === idFactura,
     JSON.stringify(inserts).slice(0, 220));
-  check('el reintento se encontró la fila ya existente (409 de PostgREST)',
+  check('el reintento se encontró la fila ya existente (el servidor no duplica)',
     duplicados === 1, `duplicados=${duplicados}`);
+  check('el reintento responde ok:true con el mismo id (idempotencia)',
+    respuestas.length === 2 && respuestas.every(x => x.ok && x.id === idFactura),
+    JSON.stringify(respuestas));
   check('el envío abre wa.me con el número de la empresa',
     whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
   check('el envío nunca pasa por la hoja de compartir del sistema',
@@ -702,7 +795,7 @@ const server = http.createServer((req, res) => {
     captura_url: `data:image/png;base64,${png.toString('base64')}`,
   };
 
-  facturaRta = { status: 200, body: JSON.stringify({ factura: facturaDePrueba }) };
+  facturas.set(idFactura, { status: 200, body: JSON.stringify({ factura: facturaDePrueba }) });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/factura/?i=${idFactura}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.factura-hoja', { timeout: 5000 });
@@ -741,7 +834,7 @@ const server = http.createServer((req, res) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   /* Entregada -> 410: el link se cierra. */
-  facturaRta = { status: 410, body: JSON.stringify({ error: 'cerrada' }) };
+  facturas.set(idFactura, { status: 410, body: JSON.stringify({ error: 'cerrada' }) });
   await page.goto(`${base}/factura/?i=${idFactura}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.factura-vacia', { timeout: 5000 });
   const facturaCerrada = await page.locator('.factura-vacia').innerText();
@@ -749,8 +842,7 @@ const server = http.createServer((req, res) => {
     /ya no está disponible/.test(facturaCerrada), facturaCerrada.replace(/\n/g, ' | '));
   await page.screenshot({ path: path.join(REVIEW, 'factura-cerrada.png') });
 
-  /* Inexistente -> 404. */
-  facturaRta = { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
+  /* Inexistente -> 404: cualquier id fuera del mapa responde 404. */
   await page.goto(`${base}/factura/?i=11111111-2222-4333-8444-555555555555`,
     { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.factura-vacia', { timeout: 5000 });

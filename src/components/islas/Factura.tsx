@@ -3,8 +3,8 @@ import { CONFIG, urlWa } from '../../config';
 import { money, moneyUsd, textoEntrega } from '../../lib/pedido';
 
 /* Factura virtual: la página que abre el link del WhatsApp. No genera PDF
-   y no habla con supabase-js — sólo hace un POST a la Edge Function `factura`
-   (la única puerta de lectura) con la clave que trae /env.js. */
+   ni habla con supabase-js — sólo hace un POST a /api/factura, la puerta
+   de lectura que habla con la Edge Function desde el servidor. */
 
 interface Renglon {
   id: string;
@@ -32,11 +32,6 @@ interface DatosFactura {
 
 type Vista = 'cargando' | 'ok' | 'sin-id' | 'no-existe' | 'cerrada' | 'error';
 
-interface ConfigRuntime {
-  supabaseUrl?: string;
-  supabaseAnonKey?: string;
-}
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /* Lo que el cliente ve mientras el pedido se prepara. `entregado` y
@@ -48,16 +43,10 @@ const ESTADOS: Record<string, { texto: string; icono: string }> = {
 };
 
 async function traer(id: string): Promise<{ vista: Vista; datos?: DatosFactura }> {
-  const cfg = (window as unknown as { __MKYS?: ConfigRuntime }).__MKYS;
-  if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey) return { vista: 'error' };
   try {
-    const r = await fetch(`${cfg.supabaseUrl}/functions/v1/factura`, {
+    const r = await fetch('/api/factura', {
       method: 'POST',
-      headers: {
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     });
     if (r.status === 404) return { vista: 'no-existe' };

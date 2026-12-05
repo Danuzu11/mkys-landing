@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../../config';
 import type { DatosPedido, Entrega, Item } from '../../lib/tipos';
 import { money, moneyUsd } from '../../lib/pedido';
-import { guardarPedido, idDeFactura, urlDeFactura } from '../../lib/factura';
+import { guardarPedido, idDeFactura } from '../../lib/factura';
 import { armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
 import { aviso$, limpiarAviso, mostrarAviso } from '../../stores/ui';
 
@@ -105,10 +105,10 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
      escritorio y la app en el celular. No hay hoja de compartir del
      sistema — el mensaje siempre termina en nuestro chat.
 
-     Antes de abrirlo se intenta registrar la factura en Supabase (foto en
-     el bucket + fila), porque es lo que permite mandarle el link al
-     cliente. Si eso falla o se pasa del tope, el pedido sale igual sin
-     link: WhatsApp es el canal, la factura es un extra.
+     Antes de abrirlo se envía a /api/pedido (foto + intención), que es lo
+     que permite mandarle al cliente el link con los números del servidor.
+     Si eso falla o se pasa del tope, el pedido sale igual con el mensaje
+     local y sin link: WhatsApp es el canal, la factura es un extra.
 
      La captura no viaja en el enlace (`wa.me?text=` no admite adjuntos),
      así que el aviso posterior manda a adjuntarla en el chat. */
@@ -116,7 +116,7 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
     if (!captura || enviando) return;
     /* El carrito se sincroniza entre pestañas (storage event): si otra pestaña
        lo vació mientras esta modal estaba abierta, no se manda un pedido en
-       cero — el insert lo rechazaría el CHECK y el WhatsApp saldría roto. */
+       cero — el servidor lo rechazaría y el WhatsApp saldría roto. */
     if (!items.length) {
       mostrarAviso('Tu pedido está vacío. Agrega algo desde la lista de precios.', {
         titulo: 'Tu pedido está vacío',
@@ -132,13 +132,18 @@ export default function Pago({ total, items, datos, entrega, onCerrar, onEnviado
         direccion: datos.direccion,
         nota: datos.nota,
         entrega,
-        items,
-        totalBs: total,
-        tasaUsd: tasa,
+        /* Sólo la intención: id, modo y valor por renglón. Precios, total,
+           mensaje y link los calcula el servidor (S2). */
+        items: items.map(({ p, l }) => ({ id: p.id, modo: l.modo, valor: l.valor })),
         archivo: captura,
       });
-      const link = guardado.ok ? urlDeFactura(window.location.origin, id) : '';
-      const texto = armarMensaje(datos, items, total, entrega, { usd, tasa }, link || undefined);
+      /* Con respuesta 200 mandan los números del servidor (S2). Si la API
+         falla — red, tope, 4xx/5xx — el pedido SALE IGUAL por WhatsApp con
+         el mensaje local y sin link (S6). */
+      const link = guardado.ok ? guardado.link : '';
+      const texto = guardado.ok
+        ? guardado.mensaje
+        : armarMensaje(datos, items, total, entrega, { usd, tasa });
 
       let w: Window | null = null;
       try {
