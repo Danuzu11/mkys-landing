@@ -106,8 +106,7 @@ const server = http.createServer((req, res) => {
      del navegador a /api/* se interceptan acá. El servidor-mock es el dueño
      de los precios: calcula total y mensaje con src/data/catalogo.json, igual
      que el endpoint real, para que las aserciones reciban los mismos números
-     que antes. /env.js sigue mockeado con un origen falso: cualquier ruta
-     que vuelva a supabase.co falla acá mismo. */
+     que antes. */
   const CATALOGO = require('../src/data/catalogo.json');
   const TASA = 932;   // CONFIG.tasaUsd del build
   const EXT_POR_TIPO = {
@@ -123,10 +122,9 @@ const server = http.createServer((req, res) => {
   /* id -> respuesta de POST /api/factura; cualquier otro id responde 404. */
   const facturas = new Map();
 
-  await page.route('**/env.js', r => r.fulfill({
-    contentType: 'application/javascript; charset=utf-8',
-    body: `window.__MKYS = ${JSON.stringify({ supabaseUrl: 'https://sb.test', supabaseAnonKey: 'clave-de-prueba' })};`,
-  }));
+  /* S1: el navegador no habla con Supabase — cualquier petición a
+     *.supabase.co se contesta 500 y cae en "peticiones rotas". */
+  await page.route('https://*.supabase.co/**', r => r.fulfill({ status: 500, body: 'bloqueado' }));
 
   /* Espejos puros de src/lib/pedido.ts y src/lib/whatsapp.ts: el mensaje lo
      arma el servidor con los precios del catálogo, no el navegador. */

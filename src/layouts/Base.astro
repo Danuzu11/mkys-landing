@@ -35,9 +35,6 @@ const { titulo, descripcion, cargador = false, home = false } = Astro.props;
 <meta name="description" content={descripcion}>
 <link rel="icon" href="/myks-logo.png">
 
-<!-- Configuración en runtime (fuera del build); la escribe el contenedor al arrancar -->
-<script is:inline src="/env.js"></script>
-
 <!-- Slot para el script previo al primer pintado que sólo necesita una ruta -->
 <slot name="head" />
 </head>

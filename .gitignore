@@ -24,8 +24,5 @@ dist/
 .env
 .env.*
 !.env.example
-# public/env.js lo genera scripts/env.mjs desde .env (local) o
-# docker/40-mkys-env.sh desde las variables de Dokploy (contenedor).
-public/env.js
 *.pem
 *.key
