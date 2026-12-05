@@ -117,6 +117,7 @@ const server = http.createServer((req, res) => {
   const inserts = [];     // fila que el servidor insertaría en `transacciones`
   const pedidos = [];     // FormData recibido en POST /api/pedido
   const respuestas = [];  // {id, ok} de cada POST /api/pedido
+  let fallaApi = false;   // si es true, /api/pedido contesta 500 (fallback S6)
   const idsVistos = new Set();  // el servidor ya conoció este id (reintento)
   let duplicados = 0;            // cuántas veces el reintento trajo un id conocido
   /* id -> respuesta de POST /api/factura; cualquier otro id responde 404. */
@@ -164,11 +165,6 @@ const server = http.createServer((req, res) => {
     const req = r.request();
     const u = new URL(req.url());
 
-    if (u.pathname === '/api/productos') {
-      return r.fulfill({ status: 200, contentType: 'application/json',
-        body: JSON.stringify({ productos: CATALOGO.productos }) });
-    }
-
     if (u.pathname === '/api/factura') {
       const id = (req.postDataJSON() || {}).id;
       const rta = facturas.get(id) || { status: 404, body: JSON.stringify({ error: 'no_existe' }) };
@@ -176,6 +172,10 @@ const server = http.createServer((req, res) => {
     }
 
     if (u.pathname === '/api/pedido') {
+      if (fallaApi) {
+        return r.fulfill({ status: 500, contentType: 'application/json',
+          body: JSON.stringify({ ok: false, motivo: 'catalogo' }) });
+      }
       const fd = await new Response(req.postDataBuffer(), {
         headers: { 'content-type': req.headers()['content-type'] || '' },
       }).formData();
@@ -219,11 +219,6 @@ const server = http.createServer((req, res) => {
     return r.fulfill({ status: 404, contentType: 'text/plain', body: 'sin ruta simulada' });
   });
 
-  /* Las páginas auxiliares (movimiento reducido, fuentes lentas) también
-     son la tienda: su catálogo viene del mismo endpoint. */
-  const mockProductos = r => r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ productos: CATALOGO.productos }) });
-
   await page.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
 
   /* ---------- 0. Cargador de puertas de contenedor ---------- */
@@ -261,7 +256,6 @@ const server = http.createServer((req, res) => {
 
   const ctxRM = await browser.newContext({ reducedMotion: 'reduce' });
   const pRM = await ctxRM.newPage();
-  await pRM.route('**/api/productos', mockProductos);
   await pRM.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
   const rm = await pRM.evaluate(() => ({
     display: getComputedStyle(document.getElementById('cargador')).display,
@@ -275,7 +269,6 @@ const server = http.createServer((req, res) => {
   /* La red colgada no puede dejar la página tapada: el tope duro manda. */
   const ctxLento = await browser.newContext();
   const pLento = await ctxLento.newPage();
-  await pLento.route('**/api/productos', mockProductos);
   await pLento.route('**/*.woff2', async r => { await new Promise(x => setTimeout(x, 6000)); await r.continue(); });
   await pLento.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
   const tLento = Date.now();
@@ -772,6 +765,50 @@ const server = http.createServer((req, res) => {
     (await page.locator('dialog.aviso-modal[open]').count()) === 0);
   check('Limpiar retira su propio botón con el carrito vacío',
     (await page.locator('#btnLimpiar').count()) === 0);
+
+  /* ---------- 18b. Fallback S6: si la API falla, el pedido SALE IGUAL
+     por WhatsApp — con el mensaje local y SIN link de factura. ---------- */
+  await page.keyboard.press('Escape');          // cerrar el panel
+  await page.waitForTimeout(450);
+  for (const id of ['c1', 'v1', 'v2', 'b1', 'l1', 'f1']) {
+    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+  }
+  check('el fallback arranca con el carrito lleno',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  await page.click('.panel-gatillo');
+  await page.waitForSelector('.panel.abierto', { timeout: 3000 });
+  await page.waitForTimeout(350);
+  await page.fill('#campoNombre', 'Ana Pérez');
+  await page.fill('#campoDireccion', 'Calle 7, casa 3');
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
+  await page.evaluate(() => { window.__whats = []; });
+  fallaApi = true;
+  await page.click('#btnEnviarPago');
+  await page.waitForTimeout(300);
+  const whatsFallo = await page.evaluate(() => window.__whats);
+  const cuerpoFallo = whatsFallo[0]
+    ? decodeURIComponent(whatsFallo[0].split('text=')[1] || '') : '';
+  check('con la API caída el pedido sale igual por WhatsApp (S6)',
+    whatsFallo.length === 1 && whatsFallo[0].includes('wa.me/584247146194'),
+    whatsFallo[0] || 'ninguno');
+  check('el mensaje de fallback NO lleva link de factura',
+    cuerpoFallo.includes('Total') && !cuerpoFallo.includes('/factura/?i='),
+    cuerpoFallo.slice(0, 120).replace(/\n/g, ' | '));
+  const enlaceFallo = (await page.locator('.aviso-factura').count())
+    ? await page.locator('.aviso-factura').getAttribute('href')
+    : null;
+  check('el aviso de fallback no ofrece ver la factura (no hay link)',
+    !enlaceFallo || !enlaceFallo.includes('/factura/?i='),
+    String(enlaceFallo));
+  check('aunque la API falle, el carrito queda vacío (salió el pedido)',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '0',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  fallaApi = false;
+  await page.keyboard.press('Escape');          // cerrar el aviso
+  await page.waitForTimeout(300);
 
   /* ---------- 19. Página de la factura ---------- */
   const facturaDePrueba = {

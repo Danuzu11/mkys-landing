@@ -6,9 +6,6 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const RAIZ = 'C:/Users/AMD/Desktop/mkys_landing/dist/client';
-/* La página pide el catálogo a /api/productos: el mock sirve los mismos
-   16 productos del JSON para que los precios se rendericen como antes. */
-const CATALOGO = require('../src/data/catalogo.json');
 const tipos = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
 
@@ -45,10 +42,6 @@ const GUARDADO = JSON.stringify({
   const errores = [];
   page.on('pageerror', e => errores.push(e.message));
   await page.addInitScript(s => localStorage.setItem('myks-carrito', s), GUARDADO);
-  await page.route('**/api/productos', r => r.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ productos: CATALOGO.productos }),
-  }));
 
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.getElementById('cargador'), null, { timeout: 9000 });

@@ -35,7 +35,8 @@ configuración embebida en el bundle (lo pina `npm run test:api`).
 
 **Falta configurarlas.** Sin ellas los endpoints responden
 `{ok:false, motivo:"sin-config"}` y el pedido sale igual por WhatsApp
-**sin factura ni link** (el cliente tiene fallback). Ponerlas en Dokploy =
+**sin factura ni link** (el cliente tiene fallback); la tienda se ve
+igual de completa porque el catálogo es local. Ponerlas en Dokploy =
 redeploy, sin tocar la imagen.
 
 ### Desarrollo local
@@ -49,19 +50,23 @@ PUBLIC_SUPABASE_ANON_KEY=LA_CLAVE_PUBLISHABLE_DEL_PROYECTO
 ```
 
 Los valores están en Supabase → **Project Settings → API** (`Project URL`
-y `anon public`). `npm run dev` los lee desde `.env` (verificado: el
-endpoint responde 200 con el catálogo). Sin `.env`, `/api/*` responde
-`sin-config` y la página funciona igual, sólo que sin factura.
+y `anon public`). `npm run dev` los lee desde `.env` (los endpoints los
+usan en runtime). Sin `.env`, `/api/*` responde
+`sin-config` y la página funciona igual, sólo que sin factura — el
+catálogo sale del JSON, no de la API.
 
 ## Arquitectura de la Fase 2 (API propia)
 
 El navegador habla **sólo con `/api/*` en el mismo origen** — cero
-peticiones a `*.supabase.co`, cero credenciales en el bundle:
+peticiones a `*.supabase.co`, cero credenciales en el bundle. El catálogo
+**no** pasa por la API: vive en `src/data/catalogo.json` (inventario
+ficticio), así la tienda renderiza hasta sin credenciales:
 
-- `GET /api/productos` — catálogo desde la tabla `productos` (60/min por IP).
 - `POST /api/pedido` — manda sólo la intención (sin precios); el servidor
-  calcula total y stock, sube la captura, inserta con la clave anon (RLS
-  sigue mandando) y devuelve `mensaje` + `link` para WhatsApp. 10/min por IP.
+  calcula total y stock contra la tabla `productos`, sube la captura,
+  inserta con la clave anon (RLS sigue mandando) y devuelve `mensaje` +
+  `link` para WhatsApp. 10/min por IP; exige `Content-Length` (411 sin
+  él) y `Origin` del propio sitio (403 si no).
 - `POST /api/factura` — puerta delante de la Edge Function `factura`
   (devuelve 200 / 404 / 410). 60/min por IP.
 

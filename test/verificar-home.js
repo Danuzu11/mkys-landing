@@ -15,10 +15,6 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist', 'client');
 
-/* La página pide el catálogo a /api/productos: el mock sirve los mismos
-   16 productos del JSON para que la visita a /tienda no registre 404. */
-const CATALOGO = require('../src/data/catalogo.json');
-
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {
   console.error('ERROR: no hay build. Ejecuta antes: npm run build');
   process.exit(2);
@@ -72,11 +68,6 @@ const alfaDe = s => { const p = (s.match(/[\d.]+/g) || []).map(Number); return p
   const rotos = [];
   page.on('pageerror', e => errores.push(e.message));
   page.on('response', r => { if (r.status() >= 400) rotos.push(`${r.status()} ${r.url()}`); });
-  await page.route('**/api/productos', r => r.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ productos: CATALOGO.productos }),
-  }));
 
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
 
