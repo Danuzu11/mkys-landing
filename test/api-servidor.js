@@ -1,0 +1,270 @@
+/* Contrato del SERVIDOR: levanta el build real (dist/server/entry.mjs)
+   contra un Supabase simulado en red y pina el comportamiento que la suite
+   de navegador no puede ver: el precio lo calcula el servidor, el 429
+   anti-script usa el último salto del X-Forwarded-For, la foto se valida,
+   el stock se exige agregado y dist/client no arrastra credenciales.
+   No toca el proyecto real: el mock vive en este proceso. */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const RAIZ = path.resolve(__dirname, '..');
+const CATALOGO = require('../src/data/catalogo.json');
+const TASA = 932;
+
+const UUID_OK = '7a9e4d12-5c3b-4e8f-9a1b-2d6c8e0f4a71';
+const PNG_1x1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const resultados = [];
+function check(nombre, cond, detalle) {
+  resultados.push({ nombre, ok: !!cond });
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${nombre}  -> ${detalle}`);
+}
+
+function libre() {
+  return new Promise((resolver) => {
+    const s = http.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolver(port));
+    });
+  });
+}
+
+/* ---- Supabase simulado: catálogo, storage y transacciones ---- */
+function mockSupabase() {
+  const subidos = new Set();
+  const inserts = [];      // cuerpo de cada POST /rest/v1/transacciones
+  const servidor = http.createServer((req, res) => {
+    let cuerpo = '';
+    req.on('data', (d) => { cuerpo += d; });
+    req.on('end', () => {
+      const enviar = (estado, obj) => {
+        res.writeHead(estado, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(obj));
+      };
+      if (req.method === 'GET' && req.url.startsWith('/rest/v1/productos')) {
+        return enviar(200, CATALOGO.productos);
+      }
+      if (req.method === 'POST' && req.url.startsWith('/storage/v1/object/')) {
+        const nombre = req.url.split('/').pop();
+        if (subidos.has(nombre)) return enviar(409, { error: 'Duplicate', statusCode: '409' });
+        subidos.add(nombre);
+        return enviar(200, {});
+      }
+      if (req.method === 'POST' && req.url.startsWith('/rest/v1/transacciones')) {
+        const fila = JSON.parse(cuerpo || '{}');
+        if (inserts.some((f) => f.id === fila.id)) {
+          return enviar(409, { code: '23505', message: 'duplicate key value' });
+        }
+        inserts.push(fila);
+        return enviar(201, {});
+      }
+      if (req.method === 'POST' && req.url.startsWith('/functions/v1/factura')) {
+        return enviar(404, { error: 'not found' });
+      }
+      return enviar(404, { error: 'ruta del mock no implementada: ' + req.url });
+    });
+  });
+  return { servidor, subidos, inserts };
+}
+
+function pedido(url, campos, archivo, xff) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(campos)) fd.append(k, v);
+  if (archivo) fd.append('captura', archivo);
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'X-Forwarded-For': xff },
+    body: fd,
+  });
+}
+
+async function main() {
+  const mock = mockSupabase();
+  await new Promise((r) => mock.servidor.listen(0, '127.0.0.1', r));
+  const mockUrl = `http://127.0.0.1:${mock.servidor.address().port}`;
+  const puerto = await libre();
+
+  const servidor = spawn(process.execPath, ['dist/server/entry.mjs'], {
+    cwd: RAIZ,
+    env: {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: String(puerto),
+      PUBLIC_SUPABASE_URL: mockUrl,
+      PUBLIC_SUPABASE_ANON_KEY: 'clave-de-prueba',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  servidor.stdout.on('data', (d) => { log += d; });
+  servidor.stderr.on('data', (d) => { log += d; });
+
+  const api = `http://127.0.0.1:${puerto}/api`;
+
+  try {
+    let listo = false;
+    for (let i = 0; i < 80 && !listo; i++) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${puerto}/`);
+        listo = r.ok;
+      } catch { /* aún no */ }
+      if (!listo) await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!listo) throw new Error(`el servidor no arrancó:\n${log}`);
+
+    /* 1. S2 — el precio lo calcula el servidor: un total_bs manipulado
+          en el FormData se ignora y la fila guardada lleva el total de
+          la tabla. */
+    {
+      const r = await pedido(`${api}/pedido`, {
+        id: UUID_OK,
+        nombre: 'Prueba T6',
+        direccion: '',
+        nota: '',
+        entrega: 'retiro',
+        items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+        total_bs: '999999',           // el ataque clásico: se ignora
+        tasa_usd: '1',
+      }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '20.0.0.1');
+      const b = await r.json();
+      const fila = mock.inserts.find((f) => f.id === UUID_OK);
+      check('el total_bs manipulado se ignora (servidor calcula 890)',
+        r.status === 200 && b.totalBs === 890 && fila && fila.total_bs === 890,
+        `status=${r.status} totalBs=${b.totalBs} fila=${fila && fila.total_bs}`);
+      check('el mensaje del servidor lleva el total calculado',
+        typeof b.mensaje === 'string' && b.mensaje.includes('Total: Bs. 890'),
+        String(b.mensaje).includes('Total: Bs. 890'));
+    }
+
+    /* 2. Idempotencia en el servidor: el mismo uuid otra vez no duplica
+          la fila (el mock responde 23505 como PostgREST). */
+    {
+      const antes = mock.inserts.filter((f) => f.id === UUID_OK).length;
+      const r = await pedido(`${api}/pedido`, {
+        id: UUID_OK,
+        nombre: 'Prueba T6',
+        entrega: 'retiro',
+        items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+      }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '20.0.0.2');
+      const b = await r.json();
+      const despues = mock.inserts.filter((f) => f.id === UUID_OK).length;
+      check('el reintento responde ok:true sin duplicar la fila',
+        r.status === 200 && b.ok === true && antes === despues && despues === 1,
+        `status=${r.status} filas=${despues}`);
+    }
+
+    /* 3. S5 — rate limit: el presupuesto es por ÚLTIMO salto del
+          X-Forwarded-For; el primero (spoofeable) no abre cubo nuevo. */
+    {
+      let ultimo = 0;
+      for (let i = 0; i < 11; i++) {
+        const r = await fetch(`${api}/pedido`, {
+          method: 'POST',
+          headers: { 'X-Forwarded-For': '1.2.3.4, 30.0.0.1' },
+        });
+        ultimo = r.status;
+        if (r.status === 429) break;
+      }
+      const otraIp = await fetch(`${api}/pedido`, {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': '1.2.3.4, 30.0.0.2' },
+      });
+      check('429 en la 11ª petición con el mismo último salto',
+        ultimo === 429, `último status=${ultimo}`);
+      check('un primer salto falsificado NO abre cubo nuevo (30.0.0.2 es otra IP)',
+        otraIp.status !== 429, `status=${otraIp.status}`);
+    }
+
+    /* 4. Foto inválida: tipo fuera de la lista, cuerpo sobre el tope del
+          Content-Length (413 ANTES de parsear) y archivo sobre el tope de
+          archivo (400 después de parsear). */
+    {
+      const r1 = await pedido(`${api}/pedido`, {
+        id: '5f2b8c33-6d4e-4a91-8b7c-3e1f5a9d0c22',
+        nombre: 'Prueba T6', entrega: 'retiro',
+        items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+      }, new File(['hola'], 'nota.txt', { type: 'text/plain' }), '40.0.0.1');
+      const b1 = await r1.json();
+      const grande = new File([Buffer.alloc(11 * 1024 * 1024)], 'g.png', { type: 'image/png' });
+      const r2 = await pedido(`${api}/pedido`, {
+        id: '6c3d9a44-7e5f-4b02-9c8d-4f2a6b1e3d55',
+        nombre: 'Prueba T6', entrega: 'retiro',
+        items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+      }, grande, '40.0.0.2');
+      const b2 = await r2.json();
+      const mediano = new File([Buffer.alloc(10 * 1024 * 1024 + 512 * 1024)], 'm.png', { type: 'image/png' });
+      const r3 = await pedido(`${api}/pedido`, {
+        id: '7d4e0b55-8f6a-4c23-bd1e-5a3c9e0f6b44',
+        nombre: 'Prueba T6', entrega: 'retiro',
+        items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+      }, mediano, '40.0.0.3');
+      const b3 = await r3.json();
+      check('archivo que no es imagen -> 400 motivo tipo',
+        r1.status === 400 && b1.motivo === 'tipo', `status=${r1.status} motivo=${b1.motivo}`);
+      check('cuerpo de 11 MB -> 413 ANTES de parsear (guarda de Content-Length)',
+        r2.status === 413 && b2.motivo === 'peso', `status=${r2.status} motivo=${b2.motivo}`);
+      check('archivo de 10.5 MB -> 400 motivo peso DESPUÉS de parsear',
+        r3.status === 400 && b3.motivo === 'peso', `status=${r3.status} motivo=${b3.motivo}`);
+    }
+
+    /* 5. Stock agregado: por separado cada renglón de c3 (stock 3) pasa;
+          juntos (2+2) no. */
+    {
+      const r = await pedido(`${api}/pedido`, {
+        id: '8e5f1b66-9a7c-4d13-ae92-6b4d8f2c7e11',
+        nombre: 'Prueba T6', entrega: 'retiro',
+        items: JSON.stringify([
+          { id: 'c3', modo: 'peso', valor: 2 },
+          { id: 'c3', modo: 'peso', valor: 2 },
+        ]),
+      }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '50.0.0.1');
+      const b = await r.json();
+      check('dos renglones de c3 (2+2) contra stock 3 -> 400 stock agregado',
+        r.status === 400 && b.motivo === 'stock',
+        `status=${r.status} motivo=${b.motivo} msg=${b.msg || ''}`);
+    }
+
+    /* 6. S1 — el navegador no recibe credenciales: barrido de dist/client. */
+    {
+      const raiz = path.join(RAIZ, 'dist', 'client');
+      const prohibidos = [
+        /supabase\.co/, /eyJhbGciOiJIUzI1NiI/, /__MKYS/, /@supabase/, /sb_publishable/,
+      ];
+      const hallazgos = [];
+      const walk = (dir) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, e.name);
+          if (e.isDirectory()) { walk(p); continue; }
+          if (!/\.(html|js|mjs|css|json|map|txt)$/i.test(e.name)) continue;
+          const t = fs.readFileSync(p, 'utf8');
+          for (const re of prohibidos) {
+            if (re.test(t)) hallazgos.push(`${path.relative(raiz, p)} :: ${re}`);
+          }
+        }
+      };
+      walk(raiz);
+      check('dist/client sin credenciales ni rastros de Supabase (S1)',
+        hallazgos.length === 0, hallazgos.length ? hallazgos.join(' | ') : '0 hallazgos');
+    }
+  } finally {
+    servidor.kill();
+    mock.servidor.close();
+  }
+
+  const fallos = resultados.filter((x) => !x.ok).length;
+  console.log('='.repeat(60));
+  if (fallos === 0) {
+    console.log(`${resultados.length}/${resultados.length} comprobaciones de servidor OK`);
+    process.exit(0);
+  }
+  console.log(`FALLOS: ${fallos} de ${resultados.length}`);
+  process.exit(1);
+}
+
+main().catch((e) => { console.error('ERROR:', e.message); process.exit(1); });

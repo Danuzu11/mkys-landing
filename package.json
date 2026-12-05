@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "typecheck": "tsc --noEmit",
     "test": "node test/verificar.js",
+    "test:api": "node test/api-servidor.js",
     "test:home": "node test/verificar-home.js",
     "test:coherencia": "node test/coherencia-carrito.js"
   },
