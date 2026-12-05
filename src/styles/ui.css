@@ -12,7 +12,10 @@
   position:fixed;top:0;right:0;bottom:0;z-index:90;
   width:min(460px,100%);
   display:flex;flex-direction:column;
-  background:var(--verde-alto);
+  /* Papel, no verde: el panel flota sobre la página verde y si también
+     era verde se confundía con el fondo. Los bloques de DENTRO
+     (.talonario, .campos) siguen en --verde-suave y ahora resaltan. */
+  background:var(--blanco);
   background-image:var(--grano);
   border-left:2px solid var(--tinta);
   box-shadow:-14px 0 40px rgba(26,24,21,.3);
@@ -114,6 +117,7 @@
 .renglon-nom small{display:block;font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
 .renglon-total{
   font-family:var(--cuerpo);font-weight:700;font-size:1.125rem;
+  color:var(--verde);
   font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 .renglon-ctrl{display:flex;gap:8px;margin-top:10px;align-items:center;}
@@ -314,7 +318,8 @@ footer{
   width:min(440px,calc(100% - 32px));
   max-height:calc(100dvh - 32px);
   display:flex;flex-direction:column;
-  background:var(--verde-alto);background-image:var(--grano);
+  /* Papel: modal por encima del fondo verde, igual que el panel. */
+  background:var(--blanco);background-image:var(--grano);
   border:2px solid var(--tinta);border-radius:6px;
   box-shadow:0 26px 70px rgba(26,24,21,.5);
 }
@@ -365,7 +370,7 @@ footer{
 }
 .pago-monto-usd{
   font-family:var(--cuerpo);font-weight:700;font-size:1.25rem;
-  color:var(--tinta);margin-top:8px;font-variant-numeric:tabular-nums;
+  color:var(--verde);margin-top:8px;font-variant-numeric:tabular-nums;
 }
 .pago-tasa{font-size:.875rem;color:var(--tinta-media);margin-top:4px;}
 
@@ -383,7 +388,9 @@ footer{
 .pago-captura .oblig{font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
 .pago-captura input[type="file"]{
   width:100%;min-height:54px;padding:12px 14px;
-  background:var(--verde-alto);
+  /* Sobre la modal en papel, --verde-alto sería casi blanco: va en
+     --verde-suave para que el campo se note. */
+  background:var(--verde-suave);
   border:2px dashed var(--tinta);border-radius:4px;
   font-family:var(--cuerpo);font-size:1rem;
 }
@@ -441,7 +448,8 @@ dialog.aviso-modal{
   width:min(420px,calc(100% - 32px));
   max-height:calc(100dvh - 32px);
   overflow:auto;overscroll-behavior:contain;
-  background:var(--verde-alto);background-image:var(--grano);
+  /* Papel: la alerta también flota sobre el fondo verde. */
+  background:var(--blanco);background-image:var(--grano);
   color:var(--tinta);
   border:2px solid var(--tinta);border-radius:6px;
   box-shadow:0 26px 70px rgba(26,24,21,.5);
@@ -464,7 +472,10 @@ dialog.aviso-modal::backdrop{background:rgba(26,24,21,.66);}
 }
 .aviso-caja svg{width:22px;height:22px;flex:none;margin-top:2px;}
 .aviso-caja--error{background:#FBEEEB;border:2px solid var(--alerta);color:var(--alerta-hondo);}
-.aviso-caja--info{background:var(--verde-suave);border:2px solid var(--verde);color:var(--tinta);}
-.aviso-caja--info svg{color:var(--verde);}
+/* Confirmación: relleno claro y brillante + check, no el verde apagado
+   de antes. El icono va en --exito (3.3:1 sobre el relleno: gráfico ✓)
+   y el texto queda en tinta (14.6:1 ✓). */
+.aviso-caja--info{background:var(--exito-fondo);border:2px solid var(--exito);color:var(--tinta);}
+.aviso-caja--info svg{color:var(--exito);}
 .aviso-pie{display:flex;gap:10px;flex-wrap:wrap;padding:0 18px 18px;}
 .aviso-pie .btn{flex:1 1 140px;padding:0 16px;}

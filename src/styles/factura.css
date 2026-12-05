@@ -37,17 +37,21 @@
   letter-spacing:0;text-transform:none;color:var(--tinta-media);margin-top:4px;
 }
 
-/* Sello de estado: la misma lógica que el sello PEDIDO — verde porque es
-   una confirmación, tinta cuando todavía está en camino. */
+/* Sello de estado: la misma lógica que el sello PEDIDO — el que es
+   confirmación («Recibido») va en verde CLARO y BRILLANTE con check, no
+   en el verde apagado de antes; «En preparación» sigue en tinta porque
+   todavía no es un sí, y «Listo» queda en verde sólido como cierre. */
 .factura-estado{
   display:inline-flex;align-items:center;gap:8px;
   min-height:48px;padding:0 16px;border-radius:4px;
-  border:2px solid var(--tinta);background:var(--verde-suave);
+  border:2px solid var(--exito);background:var(--exito-fondo);
   font-family:var(--cuerpo);font-weight:700;font-size:1rem;color:var(--tinta);
 }
-.factura-estado svg{width:20px;height:20px;flex:none;}
-.factura-estado[data-estado='en_proceso']{background:var(--tinta);color:var(--verde-suave);}
+.factura-estado svg{width:20px;height:20px;flex:none;color:var(--exito);}
+.factura-estado[data-estado='en_proceso']{background:var(--tinta);border-color:var(--tinta);color:var(--verde-suave);}
+.factura-estado[data-estado='en_proceso'] svg{color:var(--verde-suave);}
 .factura-estado[data-estado='listo']{background:var(--verde);border-color:var(--verde);color:#fff;}
+.factura-estado[data-estado='listo'] svg{color:#fff;}
 
 /* --- Cuerpo: las dos hojas del libro --- */
 .factura-cuerpo{
@@ -80,8 +84,12 @@
 .factura-renglon .nom small{
   display:block;font-weight:400;font-size:.9375rem;color:var(--tinta-media);
 }
+/* Todo importe va en verde: es lo que el cliente está comprando y tiene
+   que resaltar. Lo que es subtítulo (la línea `small` con la expresión
+   del monto) se queda en --tinta-media. */
 .factura-renglon .importe{
   font-family:var(--cuerpo);font-weight:700;font-size:1.125rem;
+  color:var(--verde);
   font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 

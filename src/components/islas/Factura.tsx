@@ -35,9 +35,11 @@ type Vista = 'cargando' | 'ok' | 'sin-id' | 'no-existe' | 'cerrada' | 'error';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /* Lo que el cliente ve mientras el pedido se prepara. `entregado` y
-   `rechazado` nunca llegan acá: la función ya devolvió 410. */
+   `rechazado` nunca llegan acá: la función ya devolvió 410.
+   «Recibido» es confirmación, así que lleva check —el icono de lista
+   se leía como "pendiente de revisar", no como "ya lo tenemos". */
 const ESTADOS: Record<string, { texto: string; icono: string }> = {
-  pendiente: { texto: 'Recibido', icono: '#i-elegir' },
+  pendiente: { texto: 'Recibido', icono: '#i-check' },
   en_proceso: { texto: 'En preparación', icono: '#i-reloj' },
   listo: { texto: 'Listo para entrega', icono: '#i-check' },
 };
@@ -191,7 +193,7 @@ export default function Factura() {
             <span class="etiq">Total</span>
             <span>
               <span class="val">{money(f.total_bs)}</span>
-              <span class="usd">≈ {moneyUsd(f.total_usd)} · tasa {Math.round(f.tasa_usd)} Bs./US$</span>
+              <span class="usd">≈ {moneyUsd(f.total_usd)}</span>
             </span>
           </div>
         </section>

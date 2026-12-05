@@ -58,7 +58,8 @@ export default function Aviso() {
   };
 
   const tono = aviso?.tono ?? 'error';
-  const icono = tono === 'info' ? '#i-info' : '#i-alerta';
+  /* `info` es confirmación o instrucción, no fallo: lleva check. */
+  const icono = tono === 'info' ? '#i-check' : '#i-alerta';
 
   return (
     <dialog

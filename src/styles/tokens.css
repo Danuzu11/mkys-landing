@@ -30,6 +30,12 @@
 
    --alerta queda sólo para semántica: errores, "últimas unidades",
    "quitar" y el sello AGOTADO.
+
+   --exito y --exito-fondo son el verde de CONFIRMACIÓN: el sello de la
+   factura y el aviso informativo. El relleno es claro y brillante a
+   propósito —lo pidió el usuario— para que el check se lea como éxito.
+   Nunca es superficie de página ni fondo de modal: los modales son
+   papel (--blanco); verdes quedan sólo los bloques de contenido.
    ============================================================ */
 :root{
   --blanco:#FFFFFF;
@@ -52,6 +58,11 @@
 
   --alerta:#C2321F;
   --alerta-hondo:#A82A19;
+
+  /* Verde de confirmación: sello de la factura y aviso informativo.
+     Relleno claro y brillante; borde/icono con contraste ≥3:1. */
+  --exito:#12924A;
+  --exito-fondo:#BBF7D0;
 
   --linea:rgba(22,107,51,.22);
   --linea-suave:rgba(22,107,51,.12);

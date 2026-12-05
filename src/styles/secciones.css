@@ -300,7 +300,7 @@ h2{
 }
 .et-unitario{
   font-family:var(--cuerpo);font-weight:700;
-  font-size:1rem;color:var(--tinta-media);
+  font-size:1rem;color:var(--verde);
   font-variant-numeric:tabular-nums;
   margin-bottom:4px;
 }
