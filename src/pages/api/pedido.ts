@@ -13,7 +13,7 @@ import { CONFIG } from '../../config';
 import { esFlexible, fmtKg, itemsParaGuardar, kilosDe, totalDe } from '../../lib/pedido';
 import { armarMensaje } from '../../lib/whatsapp';
 import {
-  cfgServidor, encabezados, ES_UUID_V4, fetchConTope, ipDe, limitar,
+  cfgServidor, encabezados, ES_UUID_V4, fetchConTope, limiteDeRecurso,
   traerCatalogo, type CfgServidor,
 } from '../../lib/api-servidor';
 
@@ -34,7 +34,7 @@ const TOPE_ARCHIVO = 10 * 1024 * 1024; // 10 MB: la recodificación del cliente 
 const TOPE_CUERPO = TOPE_ARCHIVO + 1_000_000;
 const ID_PRODUCTO = /^[a-z0-9]{1,20}$/;
 const TOPE_RENGLONES = 50;
-const TOPE_VALOR = 1e7;
+const TOPE_VALOR = 1e7; // tope de abuso por renglón (≈10 M Bs.): nadie compra eso de verdad
 const TOPE_NOMBRE = { min: 2, max: 120 };
 const TOPE_TEXTO = 500; // sanción de abuso, no de negocio: el formulario no limita
 const TOPE_PEDIDOS = 10; // por IP y minuto — la S5 anti-script
@@ -58,8 +58,10 @@ async function subirCaptura(
     /* El reintento reutiliza el mismo uuid y por tanto el mismo nombre:
        si ya existe, la foto de este pedido ya está subida. */
     if (r.status === 409 || /duplicate|already exists/i.test(texto)) return 'duplicado';
+    console.error('[mkys] subida de captura rechazada:', r.status, texto.slice(0, 200));
     return 'fallo';
-  } catch {
+  } catch (e) {
+    console.error('[mkys] subida de captura sin respuesta:', e);
     return 'fallo';
   }
 }
@@ -79,8 +81,10 @@ async function insertarFila(cfg: CfgServidor, fila: Record<string, unknown>): Pr
     /* Clave duplicada = el reintento del mismo pedido: la fila ya existe
        con este id y el link sigue siendo el bueno. */
     if (r.status === 409 || /23505|duplicate|already exists/i.test(texto)) return 'duplicado';
+    console.error('[mkys] insert de transacción rechazado:', r.status, texto.slice(0, 200));
     return 'fallo';
-  } catch {
+  } catch (e) {
+    console.error('[mkys] insert de transacción sin respuesta:', e);
     return 'fallo';
   }
 }
@@ -106,21 +110,33 @@ export const POST: APIRoute = async (ctx) => {
   /* El límite va primero: es la puerta anti-script y no cuesta nada. */
   let socket: string | undefined;
   try { socket = ctx.clientAddress; } catch { socket = undefined; }
-  const espera = limitar(`pedido:${ipDe(request, socket)}`, TOPE_PEDIDOS);
-  if (espera > 0) {
-    return new Response(
-      JSON.stringify({ ok: false, motivo: 'limite' }),
-      { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(espera) } },
-    );
-  }
+  const bloqueado = limiteDeRecurso('pedido', request, socket, TOPE_PEDIDOS);
+  if (bloqueado) return bloqueado;
 
   const cfg = cfgServidor();
   if (!cfg) return json(500, { ok: false, motivo: 'sin-config' });
 
-  /* Tope de cuerpo ANTES de parsearlo: sin esta guarda, request.formData()
-     bufferiza bytes arbitrarios en el único proceso que sirve el sitio. */
-  const largo = Number(request.headers.get('content-length') ?? '0');
-  if (Number.isFinite(largo) && largo > TOPE_CUERPO) {
+  /* Origen: el POST sólo se acepta desde este sitio — o sin cabecera, que
+     es un cliente script que paga con su propia IP. Un Origin distinto
+     (incluido `null` de un iframe sandbox) ni gasta presupuesto
+     (hallazgo R1-CROSS-ORIGIN-ORDER-POST). */
+  const origen = request.headers.get('origin');
+  const host = request.headers.get('host');
+  if (origen) {
+    let coincide = false;
+    try { coincide = new URL(origen).host === host; } catch { coincide = false; }
+    if (!coincide) return json(403, { ok: false, motivo: 'origen' });
+  }
+
+  /* Tope de cuerpo ANTES de parsearlo: se EXIGE Content-Length — sin
+     cabecera (body chunked) o con valor no numérico no se parsea nada,
+     así request.formData() jamás bufferiza bytes arbitrarios en el único
+     proceso que sirve el sitio (CRITICAL R4-BODY-CHUNKED / R1-PEDIDO-
+     CHUNKED-BYPASS: mirar sólo el número dejaba colarse lo chunked). */
+  const crudo = request.headers.get('content-length');
+  if (crudo === null) return json(411, { ok: false, motivo: 'largo' });
+  const largo = Number(crudo);
+  if (!Number.isFinite(largo) || largo > TOPE_CUERPO) {
     return json(413, { ok: false, motivo: 'peso' });
   }
 
@@ -210,9 +226,12 @@ export const POST: APIRoute = async (ctx) => {
   if (insert === 'fallo') return json(502, { ok: false, motivo: 'insert' });
 
   /* El mensaje se arma ACÁ con los números de ACÁ: el chat y la base
-     dicen lo mismo, y ninguno de los dos sale de un navegador manipulado. */
-  const origen = (request.headers.get('origin') || new URL(request.url).origin).replace(/\/+$/, '');
-  const link = `${origen}/factura/?i=${id}`;
+     dicen lo mismo, y ninguno de los dos sale de un navegador manipulado.
+     El origen del link es el que pasó el filtro de arriba (o la URL de la
+     petición si no venía cabecera): un script ya no inyecta un dominio
+     ajeno en el link (hallazgo R1-ORIGIN-DERIVED-LINK). */
+  const origenLink = (origen || new URL(request.url).origin).replace(/\/+$/, '');
+  const link = `${origenLink}/factura/?i=${id}`;
   const mensaje = armarMensaje(
     { nombre, direccion, nota },
     items,

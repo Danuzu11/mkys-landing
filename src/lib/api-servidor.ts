@@ -74,20 +74,44 @@ export function ipDe(request: Request, socket?: string): string {
   return socket || 'local';
 }
 
+/** Una sola forma de rechazar por presupuesto agotado, compartida por los
+    endpoints (hallazgo R2-RATE-PRELUDE-DUP: el preludio estaba copiado en
+    cada archivo). Devuelve null si la petición pasa. */
+export function limiteDeRecurso(
+  recurso: string, request: Request, socket: string | undefined, tope: number,
+): Response | null {
+  const espera = limitar(`${recurso}:${ipDe(request, socket)}`, tope);
+  if (espera <= 0) return null;
+  return new Response(
+    JSON.stringify({ ok: false, motivo: 'limite' }),
+    { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(espera) } },
+  );
+}
+
 /* Catálogo: UNA sola consulta para las dos puertas (/api/productos y el
    cálculo de precios de /api/pedido) — hallazgo R2-duplicated-catalog-query. */
 export const CONSULTA_CATALOGO =
   'rest/v1/productos?select=id,nombre,cat,precio,unidad,stock&order=orden';
 
+/* Tope por llamada al upstream: en serie (catálogo → foto → fila) el peor
+   caso queda en ~15 s, igual que el tope del cliente (hallazgo
+   R4-SERIAL-TIMEOUT: con10 s cada uno se llegaba a30 s y el cliente ya
+   había rendido el link). */
+const TOPE_UPSTREAM_MS = 5_000;
+
 export async function traerCatalogo(cfg: CfgServidor): Promise<Producto[] | null> {
   try {
     const r = await fetch(`${cfg.url}/${CONSULTA_CATALOGO}`, {
       headers: encabezados(cfg),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(TOPE_UPSTREAM_MS),
     });
-    if (!r.ok) return null;
+    if (!r.ok) {
+      console.error('[mkys] catálogo no disponible, upstream:', r.status);
+      return null;
+    }
     return (await r.json()) as Producto[];
-  } catch {
+  } catch (e) {
+    console.error('[mkys] catálogo no disponible:', e);
     return null;
   }
 }
@@ -95,5 +119,5 @@ export async function traerCatalogo(cfg: CfgServidor): Promise<Producto[] | null
 /** Fetch con tope: un upstream colgado no sostiene la petición para siempre
     (hallazgo R4-NO-UPSTREAM-TIMEOUT). */
 export function fetchConTope(url: string, init?: RequestInit): Promise<Response> {
-  return fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
+  return fetch(url, { ...init, signal: AbortSignal.timeout(TOPE_UPSTREAM_MS) });
 }

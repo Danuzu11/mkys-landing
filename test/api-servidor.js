@@ -137,9 +137,30 @@ async function main() {
       check('el total_bs manipulado se ignora (servidor calcula 890)',
         r.status === 200 && b.totalBs === 890 && fila && fila.total_bs === 890,
         `status=${r.status} totalBs=${b.totalBs} fila=${fila && fila.total_bs}`);
-      check('el mensaje del servidor lleva el total calculado',
-        typeof b.mensaje === 'string' && b.mensaje.includes('Total: Bs. 890'),
-        String(b.mensaje).includes('Total: Bs. 890'));
+      /* Pin del mensaje REAL (no del espejo del suite de navegador):
+         si cambia el formato de src/lib/whatsapp.ts, falla acá — TASA
+         se usa de verdad (hallazgos R3-MOCK-MIRROR / R2-DEAD-TASA). */
+      const esperado = [
+        '*Bodegón MYKS — Pedido*',
+        '',
+        '• 1 kg de Carne molida de res — Bs. 890',
+        '',
+        '*Total: Bs. 890*',
+        `Equivalente: US$ 0.95 (tasa ${TASA} Bs./US$)`,
+        'Medios de pago: Cuenta 500000 · Banco Provincial · Pago móvil 0412558995',
+        'Captura de pago: la adjunto en este chat.',
+        '',
+        'Entrega: Retiro en el local',
+        'Cliente: Prueba T6',
+        '',
+        'Tu factura (con el estado de tu pedido):',
+        b.link,
+        '',
+        'Pedido enviado desde la página.',
+      ].join('\n');
+      check('el mensaje REAL coincide exactamente con el formato esperado',
+        typeof b.mensaje === 'string' && b.mensaje === esperado,
+        b.mensaje === esperado ? 'idéntico' : `distinto:\n${b.mensaje}`);
     }
 
     /* 2. Idempotencia en el servidor: el mismo uuid otra vez no duplica
@@ -159,26 +180,44 @@ async function main() {
         `status=${r.status} filas=${despues}`);
     }
 
-    /* 3. S5 — rate limit: el presupuesto es por ÚLTIMO salto del
-          X-Forwarded-For; el primero (spoofeable) no abre cubo nuevo. */
+    /* 3. S5 — rate limit: presupuesto EXACTO de 10 por minuto por el
+          ÚLTIMO salto del X-Forwarded-For. El primer salto (spoofeable)
+          no cambia nada: misma IP final con primer salto distinto sigue
+          bloqueada; una IP final distinta tiene su propio cubo sano. */
     {
-      let ultimo = 0;
-      for (let i = 0; i < 11; i++) {
+      const estados = [];
+      for (let i = 0; i < 10; i++) {
         const r = await fetch(`${api}/pedido`, {
           method: 'POST',
           headers: { 'X-Forwarded-For': '1.2.3.4, 30.0.0.1' },
+          body: '',
         });
-        ultimo = r.status;
-        if (r.status === 429) break;
+        estados.push(r.status);
       }
-      const otraIp = await fetch(`${api}/pedido`, {
+      const once = await fetch(`${api}/pedido`, {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': '1.2.3.4, 30.0.0.1' },
+        body: '',
+      });
+      const otroPrimerSalto = await fetch(`${api}/pedido`, {
+        method: 'POST',
+        headers: { 'X-Forwarded-For': '9.9.9.9, 30.0.0.1' },
+        body: '',
+      });
+      const otroUltimoSalto = await fetch(`${api}/pedido`, {
         method: 'POST',
         headers: { 'X-Forwarded-For': '1.2.3.4, 30.0.0.2' },
+        body: '',
       });
-      check('429 en la 11ª petición con el mismo último salto',
-        ultimo === 429, `último status=${ultimo}`);
-      check('un primer salto falsificado NO abre cubo nuevo (30.0.0.2 es otra IP)',
-        otraIp.status !== 429, `status=${otraIp.status}`);
+      check('las primeras 10 pasan (presupuesto exacto)',
+        estados.length === 10 && estados.every((s) => s !== 429),
+        estados.join(','));
+      check('la 11ª con el mismo último salto -> 429',
+        once.status === 429, `status=${once.status}`);
+      check('un primer salto falsificado NO cambia el presupuesto (30.0.0.1 sigue bloqueada)',
+        otroPrimerSalto.status === 429, `status=${otroPrimerSalto.status}`);
+      check('otra IP final abre su propio cubo sano (respuesta 400, no un 5xx)',
+        otroUltimoSalto.status === 400, `status=${otroUltimoSalto.status}`);
     }
 
     /* 4. Foto inválida: tipo fuera de la lista, cuerpo sobre el tope del
@@ -251,6 +290,109 @@ async function main() {
       walk(raiz);
       check('dist/client sin credenciales ni rastros de Supabase (S1)',
         hallazgos.length === 0, hallazgos.length ? hallazgos.join(' | ') : '0 hallazgos');
+    }
+
+    /* 7. Chunked sin Content-Length -> 411 ANTES de parsear (CRITICAL
+          R4-BODY-CHUNKED: el body chunked no trae CL y se colaba
+          directo al formData()). Se manda a mano, en chunked puro. */
+    {
+      const estado = await new Promise((resolver) => {
+        const req = http.request({
+          host: '127.0.0.1', port: puerto, method: 'POST', path: '/api/pedido',
+          headers: { 'Transfer-Encoding': 'chunked', 'X-Forwarded-For': '60.0.0.1' },
+        }, (res) => {
+          res.resume();
+          res.on('end', () => resolver(res.statusCode));
+        });
+        req.on('error', () => resolver(0));
+        req.write('pedazo-de-body-sin-content-length');
+        req.end();
+      });
+      check('body chunked sin Content-Length -> 411 antes de parsear',
+        estado === 411, `status=${estado}`);
+    }
+
+    /* 8. Origen: un Origin distinto del Host no llega ni a tocar el
+          cuerpo (hallazgo R1-CROSS-ORIGIN-ORDER-POST). */
+    {
+      const rp = await fetch(`${api}/pedido`, {
+        method: 'POST',
+        headers: { Origin: 'https://evil.example', 'X-Forwarded-For': '60.0.0.2' },
+        body: '',
+      });
+      const rf = await fetch(`${api}/factura`, {
+        method: 'POST',
+        headers: {
+          Origin: 'https://evil.example',
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': '60.0.0.3',
+        },
+        body: JSON.stringify({ id: UUID_OK }),
+      });
+      check('Origin distinto en /api/pedido -> 403 origen',
+        rp.status === 403, `status=${rp.status}`);
+      check('Origin distinto en /api/factura -> 403 origen',
+        rf.status === 403, `status=${rf.status}`);
+    }
+
+    /* 9. Contrato de /api/factura — antes sin ninguna aserción
+          (R3-ENDPOINTS-UNTESTED). */
+    {
+      const r1 = await fetch(`${api}/factura`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '60.0.0.4' },
+        body: JSON.stringify({ id: 'no-uuid' }),
+      });
+      const b1 = await r1.json();
+      const r2 = await fetch(`${api}/factura`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '60.0.0.5' },
+        body: JSON.stringify({ id: '11111111-2222-4333-8444-555555555555' }),
+      });
+      const r3 = await fetch(`${api}/factura`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '60.0.0.6' },
+        body: JSON.stringify({ id: UUID_OK, relleno: 'x'.repeat(8192) }),
+      });
+      check('factura con id que no es uuid -> 400 motivo id',
+        r1.status === 400 && b1.motivo === 'id', `status=${r1.status} motivo=${b1.motivo}`);
+      check('factura con uuid inexistente -> 404 (pase de la función simulada)',
+        r2.status === 404, `status=${r2.status}`);
+      check('factura con cuerpo de 8 KB -> 413 antes de parsear',
+        r3.status === 413, `status=${r3.status}`);
+    }
+
+    /* 10. Sin credenciales: el endpoint responde el 500 documentado
+           (sin-config), que es lo que DEPLOY.md promete. */
+    {
+      const puerto2 = await libre();
+      const sinCfg = spawn(process.execPath, ['dist/server/entry.mjs'], {
+        cwd: RAIZ,
+        env: {
+          ...process.env, HOST: '127.0.0.1', PORT: String(puerto2),
+          PUBLIC_SUPABASE_URL: '', PUBLIC_SUPABASE_ANON_KEY: '',
+        },
+        stdio: ['ignore', 'ignore', 'ignore'],
+      });
+      try {
+        let listo2 = false;
+        for (let i = 0; i < 80 && !listo2; i++) {
+          try {
+            const r = await fetch(`http://127.0.0.1:${puerto2}/`);
+            listo2 = r.ok;
+          } catch { /* aún no */ }
+          if (!listo2) await new Promise((r) => setTimeout(r, 250));
+        }
+        const r = await fetch(`http://127.0.0.1:${puerto2}/api/pedido`, {
+          method: 'POST', body: '',
+        });
+        const b = await r.json();
+        check('sin PUBLIC_* el endpoint responde 500 sin-config',
+          r.status === 500 && b.motivo === 'sin-config',
+          `status=${r.status} motivo=${b.motivo}`);
+      } finally {
+        sinCfg.kill();
+      }
     }
   } finally {
     servidor.kill();
