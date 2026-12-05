@@ -1,6 +1,8 @@
 # Despliegue
 
-Landing construida con Astro (salida estática) y servida por nginx dentro del contenedor.
+Landing construida con Astro (páginas pre-renderizadas) servida por el
+servidor standalone de `@astrojs/node` dentro del contenedor; las rutas
+`/api/*` corren en ese mismo proceso.
 
 ## Repositorio
 
@@ -11,28 +13,30 @@ Landing construida con Astro (salida estática) y servida por nginx dentro del c
 1. **Create Service → Dockerfile** (proveedor "Dockerfile").
 2. Rama: `main`.
 3. **Dockerfile path**: `./Dockerfile`.
-4. **Puerto**: `80` (es el que expone nginx).
+4. **Puerto**: `80` (lo sirve el proceso Node con `HOST=0.0.0.0` y `PORT=80`).
 5. **Environment** — variables de runtime (ver abajo).
 6. Deploy.
 
-El build **no necesita secretos**: el catálogo de la Fase 1 sale de
-`src/data/catalogo.json` y las credenciales se leen al arrancar el contenedor,
-no en el build.
+El build **no necesita secretos**: las credenciales se leen en runtime
+desde las variables de entorno del contenedor (`.env` está en
+`.gitignore` y en `.dockerignore`).
 
 ## Variables de entorno
 
-Se definen en el panel de Dokploy. También van en `.env` sólo para desarrollo
-local: `.env` está en `.gitignore` y en `.dockerignore`.
+Se definen en el panel de Dokploy y las lee el proceso Node al atender
+`/api/*`. **El navegador no recibe ninguna**: no existe `env.js` ni
+configuración embebida en el bundle (lo pina `npm run test:api`).
 
 | Variable | Alcance | Uso |
 | --- | --- | --- |
-| `PUBLIC_SUPABASE_URL` | público (llega al navegador) | Proyecto Supabase. **Ya se usa**: guarda el pedido y abre la factura. |
-| `PUBLIC_SUPABASE_ANON_KEY` | público (llega al navegador) | Clave publicable. **Ya se usa**; sólo sirve para lo que las RLS permiten (crear facturas y subir capturas). |
+| `PUBLIC_SUPABASE_URL` | **sólo servidor** (proceso Node) | Proyecto Supabase; la usan los endpoints `/api/*`. |
+| `PUBLIC_SUPABASE_ANON_KEY` | **sólo servidor** (proceso Node) | Clave publicable; sólo sirve para lo que las RLS permiten (crear facturas, subir capturas, leer el catálogo). |
 | `SUPABASE_SERVICE_KEY` | **sólo servidor** | **No hace falta en Dokploy.** La Edge Function `factura` recibe `SUPABASE_SERVICE_ROLE_KEY` sola, de Supabase. |
 
-**Falta configurarlas.** El build no las necesita, pero sin ellas el pedido
-sale igual por WhatsApp **sin factura ni link**: el guardado se salta y el
-aviso lo dice. Ponerlas en Dokploy = redeploy, sin tocar la imagen.
+**Falta configurarlas.** Sin ellas los endpoints responden
+`{ok:false, motivo:"sin-config"}` y el pedido sale igual por WhatsApp
+**sin factura ni link** (el cliente tiene fallback). Ponerlas en Dokploy =
+redeploy, sin tocar la imagen.
 
 ### Desarrollo local
 
@@ -44,44 +48,48 @@ PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co
 PUBLIC_SUPABASE_ANON_KEY=LA_CLAVE_PUBLISHABLE_DEL_PROYECTO
 ```
 
-Los valores están en Supabase → **Project Settings → API** (`Project URL` y
-`anon public`). `predev` y `prebuild` corren `scripts/env.mjs`, que convierte
-`.env` en `public/env.js`; sin `.env` genera el archivo vacío y la página
-funciona igual, sólo que sin factura.
+Los valores están en Supabase → **Project Settings → API** (`Project URL`
+y `anon public`). `npm run dev` los lee desde `.env` (verificado: el
+endpoint responde 200 con el catálogo). Sin `.env`, `/api/*` responde
+`sin-config` y la página funciona igual, sólo que sin factura.
 
-### Cómo llegan al navegador
+## Arquitectura de la Fase 2 (API propia)
 
-`docker/40-mkys-env.sh` se ejecuta en cada arranque del contenedor (punto de
-entrada de la imagen oficial de nginx) y escribe `/env.js` con esos valores.
-La página lo carga en el `<head>`. Cambiar una credencial en Dokploy = redeploy
-sin tocar el build.
+El navegador habla **sólo con `/api/*` en el mismo origen** — cero
+peticiones a `*.supabase.co`, cero credenciales en el bundle:
+
+- `GET /api/productos` — catálogo desde la tabla `productos` (60/min por IP).
+- `POST /api/pedido` — manda sólo la intención (sin precios); el servidor
+  calcula total y stock, sube la captura, inserta con la clave anon (RLS
+  sigue mandando) y devuelve `mensaje` + `link` para WhatsApp. 10/min por IP.
+- `POST /api/factura` — puerta delante de la Edge Function `factura`
+  (devuelve 200 / 404 / 410). 60/min por IP.
+
+Las páginas siguen pre-renderizadas en `dist/client`; sólo `/api` es
+dinámico (`export const prerender = false`).
 
 ## Build local
 
 ```bash
 docker build -t mkys-landing .
-docker run --rm -p 8080:80 mkys-landing
+docker run --rm -p 8080:80 \
+  -e PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co \
+  -e PUBLIC_SUPABASE_ANON_KEY=LA_CLAVE \
+  mkys-landing
 # http://localhost:8080
 ```
 
-## Ruta que NO se tomó (Fase 2 con API propia)
-
-El `Dockerfile` documenta un plan anterior: pasar la etapa final a
-`node:22-alpine` ejecutando `dist/server/entry.mjs` (adapter `@astrojs/node`)
-para un `POST /api/orders` con `export const prerender = false`.
-
-**No se usó.** La factura se guarda desde el navegador con la clave publicable
-y las RLS, y la lectura pasa por la Edge Function `factura` (la service role
-se la da Supabase, no Dokploy). El sitio sigue siendo estático y el Dockerfile
-no cambia.
+En producción esas variables las pone Dokploy; sin ellas la página
+funciona pero sin factura.
 
 ## Verificación
 
 ```bash
-npm run typecheck     # sin errores
-npm test              # 127/127 — tienda, pago, factura y envío
-npm run test:home     # 51/51  — portada con vídeo
-npm run test:coherencia # 8/8  — coherencia del carrito
+npm run typecheck       # sin errores
+npm test                # 130/130 — tienda, pago, factura y envío
+npm run test:api        # 10/10  — contrato del servidor (hermético)
+npm run test:home       # 51/51  — portada con vídeo
+npm run test:coherencia # 8/8    — coherencia del carrito
 ```
 
 Correrlos **en serie**: `test:home` en paralelo con `build` da un falso

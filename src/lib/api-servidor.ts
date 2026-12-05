@@ -8,10 +8,12 @@ export interface CfgServidor {
   clave: string;
 }
 
-/** Credenciales leídas en runtime (Dokploy / .env): jamás entran al bundle. */
+/** Credenciales leídas en runtime: manda el proceso Node (Dokploy); en
+    desarrollo, Vite entrega el `.env` por `import.meta.env`. Las dos vías
+    son de servidor — el navegador no recibe ninguna. */
 export function cfgServidor(): CfgServidor | null {
-  const url = process.env.PUBLIC_SUPABASE_URL;
-  const clave = process.env.PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.PUBLIC_SUPABASE_URL ?? import.meta.env.PUBLIC_SUPABASE_URL;
+  const clave = process.env.PUBLIC_SUPABASE_ANON_KEY ?? import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !clave) return null;
   return { url: url.replace(/\/+$/, ''), clave };
 }
