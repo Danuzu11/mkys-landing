@@ -126,6 +126,28 @@ para simplificar los pasos"
   cerrar sin confirmar deja el carrito y la tarjeta intactos; editar en la modal recalcula sin
   duplicar renglones; en teléfono entra completa. Capturas: `monto-desktop.png`, `monto-mobile.png`.
 
+### S9 — Tarjetas más chicas y precios a la medida de su importancia
+Cita: "bien ahora podemos hacer los tickets mas pequeños y [Image 1] podemos organizar mejor aqui la
+informacion y decir bien al cliente los precios deben esatr claros y de tamñaño correcto los
+necesarios oara los datos imporantes porque el precio por kilo esta muy pequeño"
+- **Tarjeta más chica:** el ritmo vertical baja (padding `0 18px 18px`, troquel `12px`, línea de
+  rasgado `12px/-18px/14px`, categoría 1rem, nombre 1.25rem, stock `4px 0 12px`) y el sello AGOTADO
+  **reemplaza** a la línea de stock — repetir "Agotado" hacía el ticket ~90px más alto que los
+  demás y `grid-auto-rows:1fr` lo repartía sobre TODA la grilla. Resultado: ~300px por tarjeta
+  (antes 452) sin perder el renglón alineado.
+- **Jerarquía de precios:** sin monto elegido, el número principal de la tarjeta **es el precio por
+  kilo** (Anton `clamp(2rem,3.4vw,2.7rem)`) con la unidad abajo ("por kilo", "por bolsa") y **no
+  aparece una cantidad que nadie eligió**. Con monto (en el pedido o conservado tras «Quitar»)
+  aparece la línea de precio unitario arriba (Atkinson 700 1.125rem), el total manda y el renglón
+  chico dice la cantidad; con «Por monto» dice `≈ X kg` para **nunca imprimir el total dos veces**.
+- **Modal:** el precio por kilo deja de ser una línea de 16px: pasa a **Anton 1.75rem (28px)** con
+  la unidad al lado en 1.0625rem, y el TOTAL queda en **2.5rem (40px)** como el número más grande
+  del diálogo.
+- Aceptación (Playwright): sin monto elegido el precio por kilo es el número principal (≥32px) sin
+  cantidad inventada; en la modal el precio por kilo ≥24px y el total ≥36px y ≥ que él; tarjeta
+  compacta (hueco muerto ≤40px, alto ≤400px); la agotada lleva sello, no línea de stock y mide lo
+  mismo que las demás; con «Por monto» el total no sale dos veces.
+
 ## Tasks
 
 | ID | S# | Ruta | Estado | Commit |
@@ -135,13 +157,14 @@ para simplificar los pasos"
 | T3 | S3, S4, S5 | inline | hecho | `2949930` |
 | T4 | S1–S5 | inline | hecho | (docs, este commit) |
 | T5 | S7 | inline | hecho | `6c955b3` |
-| T6 | S8 | inline | hecho | (este commit) |
+| T6 | S8 | inline | hecho | `9c52acc` |
+| T7 | S9 | inline | hecho | (este commit) |
 
 Rutas: todas **inline** — T1 y T3 comparten `Pago.tsx` (unidad de comportamiento
 del envío, no hay superficies disjuntas para writers en paralelo), T2 es <100
-líneas. T5 y T6 son un cambio entendido cada uno (`Pago.tsx`/`ui.css` y
-`Catalogo.tsx`/`ModalMonto.tsx` + sus checks) sin trigger de writer: ni tamaño
-ni paralelismo lo justifican. Sin delegación.
+líneas. T5, T6 y T7 son un cambio entendido cada uno (`Pago.tsx`/`ui.css`,
+`Catalogo.tsx`/`ModalMonto.tsx` y `Catalogo.tsx`/`secciones.css` + sus checks)
+sin trigger de writer: ni tamaño ni paralelismo lo justifican. Sin delegación.
 
 ## Log
 
@@ -217,3 +240,20 @@ nuestros tests). Corrida final: typecheck + build + 172/172 (verificar, +11 neto
 51/51 (home) + 8/8 (coherencia). Capturas nuevas: `monto-desktop.png`, `monto-mobile.png`.
 DESIGN.md: Price Tag sin editor + sección nueva Amount Dialog; tienda-pago-editar.md S1 anota que
 el foco al control fue reemplazado por esta modal.
+
+L9 (2026-12-06): petición verbatim del usuario: "bien ahora podemos hacer los tickets mas pequeños
+y [Image 1] podemos organizar mejor aqui la informacion y decir bien al cliente los precios deben
+esatr claros y de tamñaño correcto los necesarios oara los datos imporantes porque el precio por kilo
+esta muy pequeño". T7 completada. Diagnóstico con probe en el build: TODAS las tarjetas medían 452px
+y sólo 263px de contenido (hueco muerto de 83px) — la causa era doble: `grid-auto-rows:1fr` reparte
+el alto de la fila más alta sobre toda la grilla y esa fila la marcaba la agotada (353px de
+contenido) porque el sello AGOTADO sumaba ~90px encima de la línea de stock que también mostraba.
+Fix: el sello REEMPLAZA a la línea de stock (mismo dato, sin duplicarlo) y el ritmo vertical baja
+(padding 18, troquel 12, rasgado 12/-18/14, categoría 1rem, nombre 1.25rem, stock 4/12) → ~300px.
+Jerarquía: sin monto elegido el número principal de la tarjeta es EL PRECIO POR KILO (Anton) y no
+aparece una cantidad que nadie eligió; con monto aparece el precio unitario arriba, manda el total y
+el chico dice la cantidad — con «Por monto» dice `≈ X kg` para no imprimir el total dos veces.
+Modal: `.monto-unitario` pasa de 16px a Anton 1.75rem (28px) y el TOTAL a 2.5rem (40px). Test
+primero: 7 checks nuevos en rojo (175/182) y en verde con el cambio (182/182). Runners finales:
+typecheck + build + 182/182 + 25/25 + 51/51 + 8/8. DESIGN.md: Price Tag y Amount Dialog
+actualizados. Capturas regeneradas: `desktop.png` (grilla completa) y `monto-desktop.png`.

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
 import type { Linea, Producto } from '../../lib/tipos';
 import { CATEGORIAS } from '../../lib/catalogo';
-import { estadoStock, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
+import { estadoStock, fmtKg, kilosDe, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
 import { actualizarLinea, agregar, carrito$, prepararCarrito, setLinea } from '../../stores/carrito';
 import { estadoCatalogo$, busqueda$, filtro$, productos$, setBusqueda, setFiltro } from '../../stores/catalogo';
 import { borradores$, pulsar } from '../../stores/ui';
@@ -11,10 +11,29 @@ import ModalMonto from './ModalMonto';
 /* La tarjeta es sólo el ticket: categoría, nombre, precios, stock y el
    botón. El modo (por kilo / por monto) y la cantidad se deciden en la
    modal que abre ese mismo botón (S8). */
-function Etiqueta({ p, linea, enCarrito, onComprar }:
-  { p: Producto; linea: Linea; enCarrito: boolean; onComprar: () => void }) {
+function Etiqueta({ p, linea, conMonto, enCarrito, onComprar }: {
+  p: Producto;
+  linea: Linea;
+  /** El usuario ya eligió una cantidad (está en el pedido o quedó en el
+      borrador al quitarla): recién entonces la tarjeta muestra un total. */
+  conMonto: boolean;
+  enCarrito: boolean;
+  onComprar: () => void;
+}) {
   const agotado = p.stock <= 0;
   const st = estadoStock(p);
+
+  /* Jerarquía: sin monto elegido EL PRECIO POR KILO es el número
+     principal —es lo que el cliente compara— y no aparece una cantidad
+     que nadie eligió. Con monto, manda el total y el renglón chico dice
+     la cantidad. Con "Por monto" el total ES el monto, así que abajo
+     van los kilos: nunca la misma cifra dos veces. */
+  const principal = conMonto ? money(totalDe(p, linea)) : money(p.precio);
+  const chico = !conMonto
+    ? p.unidad
+    : linea.modo === 'monto'
+      ? `≈ ${fmtKg(kilosDe(p, linea))} kg`
+      : textoMonto(p, linea);
 
   return (
     <article class={`etiqueta${agotado ? ' agotada' : ''}`} data-id={p.id}>
@@ -22,13 +41,19 @@ function Etiqueta({ p, linea, enCarrito, onComprar }:
       <div class="rasgado" aria-hidden="true" />
       <div class="et-cat">{p.cat}</div>
       <h3 class="et-nom">{p.nombre}</h3>
-      <div class="et-unitario">{money(p.precio)} {p.unidad}</div>
-      <div class="et-precio">{money(totalDe(p, linea))}<small>{textoMonto(p, linea)}</small></div>
+      {conMonto && (
+        <div class="et-unitario">{money(p.precio)} {p.unidad}</div>
+      )}
+      <div class="et-precio">{principal}<small>{chico}</small></div>
       {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}
-      <div class={`stock ${st.cls}`}>
-        <svg aria-hidden="true"><use href={st.icono} /></svg>
-        {st.txt}
-      </div>
+      {/* El sello ya dice AGOTADO: la línea de stock sólo repetiría el
+          dato y, sobre todo, haría el ticket más alto que los demás. */}
+      {!agotado && (
+        <div class={`stock ${st.cls}`}>
+          <svg aria-hidden="true"><use href={st.icono} /></svg>
+          {st.txt}
+        </div>
+      )}
       <button
         type="button"
         class="agregar"
@@ -139,6 +164,7 @@ export default function Catalogo() {
             /* Con el producto en el carrito la fuente es SU línea: la tarjeta
                la pinta y la modal la edita, nunca arranca de un borrador viejo. */
             linea={carrito[p.id] ?? borradores[p.id] ?? borradorDe(p)}
+            conMonto={!!carrito[p.id] || !!borradores[p.id]}
             enCarrito={!!carrito[p.id]}
             onComprar={() => setComprando(p.id)}
           />

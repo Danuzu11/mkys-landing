@@ -247,9 +247,10 @@ h2{
 
 /* Todas las tarjetas miden lo mismo: sin desfasaje por columna y
    estiradas al alto de la fila. grid-auto-rows:1fr iguala TAMBIÉN
-   entre filas — sin eso, una fila con ticket agotado (sin control de
-   monto) quedaba 56px más baja que la anterior y la grilla se
-   tambaleaba. El hueco lo absorbe .agregar con margin-top:auto. */
+   entre filas — sin eso, una fila con un ticket más alto se notaba y
+   la grilla se tambaleaba. El sello AGOTADO reemplaza a la línea de
+   stock, así que un ticket sin existencias mide lo mismo que los demás
+   y el hueco que queda lo absorbe .agregar con margin-top:auto. */
 .etiquetas{
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(min(268px,100%),1fr));
@@ -267,7 +268,7 @@ h2{
   background-image:var(--grano);
   border:1px solid var(--linea);
   box-shadow:0 3px 14px rgba(22,107,51,.10);
-  padding:0 22px 22px;
+  padding:0 18px 18px;
   position:relative;
   display:flex;flex-direction:column;
   transition:transform .2s ease,box-shadow .2s ease;
@@ -282,27 +283,29 @@ h2{
   background:var(--verde-suave);
   box-shadow:inset 0 2px 4px rgba(22,107,51,.35);
   border:1px solid var(--linea);
-  margin:16px auto 0;
+  margin:12px auto 0;
 }
 .rasgado{
   border-top:2px dashed var(--linea);
-  margin:16px -22px 18px;
+  margin:12px -18px 14px;
 }
 .et-cat{
   font-family:var(--cuerpo);font-weight:700;
-  font-size:1.0625rem;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--tinta-media);margin-bottom:8px;
+  font-size:1rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--tinta-media);margin-bottom:6px;
 }
 .et-nom{
   font-family:var(--cuerpo);font-weight:700;
-  font-size:1.3125rem;line-height:1.2;letter-spacing:-.01em;
-  margin-bottom:14px;
+  font-size:1.25rem;line-height:1.2;letter-spacing:-.01em;
+  margin-bottom:10px;
 }
+/* El precio por kilo es lo que el cliente compara: su línea no puede
+   quedar en tamaño de nota. */
 .et-unitario{
   font-family:var(--cuerpo);font-weight:700;
-  font-size:1rem;color:var(--verde);
+  font-size:1.125rem;color:var(--verde);
   font-variant-numeric:tabular-nums;
-  margin-bottom:4px;
+  margin-bottom:2px;
 }
 .et-precio{
   font-family:var(--display);font-weight:800;
@@ -310,12 +313,12 @@ h2{
   line-height:1;letter-spacing:-.03em;
   color:var(--verde);
   font-variant-numeric:tabular-nums;
-  margin-bottom:6px;
+  margin-bottom:4px;
 }
 .et-precio small{
   display:block;font-family:var(--cuerpo);font-weight:400;
-  font-size:.9375rem;letter-spacing:0;color:var(--tinta-media);
-  margin-top:6px;
+  font-size:1rem;letter-spacing:0;color:var(--tinta-media);
+  margin-top:4px;
 }
 
 /* --- Control de monto: por kilo / por monto, o unidades enteras --- */
@@ -358,7 +361,7 @@ h2{
 .stock{
   display:inline-flex;align-items:center;gap:7px;
   font-size:.9375rem;font-weight:700;
-  padding:5px 0 16px;
+  padding:4px 0 12px;
 }
 .stock svg{width:1.05em;height:1.05em;}
 .stock.disponible{color:var(--tinta-media);}
@@ -383,26 +386,27 @@ h2{
 .etiqueta.agotada .et-unitario{color:#616863;}
 .etiqueta.agotada .et-precio{color:#616863;}
 .etiqueta.agotada .et-precio small{color:#616863;}
-.etiqueta.agotada .stock{color:#616863;}
 .etiqueta.agotada .troquel{
   background:#E4E7E5;
   box-shadow:inset 0 2px 4px rgba(26,24,21,.28);
 }
 
-/* Sello diagonal tipo goma. Va EN EL FLUJO, en el hueco que deja el
-   control de monto — así no tapa el precio ni el stock y la tarjeta
-   sigue midiendo lo mismo. La rotación es sólo visual: la caja sigue
-   ocupando su alto, que es lo que mantiene la fila pareja. */
+/* Sello diagonal tipo goma. Va EN EL FLUJO, en el lugar de la línea de
+   stock (el sello ya dice AGOTADO: repetirlo en la línea era ruido y,
+   sobre todo, hacía el ticket más alto que los demás y agrandaba toda
+   la fila). La rotación es sólo visual: la caja sigue ocupando su alto,
+   que es lo que mantiene la fila pareja. */
 .sello-agotado{
   display:block;
   width:max-content;
-  margin:16px auto 14px;
+  margin:8px auto;
   font-family:var(--cuerpo);font-weight:700;
-  font-size:1.375rem;letter-spacing:.14em;text-transform:uppercase;
+  font-size:1.125rem;letter-spacing:.14em;text-transform:uppercase;
+  line-height:1.2;
   color:var(--alerta);
   border:3px solid var(--alerta);
   border-radius:3px;
-  padding:6px 18px;
+  padding:4px 14px;
   background:rgba(255,255,255,.72);
   transform:rotate(-13deg);
   pointer-events:none;

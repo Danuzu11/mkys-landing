@@ -405,7 +405,60 @@ const server = http.createServer((req, res) => {
   await abrirMonto('c1');
 
   let txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('precio por defecto = Bs. 890 (1 kg)', txt.includes('890'), txt.replace(/\n/g, ' | '));
+
+  /* ---------- 3b. Jerarquía de precios y tarjeta compacta ----------
+     Sin monto elegido la tarjeta hace EL PRECIO POR KILO su número
+     principal (no una cantidad inventada) y el precio por kilo de la
+     modal deja de ser una línea de 16px. */
+  const info = await page.evaluate(() => {
+    const tarjeta = document.querySelector('.etiqueta[data-id="c1"]');
+    const precio = tarjeta?.querySelector('.et-precio');
+    const chico = precio?.querySelector('small');
+    const uni = tarjeta?.querySelector('.et-unitario');
+    const stock = tarjeta?.querySelector('.stock')?.getBoundingClientRect();
+    const btn = tarjeta?.querySelector('.agregar')?.getBoundingClientRect();
+    const modal = document.querySelector('.monto-modal');
+    const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+    const suma = tarjeta ? [...tarjeta.children]
+      .reduce((s, h) => s + h.getBoundingClientRect().height, 0) : 0;
+    const agotada = document.querySelector('.etiqueta[data-id="c4"]');
+    return {
+      tarjetaPrecio: precio?.innerText || '',
+      tarjetaChico: chico?.innerText || '',
+      tarjetaUnitario: uni ? uni.innerText : null,
+      pxPrecio: px(precio), pxChico: px(chico),
+      alto: tarjeta ? Math.round(tarjeta.getBoundingClientRect().height) : 0,
+      hueco: stock && btn ? Math.round(btn.top - stock.bottom) : -1,
+      contenido: Math.round(suma),
+      modalUnitario: px(modal?.querySelector('.monto-unitario strong')),
+      modalUnitarioTxt: modal?.querySelector('.monto-unitario')?.innerText || '',
+      modalTotal: px(modal?.querySelector('.monto-total strong')),
+      agotada: agotada ? {
+        sello: !!agotada.querySelector('.sello-agotado'),
+        stock: !!agotada.querySelector('.stock'),
+        contenido: [...agotada.children].reduce((s, h) => s + h.getBoundingClientRect().height, 0),
+      } : null,
+    };
+  });
+  check('sin monto elegido, el precio por kilo es el número principal',
+    txt.includes('890') && info.tarjetaChico.includes('por kilo'),
+    txt.replace(/\n/g, ' | '));
+  check('la tarjeta no inventa una cantidad que nadie eligió',
+    !info.tarjetaPrecio.includes('1 kg') && info.tarjetaUnitario === null,
+    JSON.stringify(info));
+  check('el precio principal de la tarjeta se ve grande (≥ 32px)',
+    info.pxPrecio >= 32, String(info.pxPrecio));
+  check('en la modal el precio por kilo se ve grande (≥ 24px)',
+    info.modalUnitario >= 24 && /890/.test(info.modalUnitarioTxt), JSON.stringify(info));
+  check('en la modal el total sigue siendo el número más grande',
+    info.modalTotal >= 36 && info.modalTotal >= info.modalUnitario, JSON.stringify(info));
+  check('la tarjeta queda compacta (hueco muerto ≤ 40px y menos de 400px)',
+    info.alto > 0 && info.alto <= 400 && info.hueco <= 40, JSON.stringify(info));
+  check('la tarjeta agotada lleva el sello y no repite la línea de stock',
+    !!info.agotada && info.agotada.sello && !info.agotada.stock, JSON.stringify(info.agotada));
+  check('la tarjeta agotada mide lo mismo que las demás (sin inflar la fila)',
+    !!info.agotada && Math.abs(info.agotada.contenido - info.contenido) <= 40,
+    JSON.stringify({ agotada: info.agotada && info.agotada.contenido, normal: info.contenido }));
 
   /* ---------- 4. Total vivo dentro de la modal ---------- */
   await page.fill('.monto-modal[data-id="c1"] .monto-campo', '0.8');
@@ -448,6 +501,16 @@ const server = http.createServer((req, res) => {
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
   check('confirmar en la modal deja 1.5 kg (Bs. 1.335) en la tarjeta',
     txt.includes('1.335'), txt.replace(/\n/g, ' | '));
+  const enPedido = await page.evaluate(() => {
+    const el = document.querySelector('.etiqueta[data-id="c1"]');
+    return {
+      precio: el?.querySelector('.et-precio')?.innerText || '',
+      unitario: el?.querySelector('.et-unitario')?.innerText || '',
+    };
+  });
+  check('la tarjeta en el pedido muestra total, cantidad y precio por kilo',
+    enPedido.unitario.includes('890') && enPedido.unitario.includes('por kilo')
+    && enPedido.precio.includes('1.5 kg'), JSON.stringify(enPedido));
   for (const id of ['v1', 'v2', 'b1', 'l1', 'f1']) {
     await comprarPorModal(id);
   }
@@ -486,6 +549,28 @@ const server = http.createServer((req, res) => {
   check('editar la cantidad no duplica renglones (sigue en 6)',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
+
+  /* Con "Por monto" el total ES el monto: la tarjeta muestra los kilos
+     en el renglón chico en vez de repetir la misma cifra dos veces. */
+  await abrirMonto('c1');
+  await page.click('.monto-modal[data-id="c1"] [data-modo="monto"]');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '200');
+  await page.click('.monto-modal[data-id="c1"] .monto-ok');
+  await cerrarMonto('c1');
+  const montoTxt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('con Por monto la tarjeta muestra los kilos, no el total dos veces',
+    (montoTxt.split('Bs. 200').length - 1) === 1 && /kg/.test(montoTxt),
+    montoTxt.replace(/\n/g, ' | '));
+
+  /* Se devuelve a 1.5 kg: el resto de la suite lee esa cantidad. */
+  await abrirMonto('c1');
+  await page.click('.monto-modal[data-id="c1"] [data-modo="peso"]');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '1.5');
+  await page.click('.monto-modal[data-id="c1"] .monto-ok');
+  await cerrarMonto('c1');
+  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('volver a 1.5 kg restaura el total de la tarjeta (Bs. 1.335)',
+    txt.includes('1.335'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 8. Abrir el panel ---------- */
   await page.click('.panel-gatillo');

@@ -625,9 +625,20 @@ dialog.monto-modal::backdrop{background:rgba(26,24,21,.66);}
   font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
   letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-media);
 }
+/* El precio por kilo es la referencia para comparar: número en Anton,
+   no una línea de 16px. La unidad queda al lado en cuerpo. */
 .monto-unitario{
-  font-family:var(--cuerpo);font-weight:700;font-size:1rem;
-  color:var(--verde);font-variant-numeric:tabular-nums;margin-top:6px;
+  display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;
+  margin-top:8px;
+}
+.monto-unitario strong{
+  font-family:var(--display);font-weight:800;
+  font-size:1.75rem;line-height:1;letter-spacing:-.03em;
+  color:var(--verde);font-variant-numeric:tabular-nums;
+}
+.monto-unitario span{
+  font-family:var(--cuerpo);font-weight:700;
+  font-size:1.0625rem;color:var(--tinta-media);
 }
 .monto-cerrar{
   flex:none;width:48px;height:48px;border-radius:4px;
@@ -650,7 +661,7 @@ dialog.monto-modal::backdrop{background:rgba(26,24,21,.66);}
   margin-bottom:6px;
 }
 .monto-total strong{
-  font-family:var(--display);font-weight:800;font-size:2.25rem;
+  font-family:var(--display);font-weight:800;font-size:2.5rem;
   line-height:1;letter-spacing:-.03em;color:var(--verde);
   font-variant-numeric:tabular-nums;
 }

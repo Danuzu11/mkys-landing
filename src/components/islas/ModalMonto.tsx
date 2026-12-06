@@ -58,7 +58,10 @@ export default function ModalMonto({ producto, linea, enCarrito, onCerrar, onCon
         <div class="monto-cab-txt">
           <p class="monto-cat">{producto.cat}</p>
           <h2 id="titMonto">{producto.nombre}</h2>
-          <p class="monto-unitario">{money(producto.precio)} {producto.unidad}</p>
+          <p class="monto-unitario">
+            <strong>{money(producto.precio)}</strong>
+            <span>{producto.unidad}</span>
+          </p>
         </div>
         <button type="button" class="monto-cerrar" aria-label="Cerrar la cantidad" onClick={cerrar}>
           <svg aria-hidden="true"><use href="#i-cerrar" /></svg>
