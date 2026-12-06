@@ -1,31 +1,20 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
 import type { Linea, Producto } from '../../lib/tipos';
 import { CATEGORIAS } from '../../lib/catalogo';
-import { estadoMonto, estadoStock, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
+import { estadoStock, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
 import { actualizarLinea, agregar, carrito$, prepararCarrito, setLinea } from '../../stores/carrito';
 import { estadoCatalogo$, busqueda$, filtro$, productos$, setBusqueda, setFiltro } from '../../stores/catalogo';
 import { borradores$, pulsar } from '../../stores/ui';
-import ControlMonto from './ControlMonto';
+import ModalMonto from './ModalMonto';
 
-function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrito: boolean }) {
+/* La tarjeta es sólo el ticket: categoría, nombre, precios, stock y el
+   botón. El modo (por kilo / por monto) y la cantidad se deciden en la
+   modal que abre ese mismo botón (S8). */
+function Etiqueta({ p, linea, enCarrito, onComprar }:
+  { p: Producto; linea: Linea; enCarrito: boolean; onComprar: () => void }) {
   const agotado = p.stock <= 0;
   const st = estadoStock(p);
-  const est = estadoMonto(p, linea);
-
-  /* En el carrito el botón sólo enfoca el control: la línea ya se edita en
-     vivo, así que el clic nunca vuelve a agregar ni suma. */
-  const alAgregar = () => {
-    if (enCarrito) {
-      const campo = document.querySelector(
-        `[data-campo][data-ctx="etiqueta"][data-id="${p.id}"]`) as HTMLInputElement | null;
-      campo?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      campo?.focus({ preventScroll: true });
-      return;
-    }
-    if (!agregar(p.id)) return;
-    pulsar();
-  };
 
   return (
     <article class={`etiqueta${agotado ? ' agotada' : ''}`} data-id={p.id}>
@@ -35,14 +24,6 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
       <h3 class="et-nom">{p.nombre}</h3>
       <div class="et-unitario">{money(p.precio)} {p.unidad}</div>
       <div class="et-precio">{money(totalDe(p, linea))}<small>{textoMonto(p, linea)}</small></div>
-      {!agotado && (
-        <ControlMonto
-          producto={p}
-          linea={linea}
-          ctx="etiqueta"
-          onChange={n => (enCarrito ? actualizarLinea(p.id, n) : setLinea(p.id, n))}
-        />
-      )}
       {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}
       <div class={`stock ${st.cls}`}>
         <svg aria-hidden="true"><use href={st.icono} /></svg>
@@ -52,8 +33,8 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
         type="button"
         class="agregar"
         data-add={p.id}
-        disabled={!agotado && !enCarrito && !est.ok}
-        onClick={alAgregar}
+        disabled={agotado}
+        onClick={onComprar}
       >
         {agotado ? 'Sin existencias' : enCarrito ? 'Editar cantidad' : 'Agregar al pedido'}
       </button>
@@ -63,7 +44,8 @@ function Etiqueta({ p, linea, enCarrito }: { p: Producto; linea: Linea; enCarrit
 }
 
 /* Isla catálogo: buscador + filtros + etiquetas. Sustituye a
-   pintarFiltros/pintarEtiquetas. */
+   pintarFiltros/pintarEtiquetas. La modal de cantidad vive acá (una sola)
+   para que nunca quede un <dialog> colgado de la tarjeta. */
 export default function Catalogo() {
   const productos = useStore(productos$);
   const estado = useStore(estadoCatalogo$);
@@ -71,6 +53,8 @@ export default function Catalogo() {
   const busqueda = useStore(busqueda$);
   const carrito = useStore(carrito$);
   const borradores = useStore(borradores$);
+  /* Producto cuya cantidad se está decidiendo; null = modal cerrada. */
+  const [comprando, setComprando] = useState<string | null>(null);
 
   useEffect(() => {
     prepararCarrito();
@@ -84,6 +68,28 @@ export default function Catalogo() {
         return p.nombre.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q);
       })
     : [];
+
+  const abierto = comprando ? productos.find(p => p.id === comprando) : undefined;
+  const enCarritoAbierto = !!(abierto && carrito[abierto.id]);
+  const lineaAbierta = abierto
+    ? (carrito[abierto.id] ?? borradores[abierto.id] ?? borradorDe(abierto))
+    : null;
+
+  /* Confirmar en la modal: con el producto ya agregado se actualiza la
+     línea (nunca se suma un renglón nuevo); sin agregar se guarda el
+     borrador y recién ahí entra al carrito. Cerrar cancela: esto sólo
+     corre con el botón primario. */
+  const alConfirmar = (nueva: Linea) => {
+    const id = comprando;
+    if (!id) return;
+    if (id in carrito) actualizarLinea(id, nueva);
+    else {
+      setLinea(id, nueva);
+      agregar(id);
+      pulsar();
+    }
+    setComprando(null);
+  };
 
   return (
     <>
@@ -131,12 +137,23 @@ export default function Catalogo() {
             key={p.id}
             p={p}
             /* Con el producto en el carrito la fuente es SU línea: la tarjeta
-               la edita en vivo y nunca arranca de un borrador viejo. */
+               la pinta y la modal la edita, nunca arranca de un borrador viejo. */
             linea={carrito[p.id] ?? borradores[p.id] ?? borradorDe(p)}
             enCarrito={!!carrito[p.id]}
+            onComprar={() => setComprando(p.id)}
           />
         ))}
       </div>
+
+      {abierto && lineaAbierta && (
+        <ModalMonto
+          producto={abierto}
+          linea={lineaAbierta}
+          enCarrito={enCarritoAbierto}
+          onCerrar={() => setComprando(null)}
+          onConfirmar={alConfirmar}
+        />
+      )}
     </>
   );
 }

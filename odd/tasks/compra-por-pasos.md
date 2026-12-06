@@ -3,6 +3,8 @@
 Objetivo: arreglar los tres problemas reportados en `http://localhost:4321/` (WhatsApp no abre,
 envío lento, flujo de compra no segmentado) y reestructurar la compra en: panel = sólo productos
 y total → modal paso 1 = datos + captura → modal paso 2 = confirmación.
+Ampliación (2026-12-05/06): la modal de pago en formato libro (S7) y la modal de cantidad que
+simplifica la tarjeta (S8).
 Rama: `flujo-compra` (desde `main`). Estrategia de entrega: work-unit commits en la rama, push
 sólo con confirmación del usuario. Runner: `npm run typecheck && npm build && npm test &&
 npm run test:api && npm run test:home && npm run test:coherencia` en serie.
@@ -101,6 +103,29 @@ responsive asi que manejemoslo bien para telefono usa playwerrite"
   formulario, Continuar visible sin scrollear); capturas `pago-libro-desktop.png` y
   `pago-mobile.png`.
 
+### S8 — El modo y la cantidad se deciden en una modal
+Cita: "pasemos lo de meter los de asignar precio o por kilo a una modal cuando undamos comprar
+para simplificar los pasos"
+- La tarjeta de producto se simplifica: pierde `ControlMonto` y queda sólo con troquel, categoría,
+  nombre, precio unitario, total, stock, botón y sello. El botón nunca se deshabilita por cantidad
+  (sólo por agotado): si el borrador quedó inválido, la modal abre y su botón primario explica por
+  qué.
+- «Agregar al pedido» abre `dialog.monto-modal` — un `<dialog>` nativo en el top layer, igual que la
+  de aviso (backdrop, trampa de foco y Escape sin apilar z-index). Cabecera: categoría, nombre,
+  precio unitario y ✕. Cuerpo: el control de monto («Por kilo»/«Por monto» sólo si el producto es
+  flexible, stepper, línea de ayuda) y una tarjeta de **total en vivo**. Pie: «Agregar al pedido» —
+  «Actualizar cantidad» si ya está en el carrito — deshabilitado mientras `estadoMonto` falla, y
+  «Seguir mirando».
+- El estado vive EN la modal: Escape, backdrop, ✕ y «Seguir mirando» cancelan sin tocar ni el
+  borrador ni la línea; sólo el botón primario escribe (`setLinea` + `agregar` + `pulsar`, o
+  `actualizarLinea` si ya estaba). Editar nunca suma un renglón nuevo.
+- Foco: al abrir cae en el campo de cantidad y el navegador lo devuelve al botón al cerrar.
+- Teléfono (≤480px): la modal mide `100% - 16px` y entra completa con total y botón a la vista.
+- Aceptación (Playwright): la tarjeta sin `.monto` ni `.monto-modos`; la modal abre centrada y
+  enfocada con el control dentro; total vivo (0.8 kg → Bs. 712); el stock deshabilita el confirmar;
+  cerrar sin confirmar deja el carrito y la tarjeta intactos; editar en la modal recalcula sin
+  duplicar renglones; en teléfono entra completa. Capturas: `monto-desktop.png`, `monto-mobile.png`.
+
 ## Tasks
 
 | ID | S# | Ruta | Estado | Commit |
@@ -109,12 +134,14 @@ responsive asi que manejemoslo bien para telefono usa playwerrite"
 | T2 | S2 | inline | hecho | `be4e659` |
 | T3 | S3, S4, S5 | inline | hecho | `2949930` |
 | T4 | S1–S5 | inline | hecho | (docs, este commit) |
-| T5 | S7 | inline | hecho | (este commit) |
+| T5 | S7 | inline | hecho | `6c955b3` |
+| T6 | S8 | inline | hecho | (este commit) |
 
 Rutas: todas **inline** — T1 y T3 comparten `Pago.tsx` (unidad de comportamiento
 del envío, no hay superficies disjuntas para writers en paralelo), T2 es <100
-líneas. T5 es un solo cambio entendido (`Pago.tsx` + `ui.css` + sus checks) sin
-trigger de writer: ni tamaño ni paralelismo lo justifican. Sin delegación.
+líneas. T5 y T6 son un cambio entendido cada uno (`Pago.tsx`/`ui.css` y
+`Catalogo.tsx`/`ModalMonto.tsx` + sus checks) sin trigger de writer: ni tamaño
+ni paralelismo lo justifican. Sin delegación.
 
 ## Log
 
@@ -173,3 +200,20 @@ hacía a mitad de la animación `modal-entra` (la modal todavía estaba 33px má
 esperando 350 ms como ya hacen el resto de las secciones. Corrida final: typecheck + build + 161/161
 (verificar) + 25/25 (api) + 51/51 (home) + 8/8 (coherencia). Capturas nuevas:
 `pago-libro-desktop.png`, `pago-mobile.png`. DESIGN.md: Payment Dialog reescrito como book spread.
+
+L8 (2026-12-06): petición verbatim del usuario: "pasemos lo de meter los de asignar precio o por kilo
+a una modal cuando undamos comprar para simplificar los pasos". T6 completada: la tarjeta perdió
+`ControlMonto` (queda troquel, categoría, nombre, precio unitario, total, stock, botón, sello) y el
+botón abre `dialog.monto-modal` — `<dialog>` nativo en top layer como la de aviso — con el control
+de monto, una tarjeta de total en vivo y el pie «Agregar al pedido» / «Actualizar cantidad»
+(deshabilitado si `estadoMonto` falla) + «Seguir mirando». La cantidad vive en estado local de la
+modal: cerrar cancela sin tocar borrador ni línea, sólo el primario escribe (`setLinea` + `agregar`
++ `pulsar`, o `actualizarLinea` si ya estaba). Foco al campo de cantidad al abrir. Test primero: los
+checks nuevos (tarjeta sin `.monto`, modal centrada y enfocada, control dentro, total vivo, stock,
+cancelar) salieron en rojo sobre el build anterior — los dos primeros fallaron y la corrida cortó
+con timeout esperando la modal que no existía — y en verde con el cambio. `ctx` de `ControlMonto`
+pasa a `'etiqueta' | 'modal'` y el control se renderiza con `data-ctx="modal"` (lo consumen sólo
+nuestros tests). Corrida final: typecheck + build + 172/172 (verificar, +11 netos) + 25/25 (api) +
+51/51 (home) + 8/8 (coherencia). Capturas nuevas: `monto-desktop.png`, `monto-mobile.png`.
+DESIGN.md: Price Tag sin editor + sección nueva Amount Dialog; tienda-pago-editar.md S1 anota que
+el foco al control fue reemplazado por esta modal.

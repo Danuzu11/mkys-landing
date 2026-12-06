@@ -6,14 +6,15 @@ const normalizar = (v: number) => String(Math.round(v * 100) / 100);
 
 interface Props {
   producto: Producto;
-  /** Línea real: el borrador de la etiqueta. El renglón del panel es de
-      sólo lectura, así que este control vive sólo en la tarjeta. */
+  /** Línea que el usuario está decidiendo: el borrador de la tarjeta o la
+      línea ya agregada. El renglón del panel es de sólo lectura, así que
+      este control vive sólo en la modal. */
   linea: Linea;
-  ctx: 'etiqueta';
+  ctx: 'etiqueta' | 'modal';
   onChange: (nueva: Linea) => void;
 }
 
-/* Control de monto de la tarjeta de producto. El input conserva el texto
+/* Control de monto de la modal de cantidad. El input conserva el texto
    mientras se escribe (nunca lo normaliza a mitad de la palabra) y sólo
    se sincroniza cuando el valor cambia por fuera. */
 export default function ControlMonto({ producto, linea, ctx, onChange }: Props) {

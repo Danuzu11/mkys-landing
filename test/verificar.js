@@ -345,41 +345,111 @@ const server = http.createServer((req, res) => {
     String(await page.locator('.etiqueta').count()));
   await page.click('.filtro[data-cat="Todos"]');
 
-  /* ---------- 3. Modelo de monto en las etiquetas ---------- */
-  check('producto por kilo tiene toggle kg/Bs.',
-    await page.locator('.etiqueta[data-id="c1"] .monto-modos button').count() === 2);
-  check('producto por unidad NO tiene toggle',
-    await page.locator('.etiqueta[data-id="v1"] .monto-modos').count() === 0);
+  /* ---------- 3. El control de monto vive en una modal (S8) ----------
+     La tarjeta se simplifica (nombre, precios, stock y el botón) y al
+     pulsar comprar abre la modal con el modo y la cantidad. */
+  const abrirMonto = async (id) => {
+    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+    await page.waitForSelector(`.monto-modal[data-id="${id}"][open]`, { timeout: 3000 });
+    await page.waitForTimeout(200);                     // dejar que el campo tome el foco
+  };
+  const cerrarMonto = async (id) =>
+    page.waitForSelector(`.monto-modal[data-id="${id}"]`, { state: 'hidden', timeout: 3000 });
+  const comprarPorModal = async (id) => {
+    await abrirMonto(id);
+    await page.click(`.monto-modal[data-id="${id}"] .monto-ok`);
+    await cerrarMonto(id);
+  };
+
+  check('la tarjeta ya no trae el control de monto',
+    await page.locator('.etiqueta[data-id="c1"] .monto').count() === 0);
+  check('la tarjeta ya no trae el toggle de modo',
+    await page.locator('.etiqueta[data-id="c1"] .monto-modos').count() === 0);
+
+  await abrirMonto('c1');
+  const mmodal = await page.evaluate(() => {
+    const el = document.querySelector('.monto-modal[data-id="c1"]');
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    return {
+      modal: el.getAttribute('aria-modal'), abierto: el.hasAttribute('open'),
+      centroX: Math.round(b.left + b.width / 2), centroY: Math.round(b.top + b.height / 2),
+      vw: window.innerWidth, vh: window.innerHeight,
+      campos: el.querySelectorAll('.monto-campo').length,
+      modos: el.querySelectorAll('.monto-modos button').length,
+      enfocado: document.activeElement?.classList.contains('monto-campo') ?? false,
+    };
+  });
+  check('comprar abre la modal de monto',
+    !!mmodal && mmodal.abierto && mmodal.modal === 'true', JSON.stringify(mmodal));
+  check('la modal de monto queda centrada en la pantalla',
+    !!mmodal && Math.abs(mmodal.centroX - mmodal.vw / 2) < 3
+    && Math.abs(mmodal.centroY - mmodal.vh / 2) < 3,
+    JSON.stringify(mmodal));
+  check('el control de monto vive dentro de la modal',
+    !!mmodal && mmodal.campos === 1, JSON.stringify(mmodal));
+  check('la modal trae el toggle kg/Bs. para producto por kilo',
+    !!mmodal && mmodal.modos === 2, JSON.stringify(mmodal));
+  check('al abrir, el foco entra en la cantidad',
+    !!mmodal && mmodal.enfocado, JSON.stringify(mmodal));
+  await page.screenshot({ path: path.join(REVIEW, 'monto-desktop.png') });
+
+  /* Producto por unidad: la modal no ofrece modo, sólo unidades. */
+  await page.keyboard.press('Escape');
+  await cerrarMonto('c1');
+  await abrirMonto('v1');
+  check('producto por unidad NO tiene toggle en la modal',
+    await page.locator('.monto-modal[data-id="v1"] .monto-modos').count() === 0);
+  await page.keyboard.press('Escape');
+  await cerrarMonto('v1');
+  await abrirMonto('c1');
 
   let txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
   check('precio por defecto = Bs. 890 (1 kg)', txt.includes('890'), txt.replace(/\n/g, ' | '));
 
-  /* ---------- 4. Precio vivo por peso ---------- */
-  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '0.8');
-  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('0.8 kg -> Bs. 712', txt.includes('712'), txt.replace(/\n/g, ' | '));
+  /* ---------- 4. Total vivo dentro de la modal ---------- */
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '0.8');
+  let totalModal = await page.locator('.monto-modal[data-id="c1"] .monto-total').innerText();
+  check('0.8 kg -> Bs. 712 en el total de la modal',
+    totalModal.includes('712'), totalModal.replace(/\n/g, ' | '));
 
   /* ---------- 5. Modo "Por monto" ---------- */
-  await page.click('.etiqueta[data-id="c1"] [data-modo="monto"]');
-  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '200');
-  let ayuda = await page.locator('.etiqueta[data-id="c1"] .monto-ayuda').innerText();
+  await page.click('.monto-modal[data-id="c1"] [data-modo="monto"]');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '200');
+  let ayuda = await page.locator('.monto-modal[data-id="c1"] .monto-ayuda').innerText();
   check('Bs. 200 muestra la equivalencia en kg', /kg/.test(ayuda), ayuda);
-  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('con monto fijo el total es el monto', txt.includes('200'), txt.replace(/\n/g, ' | '));
+  totalModal = await page.locator('.monto-modal[data-id="c1"] .monto-total').innerText();
+  check('con monto fijo el total es el monto', totalModal.includes('200'),
+    totalModal.replace(/\n/g, ' | '));
 
-  /* ---------- 6. Stock respetado ---------- */
-  await page.click('.etiqueta[data-id="c1"] [data-modo="peso"]');
-  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '99');
-  check('99 kg excede el stock -> Agregar deshabilitado',
-    await page.locator('.etiqueta[data-id="c1"] .agregar').isDisabled());
-  ayuda = await page.locator('.etiqueta[data-id="c1"] .monto-ayuda').innerText();
+  /* ---------- 6. Stock respetado y cierre sin confirmar ---------- */
+  await page.click('.monto-modal[data-id="c1"] [data-modo="peso"]');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '99');
+  check('99 kg excede el stock -> confirmar deshabilitado',
+    await page.locator('.monto-modal[data-id="c1"] .monto-ok').isDisabled());
+  ayuda = await page.locator('.monto-modal[data-id="c1"] .monto-ayuda').innerText();
   check('el aviso dice cuánto queda', /Solo quedan/.test(ayuda), ayuda);
 
-  /* ---------- 7. Agregar varios productos (panel cerrado) ---------- */
-  await page.fill('.etiqueta[data-id="c1"] .monto-campo', '1.5');
-  await page.click('.etiqueta[data-id="c1"] .agregar');
+  await page.click('.monto-modal[data-id="c1"] .monto-cerrar');
+  await cerrarMonto('c1');
+  check('cerrar sin confirmar deja el carrito vacío',
+    (await page.locator('.panel-gatillo .cuenta').innerText()) === '0',
+    await page.locator('.panel-gatillo .cuenta').innerText());
+  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('cerrar sin confirmar no cambia la tarjeta (sigue en Bs. 890)',
+    txt.includes('890'), txt.replace(/\n/g, ' | '));
+
+  /* ---------- 7. Agregar varios productos (panel cerrado) ----------
+     1.5 kg = Bs. 1.335: la cantidad se elige en la modal y se confirma. */
+  await abrirMonto('c1');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '1.5');
+  await page.click('.monto-modal[data-id="c1"] .monto-ok');
+  await cerrarMonto('c1');
+  txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
+  check('confirmar en la modal deja 1.5 kg (Bs. 1.335) en la tarjeta',
+    txt.includes('1.335'), txt.replace(/\n/g, ' | '));
   for (const id of ['v1', 'v2', 'b1', 'l1', 'f1']) {
-    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+    await comprarPorModal(id);
   }
   check('el gatillo cuenta 6 productos',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
@@ -394,21 +464,24 @@ const server = http.createServer((req, res) => {
   check('los productos sin agregar siguen diciendo Agregar al pedido',
     (await page.locator('.etiqueta[data-id="c2"] .agregar').innerText()).trim() === 'Agregar al pedido');
 
-  await page.click('.etiqueta[data-id="c1"] .agregar');
+  await abrirMonto('c1');
   check('Editar cantidad no vuelve a sumar (la cuenta sigue en 6)',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
-  const focoCampo = await page.evaluate(() => {
-    const el = document.activeElement;
-    return !!el && el.hasAttribute('data-campo') && el.getAttribute('data-id') === 'c1';
-  });
-  check('Editar cantidad enfoca el control de la tarjeta', focoCampo);
+  check('la modal abre con la cantidad ya elegida (1.5)',
+    (await page.inputValue('.monto-modal[data-id="c1"] .monto-campo')) === '1.5',
+    await page.inputValue('.monto-modal[data-id="c1"] .monto-campo'));
+  await page.keyboard.press('Escape');
+  await cerrarMonto('c1');
 
   /* Editar la cantidad con el producto ya agregado cambia la tarjeta al
      instante y NO crea un segundo renglón. v1: 3 × Bs. 120 = Bs. 360. */
-  await page.fill('.etiqueta[data-id="v1"] .monto-campo', '3');
+  await abrirMonto('v1');
+  await page.fill('.monto-modal[data-id="v1"] .monto-campo', '3');
+  await page.click('.monto-modal[data-id="v1"] .monto-ok');
+  await cerrarMonto('v1');
   txt = await page.locator('.etiqueta[data-id="v1"] .et-precio').innerText();
-  check('editar en la tarjeta recalcula el precio al instante (Bs. 360)',
+  check('editar en la modal recalcula el precio al instante (Bs. 360)',
     txt.includes('360'), txt.replace(/\n/g, ' | '));
   check('editar la cantidad no duplica renglones (sigue en 6)',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
@@ -431,8 +504,8 @@ const server = http.createServer((req, res) => {
     txt.includes('1.5 kg') && txt.includes('1.335'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 10. El renglón es de sólo lectura ----------
-     La cantidad se fija en la tarjeta del producto: el talonario no
-     lleva editor propio (un solo editor por número, para que el panel
+     La cantidad se fija en la modal de monto de la tarjeta: el talonario
+     no lleva editor propio (un solo editor por número, para que el panel
      no se desordene). */
   const editorsPanel = await page.locator('.renglon[data-id="c1"] .monto-campo').count();
   check('el renglón del panel no repite el editor de cantidad', editorsPanel === 0,
@@ -873,7 +946,7 @@ const server = http.createServer((req, res) => {
      El envío lo vació: las capturas de teléfono y la prueba final de
      Limpiar necesitan un pedido real en pantalla. */
   for (const id of ['c1', 'v1', 'v2', 'b1', 'l1', 'f1']) {
-    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+    await comprarPorModal(id);
   }
   check('el carrito vuelve a llenarse para las capturas',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
@@ -902,6 +975,32 @@ const server = http.createServer((req, res) => {
   }));
   check('teléfono sin desborde horizontal', m.s <= m.c + 1, `${m.s} vs ${m.c}`);
   await page.screenshot({ path: path.join(REVIEW, 'mobile.png'), fullPage: true });
+
+  /* ---------- 16a. La modal de cantidad en teléfono ----------
+     Con el producto ya agregado el botón dice Editar cantidad: la modal
+     tiene que entrar completa en la pantalla con el total y la acción. */
+  await abrirMonto('c1');
+  const telMonto = await page.evaluate(() => {
+    const el = document.querySelector('.monto-modal[data-id="c1"]');
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    const ok = el.querySelector('.monto-ok')?.getBoundingClientRect();
+    return {
+      i: Math.round(b.left), d: Math.round(b.right), t: Math.round(b.top), a: Math.round(b.bottom),
+      total: el.querySelector('.monto-total')?.textContent || '',
+      okAbajo: ok ? Math.round(ok.bottom) : 0,
+      desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  check('en teléfono la modal de cantidad entra completa',
+    !!telMonto && telMonto.i >= 0 && telMonto.d <= 390 && telMonto.desborde <= 1,
+    JSON.stringify(telMonto));
+  check('en teléfono el total y el botón quedan a la vista',
+    !!telMonto && telMonto.okAbajo > 0 && telMonto.okAbajo <= 844 && /1\.5|360|750|890/.test(telMonto.total),
+    JSON.stringify(telMonto));
+  await page.screenshot({ path: path.join(REVIEW, 'monto-mobile.png') });
+  await page.keyboard.press('Escape');          // cerrar la modal de cantidad
+  await cerrarMonto('c1');
 
   await page.click('.panel-gatillo');
   await page.waitForSelector('.panel.abierto', { timeout: 3000 });
@@ -1014,7 +1113,7 @@ const server = http.createServer((req, res) => {
      se agrega uno y se vuelve a abrir. */
   await page.keyboard.press('Escape');          // cerrar el panel
   await page.waitForTimeout(450);
-  await page.click('.etiqueta[data-id="c1"] .agregar');
+  await comprarPorModal('c1');
   await page.click('.panel-gatillo');
   await page.waitForSelector('.panel.abierto', { timeout: 3000 });
   await page.waitForTimeout(350);
@@ -1031,7 +1130,7 @@ const server = http.createServer((req, res) => {
   await page.keyboard.press('Escape');          // cerrar el panel
   await page.waitForTimeout(450);
   for (const id of ['c1', 'v1', 'v2', 'b1', 'l1', 'f1']) {
-    await page.click(`.etiqueta[data-id="${id}"] .agregar`);
+    await comprarPorModal(id);
   }
   check('el fallback arranca con el carrito lleno',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
