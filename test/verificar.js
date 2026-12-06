@@ -440,10 +440,18 @@ const server = http.createServer((req, res) => {
   check('el renglón conserva el botón Quitar',
     await page.locator('.renglon[data-id="c1"] .quitar').count() === 1);
 
-  /* ---------- 11. Formulario y scroll ---------- */
-  await page.fill('#campoNombre', 'María Pérez');
-  await page.fill('#campoDireccion', 'Calle 5, casa 12');
-  await page.fill('#campoNota', 'Sin tomate');
+  /* ---------- 11. Panel sólo con productos y total (S3) ----------
+     El formulario de datos vive ahora en la modal de pago: el panel no
+     tiene campos, ni botón de ubicación, ni formulario. */
+  const enPanel = await page.evaluate(() => ({
+    nombre: document.querySelectorAll('#panelPedido #campoNombre').length,
+    direccion: document.querySelectorAll('#panelPedido #campoDireccion').length,
+    nota: document.querySelectorAll('#panelPedido #campoNota').length,
+    ubicacion: document.querySelectorAll('#panelPedido #btnUbicacion').length,
+    form: document.querySelectorAll('#panelPedido form').length,
+  }));
+  check('el panel no tiene formulario ni campos de datos (S3)',
+    Object.values(enPanel).every(v => v === 0), JSON.stringify(enPanel));
 
   m = await page.evaluate(() => {
     const el = document.getElementById('panelCuerpo');
@@ -455,8 +463,15 @@ const server = http.createServer((req, res) => {
   const totalEsperado = await page.locator('#totalPedido').innerText();
   await page.screenshot({ path: path.join(REVIEW, 'panel-desktop.png') });
 
-  /* ---------- 12. Dirección desde Google Maps ----------
-     Geolocalización mockeada: el botón escribe el enlace del pin y el
+  /* ---------- 12. Modal paso 1: datos y Google Maps (S4) ---------- */
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  check('el botón Pagar abre la modal en su paso 1',
+    await page.locator('.pago-modal').isVisible()
+    && /Paso 1 de 2/.test(await page.locator('.pago-paso').innerText()),
+    await page.locator('.pago-paso').innerText());
+
+  /* Geolocalización mockeada: el botón escribe el enlace del pin y el
      chip verde marca que es un enlace de Maps (también si se pega a mano). */
   await page.context().grantPermissions(['geolocation'], { origin: base });
   await page.context().setGeolocation({ latitude: 10.4806, longitude: -66.9036 });  // Caracas
@@ -482,9 +497,18 @@ const server = http.createServer((req, res) => {
   check('una dirección escrita a mano no muestra el chip',
     (await page.locator('.chip-maps').count()) === 0);
 
-  /* ---------- 12b. La validación avisa en modal ---------- */
+  await page.fill('#campoNombre', 'María Pérez');
+  await page.fill('#campoNota', 'Sin tomate');
+
+  /* ---------- 12b. La validación al avanzar sale en modal (S4) ----------
+     El paso 1 exige captura para habilitar Continuar; con captura y sin
+     nombre, avanzar avisa en la modal de aviso con foco al campo. */
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64');
+  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
   await page.fill('#campoNombre', '');
-  await page.click('#btnPagar');
+  await page.click('#btnAvanzar');
   await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
   await page.waitForTimeout(400);                       // dejar terminar la transición
   await page.screenshot({ path: path.join(REVIEW, 'aviso-validacion.png') });
@@ -506,7 +530,14 @@ const server = http.createServer((req, res) => {
   check('corregir el nombre limpia la marca de inválido',
     (await page.getAttribute('#campoNombre', 'aria-invalid')) === 'false');
 
-  /* ---------- 12c. Limpiar el pedido pide confirmación ---------- */
+  /* ---------- 12c. Limpiar el pedido pide confirmación ----------
+     La modal se cierra para volver a interactuar con el panel; los datos
+     persisten en el padre y se retoman al reabrir (S5). */
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(350);
+  check('Escape cierra la modal de pago',
+    (await page.locator('.pago-modal').count()) === 0);
+
   await page.click('#btnLimpiar');
   await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
   await page.waitForTimeout(400);                       // dejar terminar la transición
@@ -524,10 +555,9 @@ const server = http.createServer((req, res) => {
   check('no queda ninguna modal de aviso abierta',
     (await page.locator('dialog.aviso-modal[open]').count()) === 0);
 
-  /* ---------- 13. Pago obligatorio con captura ---------- */
+  /* ---------- 13. Pago en dos pasos: captura y confirmación ---------- */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
-  check('el botón Pagar abre la modal de pago', await page.locator('.pago-modal').isVisible());
 
   const pagoTxt = await page.locator('.pago-modal').innerText();
   check('la modal muestra el total en Bs. igual al panel',
@@ -537,20 +567,44 @@ const server = http.createServer((req, res) => {
     /US\$\s*[\d.,]+/.test(pagoTxt), (pagoTxt.match(/US\$\s*[\d.,]+/) || [''])[0]);
   check('la modal muestra los medios de pago',
     pagoTxt.includes('Banco Provincial') && pagoTxt.includes('Pago móvil'));
-  check('sin captura el botón de envío está deshabilitado',
-    await page.locator('#btnEnviarPago').isDisabled());
+  /* S5: los datos se escribieron antes de cerrar la modal y siguen acá. */
+  check('los datos persisten al cerrar y reabrir la modal (S5)',
+    (await page.inputValue('#campoNombre')) === 'María Pérez'
+    && (await page.inputValue('#campoDireccion')) === 'Calle 5, casa 12'
+    && (await page.inputValue('#campoNota')) === 'Sin tomate');
+  check('sin captura el botón Continuar está deshabilitado',
+    await page.locator('#btnAvanzar').isDisabled());
 
   /* Sube la captura: el candado se abre. */
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-    'base64');
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
-  check('con captura el botón de envío se habilita',
-    !(await page.locator('#btnEnviarPago').isDisabled()));
+  check('con captura el botón Continuar se habilita',
+    !(await page.locator('#btnAvanzar').isDisabled()));
   check('la modal muestra la vista previa de la captura',
     await page.locator('.pago-preview img').isVisible());
   check('la modal manda al panel a inert', await page.evaluate(() =>
     document.getElementById('panelPedido').hasAttribute('inert')));
+
+  /* Avanza al paso 2: la confirmación resume productos, total, datos y
+     captura antes de dejar enviar (S5). */
+  await page.click('#btnAvanzar');
+  await page.waitForTimeout(300);
+  const confirmTxt = await page.locator('.pago-modal').innerText();
+  check('el paso 2 es la confirmación (S5)',
+    /Paso 2 de 2/.test(await page.locator('.pago-paso').innerText())
+    && /Confirma tu pedido/.test(confirmTxt),
+    await page.locator('.pago-paso').innerText());
+  check('la confirmación lista los productos',
+    confirmTxt.includes('Carne molida de res') && confirmTxt.includes('Jamón de pierna'),
+    confirmTxt.slice(0, 140).replace(/\n/g, ' | '));
+  check('la confirmación muestra el total',
+    confirmTxt.includes(totalEsperado), totalEsperado);
+  check('la confirmación muestra los datos de entrega',
+    confirmTxt.includes('María Pérez') && confirmTxt.includes('Calle 5, casa 12'));
+  check('la confirmación muestra la captura adjunta',
+    await page.locator('.pago-preview img').isVisible());
+  check('la confirmación ofrece volver a los datos',
+    await page.locator('.pago-volver').isVisible());
+  await page.screenshot({ path: path.join(REVIEW, 'pago-confirmacion.png') });
 
   /* Intento 1 con la ventana emergente bloqueada: la alerta sale como modal
      con un enlace directo a wa.me, y aunque no se pueda abrir la ventana,
@@ -637,6 +691,8 @@ const server = http.createServer((req, res) => {
     window.__orden = [];
     window.__placeholder = false;
   });
+  await page.click('#btnAvanzar');            // paso 1 → confirmación
+  await page.waitForTimeout(300);
   /* Reintento con el mismo carrito y la misma foto: la identidad no cambia. */
   subidas.length = 0;
   inserts.length = 0;
@@ -696,10 +752,8 @@ const server = http.createServer((req, res) => {
     }), await page.evaluate(() => localStorage.getItem('myks-carrito') || 'sin clave'));
   check('al enviar se borra también la identidad de la factura',
     (await page.evaluate(() => localStorage.getItem('myks-factura'))) === null);
-  check('al enviar se borran los datos del formulario',
-    await page.evaluate(() =>
-      document.getElementById('campoNombre').value === ''
-      && document.getElementById('campoDireccion').value === ''));
+  /* Los datos del formulario se borran al enviar: como la modal se
+     desmonta, se reabren después (con el carrito rellenado) para leerlos. */
   await page.screenshot({ path: path.join(REVIEW, 'aviso-envio.png') });
   const enviadoTxt = await page.locator('dialog.aviso-modal').innerText();
   check('el aviso de envío dice qué hacer con la foto',
@@ -750,6 +804,21 @@ const server = http.createServer((req, res) => {
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
 
+  /* El envío borró los datos: la modal se desmontó al cerrar, así que se
+     reabre (con carrito lleno) para leer los campos vacíos. */
+  await page.click('.panel-gatillo');
+  await page.waitForSelector('.panel.abierto', { timeout: 3000 });
+  await page.waitForTimeout(350);
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  check('al enviar se borran los datos del formulario',
+    (await page.inputValue('#campoNombre')) === ''
+    && (await page.inputValue('#campoDireccion')) === '');
+  await page.keyboard.press('Escape');          // cerrar la modal
+  await page.waitForTimeout(350);
+  await page.keyboard.press('Escape');          // cerrar el panel
+  await page.waitForTimeout(450);
+
   /* ---------- 16. Teléfono ---------- */
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
@@ -792,9 +861,16 @@ const server = http.createServer((req, res) => {
   const foco = await page.evaluate(() => document.activeElement.id);
   check('al abrir, el foco entra al panel', foco === 'btnCerrarPanel', foco);
 
-  /* ---------- 18. Limpiar el pedido ---------- */
+  /* ---------- 18. Limpiar el pedido ----------
+     Los datos se escriben en la modal (ahí vive el formulario) y se
+     verifican reabriéndola: al limpiar el carrito queda vacío, así que
+     hace falta un producto para poder abrirla de nuevo. */
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
   await page.fill('#campoNombre', 'Ana Pérez');
   await page.fill('#campoDireccion', 'Calle 7, casa 3');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(350);
   await page.click('#btnLimpiar');
   await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
   await page.click('.aviso-confirmar');
@@ -809,14 +885,26 @@ const server = http.createServer((req, res) => {
     }), await page.evaluate(() => localStorage.getItem('myks-carrito') || 'sin clave'));
   check('Limpiar deja el talonario en su estado vacío',
     /Todavía no elegiste nada/.test(await page.locator('.talonario').innerText()));
-  check('Limpiar borra los datos del formulario',
-    await page.evaluate(() =>
-      document.getElementById('campoNombre').value === ''
-      && document.getElementById('campoDireccion').value === ''));
   check('Limpiar cierra la confirmación',
     (await page.locator('dialog.aviso-modal[open]').count()) === 0);
   check('Limpiar retira su propio botón con el carrito vacío',
     (await page.locator('#btnLimpiar').count()) === 0);
+  /* Para leer los datos borrados hay que reabrir la modal, y para eso
+     hace falta un producto: se cierra el panel (el fondo queda inert),
+     se agrega uno y se vuelve a abrir. */
+  await page.keyboard.press('Escape');          // cerrar el panel
+  await page.waitForTimeout(450);
+  await page.click('.etiqueta[data-id="c1"] .agregar');
+  await page.click('.panel-gatillo');
+  await page.waitForSelector('.panel.abierto', { timeout: 3000 });
+  await page.waitForTimeout(350);
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  check('Limpiar borra los datos del formulario',
+    (await page.inputValue('#campoNombre')) === ''
+    && (await page.inputValue('#campoDireccion')) === '');
+  await page.keyboard.press('Escape');          // cerrar la modal
+  await page.waitForTimeout(350);
 
   /* ---------- 18b. Fallback S6: si la API falla, el pedido SALE IGUAL
      por WhatsApp — con el mensaje local y SIN link de factura. ---------- */
@@ -831,11 +919,13 @@ const server = http.createServer((req, res) => {
   await page.click('.panel-gatillo');
   await page.waitForSelector('.panel.abierto', { timeout: 3000 });
   await page.waitForTimeout(350);
-  await page.fill('#campoNombre', 'Ana Pérez');
-  await page.fill('#campoDireccion', 'Calle 7, casa 3');
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  await page.fill('#campoNombre', 'Ana Pérez');
+  await page.fill('#campoDireccion', 'Calle 7, casa 3');
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
+  await page.click('#btnAvanzar');              // paso 1 → confirmación
+  await page.waitForTimeout(300);
   await page.evaluate(() => { window.__whats = []; });
   fallaApi = true;
   await page.click('#btnEnviarPago');

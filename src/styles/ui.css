@@ -306,8 +306,12 @@ footer{
 /* ============================================================
    Pago — modal de cobro con captura
    Va POR ENCIMA del panel (z-index > 90): manda ella, el panel
-   queda inert mientras tanto.
+   queda inert mientras tanto. Dos pasos: datos+captura, luego
+   confirmación.
    ============================================================ */
+/* Dentro de la modal en papel, el bloque de formulario es content block
+   (verde-suave) sin sombra propia: la sombra ya la pone la modal. */
+.pago-cuerpo .campos{box-shadow:none;padding:16px;}
 .pago-fondo{
   position:fixed;inset:0;z-index:100;
   background:rgba(26,24,21,.66);
@@ -335,9 +339,15 @@ footer{
   padding:18px 18px 14px;
   border-bottom:2px solid var(--tinta);
 }
+.pago-cab-txt{flex:1;min-width:0;}
 .pago-cab h2{
-  flex:1;font-family:var(--display);font-weight:800;
+  font-family:var(--display);font-weight:800;
   font-size:clamp(1.5rem,4vw,1.75rem);line-height:1.05;letter-spacing:-.02em;
+}
+.pago-cab h2:focus{outline:none;}   /* foco programático al cambiar de paso */
+.pago-paso{
+  font-size:.875rem;color:var(--tinta-media);
+  margin-top:4px;letter-spacing:.02em;
 }
 .pago-cerrar{
   flex:none;width:48px;height:48px;border-radius:4px;
@@ -416,6 +426,56 @@ footer{
   text-decoration:underline;text-underline-offset:4px;
 }
 .pago-nota{font-size:.9375rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
+
+/* --- Paso 2: confirmación antes de enviar --- */
+.pago-resumen{
+  background:var(--verde-suave);
+  border:1px solid var(--linea);border-radius:4px;
+  padding:14px 16px;margin-bottom:14px;
+}
+.pago-resumen h3{
+  font-family:var(--cuerpo);font-weight:700;font-size:1.0625rem;
+  letter-spacing:.04em;text-transform:uppercase;margin-bottom:10px;
+}
+.resumen-fila{
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  padding:8px 0;border-bottom:1px solid var(--linea-suave);
+  font-size:1rem;
+}
+.resumen-fila:last-of-type{border-bottom:none;}
+.resumen-fila span small{
+  display:block;font-size:.875rem;color:var(--tinta-media);margin-top:2px;
+}
+.resumen-fila strong{
+  font-family:var(--cuerpo);font-weight:700;
+  font-variant-numeric:tabular-nums;color:var(--verde);white-space:nowrap;
+}
+.resumen-total{
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  margin-top:8px;padding-top:10px;border-top:2px solid var(--tinta);
+}
+.resumen-total span:last-child{text-align:right;}
+.resumen-total strong{
+  font-family:var(--display);font-weight:800;font-size:1.75rem;
+  color:var(--verde);font-variant-numeric:tabular-nums;display:block;
+  line-height:1.1;
+}
+.resumen-total small{font-size:.875rem;color:var(--tinta-media);}
+
+.pago-entrega{
+  background:var(--verde-suave);
+  border-left:3px solid var(--verde);
+  padding:13px 16px;margin-bottom:14px;
+}
+.pago-entrega strong{
+  display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
+}
+.pago-entrega p{font-size:1rem;line-height:1.45;}
+
+.pago-preview-txt{
+  font-size:.9375rem;font-weight:700;color:var(--tinta);
+  align-self:center;
+}
 
 .pago-pie{
   flex:none;padding:16px 18px 18px;

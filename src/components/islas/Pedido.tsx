@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
-import { CONFIG, urlWa } from '../../config';
 import type { DatosPedido, Linea, Producto } from '../../lib/tipos';
-import { estadoMonto, money, textoMonto, textoEntrega, totalDe } from '../../lib/pedido';
+import { estadoMonto, money, textoMonto, totalDe } from '../../lib/pedido';
 import { items$, lineas$, limpiarCarrito, prepararCarrito, quitar, total$ } from '../../stores/carrito';
 import { olvidarFactura } from '../../lib/factura';
 import {
-  abrirPanel, aviso$, cerrarPanel, entrega$, limpiarAviso, mostrarAviso, panel$, pulso$,
+  abrirPanel, aviso$, cerrarPanel, limpiarAviso, mostrarAviso, panel$, pulso$,
   setEntrega,
 } from '../../stores/ui';
 import Aviso from './Aviso';
@@ -49,11 +48,11 @@ export default function Pedido() {
   const total = useStore(total$);
   const n = useStore(lineas$);
   const abierto = useStore(panel$) === 'abierto';
-  const entrega = useStore(entrega$);
   const pulso = useStore(pulso$);
 
+  /* Los datos viven en el padre: si el usuario cierra la modal sin enviar,
+     se retoman al reabrir (S5) y se borran con Limpiar y con el envío. */
   const [datos, setDatos] = useState<DatosPedido>({ nombre: '', direccion: '', nota: '' });
-  const [invalidos, setInvalidos] = useState({ nombre: false, direccion: false });
   const [pago, setPago] = useState(false);
 
   const fondoRef = useRef<HTMLDivElement>(null);
@@ -69,7 +68,6 @@ export default function Pedido() {
       talon.textContent = new Date().toLocaleDateString('es-VE',
         { day: '2-digit', month: 'long', year: 'numeric' });
     }
-    document.getElementById('formPedido')?.setAttribute('novalidate', '');
   }, []);
 
   /* Abrir/cerrar: el único punto que toca nodos ajenos a la isla (fondo, scroll, foco). */
@@ -152,11 +150,6 @@ export default function Pedido() {
 
   const cambiarDato = (campo: keyof DatosPedido, valor: string) => {
     setDatos(prev => ({ ...prev, [campo]: valor }));
-    /* Corregir el campo apaga su marca roja al instante: el aviso ya
-       dijo qué faltaba, no hace falta volver a fallar para verlo. */
-    if (campo === 'nombre' || campo === 'direccion') {
-      setInvalidos(prev => ({ ...prev, [campo]: false }));
-    }
   };
 
   /* --- Limpiar todo el pedido --- */
@@ -165,7 +158,6 @@ export default function Pedido() {
     /* Carrito vacío = identidad de factura nueva para el próximo pedido. */
     olvidarFactura();
     setDatos({ nombre: '', direccion: '', nota: '' });
-    setInvalidos({ nombre: false, direccion: false });
     setEntrega('delivery');
   };
 
@@ -176,45 +168,15 @@ export default function Pedido() {
     });
   };
 
-  /* --- Dirección desde Google Maps ---
-     Dos caminos: escribirla a mano, o compartir la ubicación (botón que
-     pide geolocalización y deja el enlace del pin en el campo). Un enlace
-     pegado a mano también se reconoce y se marca con el chip. */
-  const [ubicando, setUbicando] = useState(false);
-  const esLinkMaps = /^(https?:\/\/)?(www\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i
-    .test(datos.direccion.trim());
-
-  const alUsarUbicacion = () => {
-    if (!navigator.geolocation) {
-      mostrarAviso('Este navegador no puede compartir tu ubicación. Escribe la dirección a mano.');
-      return;
-    }
-    setUbicando(true);
+  /* Valida sólo el carrito y abre la modal en su paso 1: los datos de
+     entrega y la captura se validan dentro de la modal (S3-S4). */
+  function validarCarrito(): boolean {
     limpiarAviso();
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        const { latitude, longitude } = pos.coords;
-        const enlace = `https://www.google.com/maps?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
-        cambiarDato('direccion', enlace);
-        setUbicando(false);
-      },
-      () => {
-        setUbicando(false);
-        mostrarAviso('No pudimos obtener tu ubicación. Revisa el permiso o escribe la dirección a mano.');
-      },
-      { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 },
-    );
-  };
-
-  function validar(): DatosPedido | null {
-    limpiarAviso();
-    setInvalidos({ nombre: false, direccion: false });
-
     if (!items.length) {
       mostrarAviso('Tu pedido está vacío. Agrega algo desde la lista de precios.');
       const suave = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
       document.getElementById('precios')?.scrollIntoView({ behavior: suave, block: 'start' });
-      return null;
+      return false;
     }
     for (const { p, l } of items) {
       const est = estadoMonto(p, l);
@@ -228,29 +190,14 @@ export default function Pedido() {
           campo.scrollIntoView({ block: 'center' });
           campo.focus();
         }
-        return null;
+        return false;
       }
     }
-    if (!datos.nombre) {
-      mostrarAviso('Pon tu nombre para saber quién hace el pedido.', { foco: '#campoNombre' });
-      setInvalidos(prev => ({ ...prev, nombre: true }));
-      document.getElementById('campoNombre')?.focus();
-      return null;
-    }
-    if (entrega === 'delivery' && !datos.direccion) {
-      mostrarAviso('Pon tu dirección para que te lo podamos llevar.', { foco: '#campoDireccion' });
-      setInvalidos(prev => ({ ...prev, direccion: true }));
-      document.getElementById('campoDireccion')?.focus();
-      return null;
-    }
-    return datos;
+    return true;
   }
 
-  /* Valida el formulario y abre la modal de pago: sin cuenta válida no
-     hay cobro que mostrar. El envío en sí lo hace Pago.tsx. */
-  const alPagar = (e: Event) => {
-    e.preventDefault();
-    if (!validar()) return;
+  const alPagar = () => {
+    if (!validarCarrito()) return;
     setPago(true);
   };
 
@@ -263,7 +210,6 @@ export default function Pedido() {
     limpiarCarrito();
     olvidarFactura();
     setDatos({ nombre: '', direccion: '', nota: '' });
-    setInvalidos({ nombre: false, direccion: false });
     setEntrega('delivery');
     mostrarAviso(
       link
@@ -306,8 +252,9 @@ export default function Pedido() {
 
         <div class="panel-cuerpo" id="panelCuerpo">
           <p class="panel-nota">
-            Revisa lo que elegiste, pon tus datos y paga. No hay registro ni cuenta:
-            el pedido y la foto del pago llegan a nuestro WhatsApp y nosotros lo confirmamos.
+            Revisa lo que elegiste. No hay registro ni cuenta: al pagar podrás
+            poner tus datos y subir la foto del pago, y todo llega a nuestro
+            WhatsApp donde nosotros lo confirmamos.
           </p>
 
           <div class="talonario">
@@ -328,77 +275,6 @@ export default function Pedido() {
               </>
             )}
           </div>
-
-          <form class="campos" id="formPedido" noValidate onSubmit={alPagar}>
-            <h3>Datos para la entrega</h3>
-
-            <div class="modalidad" role="group" aria-label="Cómo lo quieres recibir">
-              <button type="button" id="optDelivery" aria-pressed={entrega === 'delivery' ? 'true' : 'false'}
-                      onClick={() => setEntrega('delivery')}>
-                <svg aria-hidden="true"><use href="#i-casa" /></svg>
-                Delivery
-                <span>A tu casa</span>
-              </button>
-              <button type="button" id="optRetiro" aria-pressed={entrega === 'retiro' ? 'true' : 'false'}
-                      onClick={() => setEntrega('retiro')}>
-                <svg aria-hidden="true"><use href="#i-local" /></svg>
-                Retiro
-                <span>En el local</span>
-              </button>
-            </div>
-
-            <div class="campo">
-              <label for="campoNombre">Tu nombre <span class="oblig">(obligatorio)</span></label>
-              <input type="text" id="campoNombre" name="nombre" autocomplete="name"
-                     placeholder="Ej.: María Pérez" value={datos.nombre}
-                     aria-invalid={invalidos.nombre ? 'true' : 'false'}
-                     onInput={e => cambiarDato('nombre', (e.currentTarget as HTMLInputElement).value)} />
-            </div>
-
-            <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
-              <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
-              <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
-                     placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
-                     required={entrega === 'delivery'}
-                     aria-invalid={invalidos.direccion ? 'true' : 'false'}
-                     onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
-              <div class="campo-mapa">
-                <button
-                  type="button"
-                  class="btn-mapa"
-                  id="btnUbicacion"
-                  disabled={ubicando}
-                  onClick={alUsarUbicacion}
-                >
-                  <svg aria-hidden="true"><use href="#i-pin" /></svg>
-                  {ubicando ? 'Localizando…' : 'Usar mi ubicación'}
-                </button>
-                {esLinkMaps && (
-                  <span class="chip-maps" role="status">
-                    <svg aria-hidden="true"><use href="#i-check" /></svg>
-                    Enlace de Google Maps
-                  </span>
-                )}
-              </div>
-              <p class="campo-mapa-nota">
-                También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
-              </p>
-            </div>
-
-            <div class="campo">
-              <label for="campoNota">Nota para el local <span class="oblig">(opcional)</span></label>
-              <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
-                        value={datos.nota}
-                        onInput={e => cambiarDato('nota', (e.currentTarget as HTMLTextAreaElement).value)} />
-            </div>
-
-            <p class="nota-envio">
-              Al pagar se abre la ventana de pago con el total en Bs. y dólares:
-              subes la foto del pago y todo llega a nuestro WhatsApp.
-              <br />
-              Nuestro número: <a id="linkWhats" href={urlWa} target="_blank" rel="noopener">{CONFIG.whatsappVisible}</a>
-            </p>
-          </form>
         </div>
 
         <div class="panel-pie">
@@ -406,7 +282,7 @@ export default function Pedido() {
             <span class="total-etiq">Total</span>
             <span class="total-val" id="totalPedido">{money(total)}</span>
           </div>
-          <button type="submit" form="formPedido" class="btn btn-primario btn-enviar" id="btnPagar">
+          <button type="button" class="btn btn-primario btn-enviar" id="btnPagar" onClick={alPagar}>
             <svg aria-hidden="true"><use href="#i-check" /></svg>
             Pagar pedido
           </button>
@@ -418,7 +294,7 @@ export default function Pedido() {
           total={total}
           items={items}
           datos={datos}
-          entrega={entrega}
+          onDato={cambiarDato}
           onCerrar={() => setPago(false)}
           onEnviado={alEnviado}
         />
