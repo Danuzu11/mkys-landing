@@ -83,10 +83,10 @@ Cita: "est en el puerto http://localhost:4321/ revisa que paso ahi y arregla de 
 
 | ID | S# | Ruta | Estado | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2 | inline | pendiente | — |
-| T2 | S2 | inline | pendiente | — |
-| T3 | S3, S4, S5 | inline | pendiente | — |
-| T4 | S1–S5 | inline | pendiente | — |
+| T1 | S1, S2 | inline | hecho | `706b5a7` |
+| T2 | S2 | inline | hecho | `be4e659` |
+| T3 | S3, S4, S5 | inline | hecho | `2949930` |
+| T4 | S1–S5 | inline | hecho | (docs, este commit) |
 
 Rutas: todas **inline** — T1 y T3 comparten `Pago.tsx` (unidad de comportamiento
 del envío, no hay superficies disjuntas para writers en paralelo), T2 es <100
@@ -109,3 +109,27 @@ porque `test/verificar.js:89` machaca `window.open` y Playwright añade `--disab
 (`api-servidor.ts:183` tope 4 s upstream; `api/pedido.ts:164-212`). Bug 3: el plan de meter los
 datos en la modal (memoria #1832) nunca se implementó — el form sigue en el panel
 (`Pedido.tsx:332-401`). El envío con foto de 8 KB tardó 3.7 s y pasó; con latencia >5 s falla.
+
+L3 (2026-12-05): T1 completada (`706b5a7`). `alEnviar` abre `window.open('about:blank')`
+sincrónicamente en el gesto antes de cualquier `await`, escribe un placeholder "Preparando tu
+pedido…" y navega con `w.location.href = url` cuando el servidor responde; si la ventana queda
+bloqueada o se cierra, el aviso ofrece un enlace `<a href="wa.me/…">`. El stub de `window.open`
+de la suite pasa a registrar la navegación (setter de `location.href`) y el orden open→api;
++3 checks (enlace de bloqueo, orden en el gesto, placeholder). 138/138. Probe en el 4321 con
+bloqueo activo y 8 s de latencia: `windowOpen: "ventana"` (antes `NULL(BLOQUEADO)`).
+
+L4 (2026-12-05): T2 completada (`be4e659`). `/api/pedido` atiende catálogo y subida en
+`Promise.all`; el insert sigue esperando a los dos. Peor caso ~12 s → ~8 s. Un pedido
+rechazado por stock puede dejar la foto huérfana en el bucket — ruido invisible, aceptado.
+test:api 25/25.
+
+L5 (2026-12-05): T3 completada (`2949930`). Panel sin formulario (S3): sólo talonario, total y
+`#btnPagar`. Modal en dos pasos: paso 1 datos+captura con validación al avanzar (S4); paso 2
+confirmación con resumen de productos/total/datos/captura (S5); los datos viven en el padre y
+persisten al cerrar/reabrir. Secciones 11-13, 15b, 18 y 18b de la suite reescritas + checks
+S3-S5 → 147/147. Commiteado con ~795 líneas cambiadas: excede el presupuesto de 400, pero es
+una sola unidad de comportamiento (el flujo de compra) con sus tests — no se parte.
+
+L6 (2026-12-05): T4 — DESIGN.md (Order Pad sin form, Payment Dialog en dos pasos + fix del
+popup) y PRODUCT.md (panel sólo productos, dialog en dos pasos) actualizados; runners finales
+en verde. Feature cerrada.
