@@ -29,9 +29,11 @@ const PLACEHOLDER_PEDIDO = `<!doctype html><html lang="es"><head><meta charset="
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#EAF6EF;color:#1A1815;font-family:system-ui,sans-serif;text-align:center;padding:24px">
 <p style="font-size:1.125rem;margin:0">Preparando tu pedido…</p></body></html>`;
 
-/* Modal de compra en DOS pasos:
-   paso 1 — total, medios de pago, datos de entrega y captura obligatoria;
-   paso 2 — confirmación (productos, total, datos, captura) y envío. */
+/* Modal de compra en DOS pasos, en FORMATO LIBRO:
+   paso 1 — hoja IZQUIERDA con el total, los medios de pago y la captura,
+   hoja DERECHA con los datos de entrega y el botón Continuar debajo;
+   paso 2 — hoja izquierda con lo que compras y la captura, hoja derecha
+   con tus datos. Por debajo de 760px las hojas se apilan. */
 export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado }: Props) {
   const entrega = useStore(entrega$);
   const [tasa, setTasa] = useState<number>(CONFIG.tasaUsd);
@@ -305,157 +307,174 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
           </button>
         </div>
 
+        {/* Libro abierto: hoja IZQUIERDA = precio y datos de pago,
+            hoja DERECHA = datos de entrega. Sólo en anchos de escritorio;
+            en teléfono se apilan (precio arriba, datos abajo). */}
         <div class="pago-cuerpo">
           {paso === 1 ? (
-            <>
-              <div class="pago-monto">
-                <span class="pago-monto-etiq">Total a pagar</span>
-                <strong class="pago-monto-bs">{money(total)}</strong>
-                <span class="pago-monto-usd">≈ {moneyUsd(usd)}</span>
-                <span class="pago-tasa">Tasa: {fmtTasa.format(tasa)} Bs./US$</span>
-              </div>
-
-              <div class="pago-medios">
-                <strong>Medios de pago</strong>
-                <p>{CONFIG.mediosPago}</p>
-              </div>
-
-              <form class="campos" noValidate onSubmit={e => { e.preventDefault(); alAvanzar(); }}>
-                <h3>Datos para la entrega</h3>
-
-                <div class="modalidad" role="group" aria-label="Cómo lo quieres recibir">
-                  <button type="button" id="optDelivery" aria-pressed={entrega === 'delivery' ? 'true' : 'false'}
-                          onClick={() => setEntrega('delivery')}>
-                    <svg aria-hidden="true"><use href="#i-casa" /></svg>
-                    Delivery
-                    <span>A tu casa</span>
-                  </button>
-                  <button type="button" id="optRetiro" aria-pressed={entrega === 'retiro' ? 'true' : 'false'}
-                          onClick={() => setEntrega('retiro')}>
-                    <svg aria-hidden="true"><use href="#i-local" /></svg>
-                    Retiro
-                    <span>En el local</span>
-                  </button>
+            <div class="pago-libro">
+              <div class="pago-pagina pago-pagina-izq">
+                <div class="pago-monto">
+                  <span class="pago-monto-etiq">Total a pagar</span>
+                  <strong class="pago-monto-bs">{money(total)}</strong>
+                  <span class="pago-monto-usd">≈ {moneyUsd(usd)}</span>
+                  <span class="pago-tasa">Tasa: {fmtTasa.format(tasa)} Bs./US$</span>
                 </div>
 
-                <div class="campo">
-                  <label for="campoNombre">Tu nombre <span class="oblig">(obligatorio)</span></label>
-                  <input type="text" id="campoNombre" name="nombre" autocomplete="name"
-                         placeholder="Ej.: María Pérez" value={datos.nombre}
-                         aria-invalid={invalidos.nombre ? 'true' : 'false'}
-                         onInput={e => cambiarDato('nombre', (e.currentTarget as HTMLInputElement).value)} />
+                <div class="pago-medios">
+                  <strong>Medios de pago</strong>
+                  <p>{CONFIG.mediosPago}</p>
                 </div>
 
-                <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
-                  <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
-                  <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
-                         placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
-                         required={entrega === 'delivery'}
-                         aria-invalid={invalidos.direccion ? 'true' : 'false'}
-                         onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
-                  <div class="campo-mapa">
-                    <button
-                      type="button"
-                      class="btn-mapa"
-                      id="btnUbicacion"
-                      disabled={ubicando}
-                      onClick={alUsarUbicacion}
-                    >
-                      <svg aria-hidden="true"><use href="#i-pin" /></svg>
-                      {ubicando ? 'Localizando…' : 'Usar mi ubicación'}
-                    </button>
-                    {esLinkMaps && (
-                      <span class="chip-maps" role="status">
-                        <svg aria-hidden="true"><use href="#i-check" /></svg>
-                        Enlace de Google Maps
-                      </span>
-                    )}
-                  </div>
-                  <p class="campo-mapa-nota">
-                    También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
-                  </p>
+                <div class="pago-captura">
+                  <label for="capturaPago">
+                    Foto del pago <span class="oblig">(obligatoria)</span>
+                  </label>
+                  <input
+                    type="file"
+                    id="capturaPago"
+                    accept="image/*"
+                    ref={fileRef}
+                    onChange={alElegir}
+                  />
+                  {preview && (
+                    <div class="pago-preview">
+                      <img src={preview} alt="Vista previa de la captura de pago" />
+                      <button type="button" class="pago-quitar" onClick={quitarCaptura}>
+                        Quitar foto
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <div class="campo">
-                  <label for="campoNota">Nota para el local <span class="oblig">(opcional)</span></label>
-                  <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
-                            value={datos.nota}
-                            onInput={e => cambiarDato('nota', (e.currentTarget as HTMLTextAreaElement).value)} />
-                </div>
-              </form>
-
-              <div class="pago-captura">
-                <label for="capturaPago">
-                  Foto del pago <span class="oblig">(obligatoria)</span>
-                </label>
-                <input
-                  type="file"
-                  id="capturaPago"
-                  accept="image/*"
-                  ref={fileRef}
-                  onChange={alElegir}
-                />
-                {preview && (
-                  <div class="pago-preview">
-                    <img src={preview} alt="Vista previa de la captura de pago" />
-                    <button type="button" class="pago-quitar" onClick={quitarCaptura}>
-                      Quitar foto
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <p class="pago-nota">
-                Sube la foto del pago para continuar al resumen.
-              </p>
-            </>
-          ) : (
-            <>
-              <div class="pago-resumen">
-                <h3>Lo que compras</h3>
-                {items.map(({ p, l }) => (
-                  <div class="resumen-fila" key={p.id}>
-                    <span>
-                      {p.nombre}
-                      <small>{textoMonto(p, l)} · {money(p.precio)} {p.unidad}</small>
-                    </span>
-                    <strong>{money(totalDe(p, l))}</strong>
-                  </div>
-                ))}
-                <div class="resumen-total">
-                  <span>Total</span>
-                  <span>
-                    <strong>{money(total)}</strong>
-                    <small>≈ {moneyUsd(usd)} · tasa {fmtTasa.format(tasa)} Bs./US$</small>
-                  </span>
-                </div>
-              </div>
-
-              <div class="pago-entrega">
-                <strong>Tus datos</strong>
-                <p>
-                  {datos.nombre}<br />
-                  {textoEntrega(entrega, datos.direccion)}
-                  {datos.nota && (<><br />Nota: {datos.nota}</>)}
+                <p class="pago-nota">
+                  Sube la foto del pago para continuar al resumen.
                 </p>
               </div>
 
-              <div class="pago-preview">
-                <img src={preview} alt="Vista previa de la captura de pago" />
-                <span class="pago-preview-txt">Foto del pago adjunta</span>
+              <div class="pago-pagina pago-pagina-der">
+                <form class="campos" noValidate onSubmit={e => { e.preventDefault(); alAvanzar(); }}>
+                  <h3>Datos para la entrega</h3>
+
+                  <div class="modalidad" role="group" aria-label="Cómo lo quieres recibir">
+                    <button type="button" id="optDelivery" aria-pressed={entrega === 'delivery' ? 'true' : 'false'}
+                            onClick={() => setEntrega('delivery')}>
+                      <svg aria-hidden="true"><use href="#i-casa" /></svg>
+                      Delivery
+                      <span>A tu casa</span>
+                    </button>
+                    <button type="button" id="optRetiro" aria-pressed={entrega === 'retiro' ? 'true' : 'false'}
+                            onClick={() => setEntrega('retiro')}>
+                      <svg aria-hidden="true"><use href="#i-local" /></svg>
+                      Retiro
+                      <span>En el local</span>
+                    </button>
+                  </div>
+
+                  <div class="campo">
+                    <label for="campoNombre">Tu nombre <span class="oblig">(obligatorio)</span></label>
+                    <input type="text" id="campoNombre" name="nombre" autocomplete="name"
+                           placeholder="Ej.: María Pérez" value={datos.nombre}
+                           aria-invalid={invalidos.nombre ? 'true' : 'false'}
+                           onInput={e => cambiarDato('nombre', (e.currentTarget as HTMLInputElement).value)} />
+                  </div>
+
+                  <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
+                    <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
+                    <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
+                           placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
+                           required={entrega === 'delivery'}
+                           aria-invalid={invalidos.direccion ? 'true' : 'false'}
+                           onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
+                    <div class="campo-mapa">
+                      <button
+                        type="button"
+                        class="btn-mapa"
+                        id="btnUbicacion"
+                        disabled={ubicando}
+                        onClick={alUsarUbicacion}
+                      >
+                        <svg aria-hidden="true"><use href="#i-pin" /></svg>
+                        {ubicando ? 'Localizando…' : 'Usar mi ubicación'}
+                      </button>
+                      {esLinkMaps && (
+                        <span class="chip-maps" role="status">
+                          <svg aria-hidden="true"><use href="#i-check" /></svg>
+                          Enlace de Google Maps
+                        </span>
+                      )}
+                    </div>
+                    <p class="campo-mapa-nota">
+                      También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
+                    </p>
+                  </div>
+
+                  <div class="campo">
+                    <label for="campoNota">Nota para el local <span class="oblig">(opcional)</span></label>
+                    <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
+                              value={datos.nota}
+                              onInput={e => cambiarDato('nota', (e.currentTarget as HTMLTextAreaElement).value)} />
+                  </div>
+                </form>
+              </div>
+            </div>
+          ) : (
+            <div class="pago-libro">
+              <div class="pago-pagina pago-pagina-izq">
+                <div class="pago-resumen">
+                  <h3>Lo que compras</h3>
+                  {items.map(({ p, l }) => (
+                    <div class="resumen-fila" key={p.id}>
+                      <span>
+                        {p.nombre}
+                        <small>{textoMonto(p, l)} · {money(p.precio)} {p.unidad}</small>
+                      </span>
+                      <strong>{money(totalDe(p, l))}</strong>
+                    </div>
+                  ))}
+                  <div class="resumen-total">
+                    <span>Total</span>
+                    <span>
+                      <strong>{money(total)}</strong>
+                      <small>≈ {moneyUsd(usd)} · tasa {fmtTasa.format(tasa)} Bs./US$</small>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="pago-preview">
+                  <img src={preview} alt="Vista previa de la captura de pago" />
+                  <span class="pago-preview-txt">Foto del pago adjunta</span>
+                </div>
               </div>
 
-              <p class="pago-nota">
-                Al enviar se abre WhatsApp con tu pedido escrito:
-                adjunta ahí la foto del pago antes de mandarlo.
-              </p>
-            </>
+              <div class="pago-pagina pago-pagina-der">
+                <div class="pago-entrega">
+                  <strong>Tus datos</strong>
+                  <p>
+                    {datos.nombre}<br />
+                    {textoEntrega(entrega, datos.direccion)}
+                    {datos.nota && (<><br />Nota: {datos.nota}</>)}
+                  </p>
+                </div>
+
+                <p class="pago-nota">
+                  Al enviar se abre WhatsApp con tu pedido escrito:
+                  adjunta ahí la foto del pago antes de mandarlo.
+                </p>
+              </div>
+            </div>
           )}
         </div>
 
+        {/* Pie en dos celdas: Volver bajo la hoja izquierda, la acción
+            principal bajo la hoja derecha (en teléfono se apilan con la
+            acción al final, al alcance del pulgar). */}
         <div class="pago-pie">
           {paso === 1 ? (
             <>
+              <button type="button" class="pago-volver" onClick={onCerrar}>
+                Volver al pedido
+              </button>
               <button
                 type="button"
                 class="btn btn-primario btn-enviar"
@@ -466,12 +485,12 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
                 <svg aria-hidden="true"><use href="#i-check" /></svg>
                 Continuar
               </button>
-              <button type="button" class="pago-volver" onClick={onCerrar}>
-                Volver al pedido
-              </button>
             </>
           ) : (
             <>
+              <button type="button" class="pago-volver" onClick={() => irAPaso(1)}>
+                Volver a mis datos
+              </button>
               <button
                 type="button"
                 class="btn btn-primario btn-enviar"
@@ -481,9 +500,6 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
               >
                 <svg aria-hidden="true"><use href="#i-chat" /></svg>
                 {enviando ? 'Guardando tu pedido…' : 'Enviar pedido y captura'}
-              </button>
-              <button type="button" class="pago-volver" onClick={() => irAPaso(1)}>
-                Volver a mis datos
               </button>
             </>
           )}

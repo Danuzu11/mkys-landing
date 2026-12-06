@@ -471,6 +471,63 @@ const server = http.createServer((req, res) => {
     && /Paso 1 de 2/.test(await page.locator('.pago-paso').innerText()),
     await page.locator('.pago-paso').innerText());
 
+  /* ---------- 12a. La modal en formato libro (dos hojas) ----------
+     Precio + datos de pago a la izquierda, datos de entrega y Continuar
+     a la derecha; el lomo corre de la hoja hasta el pie. */
+  await page.waitForTimeout(350);                 // dejar terminar la transición
+  const libro = await page.evaluate(() => {
+    const caja = sel => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { i: Math.round(b.left), d: Math.round(b.right), t: Math.round(b.top),
+               a: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) };
+    };
+    const izqEl = document.querySelector('.pago-pagina-izq');
+    const pieIzqEl = document.querySelector('.pago-pie > *:first-child');
+    const pieIzqBox = pieIzqEl ? pieIzqEl.getBoundingClientRect() : null;
+    const cuerpo = document.querySelector('.pago-cuerpo');
+    return {
+      modal: caja('.pago-modal'),
+      izq: caja('.pago-pagina-izq'),
+      der: caja('.pago-pagina-der'),
+      pie: caja('.pago-pie'),
+      btn: caja('#btnAvanzar'),
+      volver: caja('.pago-volver'),
+      cuerpoCh: cuerpo ? cuerpo.clientHeight : 0,
+      lomo: izqEl ? getComputedStyle(izqEl).borderRightWidth : '',
+      lomoPie: pieIzqEl ? getComputedStyle(pieIzqEl).borderRightWidth : '',
+      lomoPieX: pieIzqBox ? Math.round(pieIzqBox.right) : 0,
+      pagoEnIzq: !!document.querySelector('.pago-pagina-izq #capturaPago'),
+      formEnDer: !!document.querySelector('.pago-pagina-der .campos'),
+      derEnFila: !!document.querySelector('.pago-libro .pago-pagina-der'),
+    };
+  });
+  check('la modal abre ancha, en formato hoja abierta',
+    libro.modal && libro.modal.w >= 900, JSON.stringify(libro.modal));
+  check('el precio y los datos de pago viven en la hoja izquierda',
+    libro.pagoEnIzq, JSON.stringify(libro.izq));
+  check('el formulario de entrega vive en la hoja derecha',
+    libro.formEnDer && libro.derEnFila, JSON.stringify(libro.der));
+  check('las dos hojas quedan lado a lado, sin superponerse',
+    !!libro.izq && !!libro.der && libro.izq.d <= libro.der.i + 1
+    && libro.izq.h > 0 && libro.der.h > 0,
+    JSON.stringify({ izq: libro.izq, der: libro.der }));
+  check('el lomo de 2px separa las dos hojas',
+    libro.lomo === '2px', libro.lomo);
+  check('el lomo baja hasta el pie de la modal',
+    !!libro.izq && libro.izq.h >= libro.cuerpoCh - 1,
+    JSON.stringify({ alto: libro.izq && libro.izq.h, cuerpo: libro.cuerpoCh }));
+  check('Continuar queda bajo la hoja derecha y Volver bajo la izquierda',
+    !!libro.btn && !!libro.volver && !!libro.der && !!libro.izq
+    && libro.btn.i >= libro.der.i - 1
+    && libro.volver.d <= libro.izq.d + 1,
+    JSON.stringify({ btn: libro.btn, volver: libro.volver }));
+  check('el lomo del pie sigue la línea de la hoja',
+    libro.lomoPie === '2px' && !!libro.izq && Math.abs(libro.lomoPieX - libro.izq.d) <= 1,
+    JSON.stringify({ lomoPie: libro.lomoPie, x: libro.lomoPieX, hoja: libro.izq && libro.izq.d }));
+  await page.screenshot({ path: path.join(REVIEW, 'pago-libro-desktop.png') });
+
   /* Geolocalización mockeada: el botón escribe el enlace del pin y el
      chip verde marca que es un enlace de Maps (también si se pega a mano). */
   await page.context().grantPermissions(['geolocation'], { origin: base });
@@ -604,6 +661,24 @@ const server = http.createServer((req, res) => {
     await page.locator('.pago-preview img').isVisible());
   check('la confirmación ofrece volver a los datos',
     await page.locator('.pago-volver').isVisible());
+
+  /* El paso 2 también es un libro: resumen y captura a la izquierda,
+     tus datos a la derecha. */
+  const libro2 = await page.evaluate(() => {
+    const izq = document.querySelector('.pago-pagina-izq');
+    const der = document.querySelector('.pago-pagina-der');
+    const i = izq ? izq.getBoundingClientRect() : null;
+    const d = der ? der.getBoundingClientRect() : null;
+    return {
+      resumenEnIzq: !!document.querySelector('.pago-pagina-izq .pago-resumen'),
+      capturaEnIzq: !!document.querySelector('.pago-pagina-izq .pago-preview img'),
+      datosEnDer: !!document.querySelector('.pago-pagina-der .pago-entrega'),
+      ladoALado: !!i && !!d && Math.round(i.right) <= Math.round(d.left) + 1,
+    };
+  });
+  check('el paso 2 abre en libro: resumen/captura izquierda, datos derecha',
+    libro2.resumenEnIzq && libro2.capturaEnIzq && libro2.datosEnDer && libro2.ladoALado,
+    JSON.stringify(libro2));
   await page.screenshot({ path: path.join(REVIEW, 'pago-confirmacion.png') });
 
   /* Intento 1 con la ventana emergente bloqueada: la alerta sale como modal
@@ -850,6 +925,51 @@ const server = http.createServer((req, res) => {
   });
   check('el total entra completo en el panel (una sola línea, sin cortarse)',
     cajaTotal.der <= cajaTotal.limite && cajaTotal.lineas === 1, JSON.stringify(cajaTotal));
+
+  /* ---------- 16b. Teléfono: la modal en una sola columna ----------
+     Sin libro acá: hoja de precio/pago arriba, hoja de datos abajo, y el
+     pie con Continuar siempre a mano. */
+  await page.click('#btnPagar');
+  await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  await page.waitForTimeout(350);                 // dejar terminar la transición
+  const tel = await page.evaluate(() => {
+    const caja = sel => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { i: Math.round(b.left), d: Math.round(b.right), t: Math.round(b.top),
+               a: Math.round(b.bottom), h: Math.round(b.height) };
+    };
+    return {
+      modal: caja('.pago-modal'),
+      izq: caja('.pago-pagina-izq'),
+      der: caja('.pago-pagina-der'),
+      captura: caja('.pago-pagina-izq #capturaPago'),
+      form: caja('.pago-pagina-der .campos'),
+      btn: caja('#btnAvanzar'),
+      volver: caja('.pago-volver'),
+      lomo: (() => {
+        const el = document.querySelector('.pago-pagina-izq');
+        return el ? getComputedStyle(el).borderRightWidth : '';
+      })(),
+      desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  check('en teléfono la modal entra completa en la pantalla',
+    !!tel.modal && tel.modal.i >= 0 && tel.modal.d <= 390 && tel.desborde <= 1, JSON.stringify(tel.modal));
+  check('en teléfono las dos hojas se apilan (precio arriba, datos abajo)',
+    !!tel.izq && !!tel.der && tel.der.t >= tel.izq.a - 1, JSON.stringify({ izq: tel.izq, der: tel.der }));
+  check('en teléfono no hay lomo vertical',
+    tel.lomo === '0px' || tel.lomo === '', tel.lomo);
+  check('en teléfono la captura queda antes del formulario',
+    !!tel.captura && !!tel.form && tel.captura.a <= tel.form.t + 1,
+    JSON.stringify({ captura: tel.captura, form: tel.form }));
+  check('en teléfono Continuar queda visible sin scrollear',
+    !!tel.btn && !!tel.volver && tel.btn.t >= 0 && tel.btn.a <= 844 && tel.volver.a <= tel.btn.t,
+    JSON.stringify({ btn: tel.btn, volver: tel.volver }));
+  await page.screenshot({ path: path.join(REVIEW, 'pago-mobile.png') });
+  await page.keyboard.press('Escape');          // cerrar la modal (el panel sigue abierto)
+  await page.waitForTimeout(350);
 
   /* ---------- 17. Teclado ---------- */
   await page.setViewportSize({ width: 1440, height: 900 });

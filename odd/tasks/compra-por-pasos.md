@@ -79,6 +79,28 @@ Cita: "est en el puerto http://localhost:4321/ revisa que paso ahi y arregla de 
 - Correr los seis runners completos en verde y capturas de pantalla de los
   dos pasos de la modal.
 
+### S7 — La modal en formato libro (dos hojas) y responsive
+Cita: "la modal de pagas esta muy finita ponla en formato libro los datos de pago y el precio a la
+izquierda y a la derecha datos y continuar manejemoslo asi para que se vea mejor y debe ser
+responsive asi que manejemoslo bien para telefono usa playwerrite"
+- Escritorio (≥761px): el diálogo pasa de `min(440px, …)` a `min(960px, 100% - 32px)` y el cuerpo
+  se parte en dos hojas `minmax(0,1fr) minmax(0,1.15fr)` con un **lomo de `2px --tinta`** que baja
+  hasta el pie (`.pago-libro{flex:1}` lo estira al alto del scroll, así el lomo nunca se corta).
+- Paso 1: hoja IZQUIERDA = total + medios de pago + foto del pago; hoja DERECHA = datos para la
+  entrega. El pie usa las mismas dos columnas: «Volver al pedido» en la celda izquierda (cuyo
+  `border-right` cae en la misma coordenada que el lomo) y «Continuar» llenando la derecha.
+- Paso 2: hoja izquierda = lo que compras + captura adjunta; hoja derecha = tus datos + nota de
+  envío.
+- Teléfono (≤760px): las hojas se apilan — precio/pago arriba, datos abajo — separadas por una
+  **línea de corte `2px dashed --linea`**; el diálogo mide `100% - 16px` con `14px` de padding y el
+  pie se vuelve columna con el enlace arriba y la acción principal de `64px` abajo, a mano del
+  pulgar. Sin desborde horizontal.
+- Aceptación (Playwright): checks de libro (ancho ≥900, las dos hojas lado a lado sin
+  superponerse, lomo de 2px que llega al pie, precio/captura en la izquierda y form en la derecha,
+  Continuar bajo la hoja derecha) y checks de teléfono (hojas apiladas, captura antes del
+  formulario, Continuar visible sin scrollear); capturas `pago-libro-desktop.png` y
+  `pago-mobile.png`.
+
 ## Tasks
 
 | ID | S# | Ruta | Estado | Commit |
@@ -87,10 +109,12 @@ Cita: "est en el puerto http://localhost:4321/ revisa que paso ahi y arregla de 
 | T2 | S2 | inline | hecho | `be4e659` |
 | T3 | S3, S4, S5 | inline | hecho | `2949930` |
 | T4 | S1–S5 | inline | hecho | (docs, este commit) |
+| T5 | S7 | inline | hecho | (este commit) |
 
 Rutas: todas **inline** — T1 y T3 comparten `Pago.tsx` (unidad de comportamiento
 del envío, no hay superficies disjuntas para writers en paralelo), T2 es <100
-líneas. Sin delegación: no se dispara ningún trigger de writer.
+líneas. T5 es un solo cambio entendido (`Pago.tsx` + `ui.css` + sus checks) sin
+trigger de writer: ni tamaño ni paralelismo lo justifican. Sin delegación.
 
 ## Log
 
@@ -133,3 +157,19 @@ una sola unidad de comportamiento (el flujo de compra) con sus tests — no se p
 L6 (2026-12-05): T4 — DESIGN.md (Order Pad sin form, Payment Dialog en dos pasos + fix del
 popup) y PRODUCT.md (panel sólo productos, dialog en dos pasos) actualizados; runners finales
 en verde. Feature cerrada.
+
+L7 (2026-12-05): petición verbatim del usuario: "la modal de pagas esta muy finita ponla en formato
+libro los datos de pago y el precio a la izquierda y a la derecha datos y continuar manejemoslo asi
+para que se vea mejor y debe ser responsive asi que manejemoslo bien para telefono usa playwerrite".
+T5 completada: la modal pasó de 440px a `min(960px, 100% - 32px)` con el cuerpo en dos hojas y lomo
+de 2px que llega al pie; el pie quedó en las mismas dos columnas (Volver a la izquierda, Continuar a
+la derecha) — orden de DOM = orden visual, así el Tab no se desalinea con lo que se ve. En ≤760px
+las hojas se apilan con línea de corte discontinua y la acción principal queda abajo. Test primero:
+14 checks nuevos en rojo sobre el build anterior (los 8 del paso 1 corrieron y fallaron; el noveno
+se cayó por un guard que me faltaba, y los del paso 2 y de teléfono no llegaron a ejecutarse en
+rojo porque la corrida cortó antes — su condición es la existencia de `.pago-libro`, que no
+existía). El rojo de teléfono que quedó después del cambio era mío, no del producto: la medición se
+hacía a mitad de la animación `modal-entra` (la modal todavía estaba 33px más abajo), se arregló
+esperando 350 ms como ya hacen el resto de las secciones. Corrida final: typecheck + build + 161/161
+(verificar) + 25/25 (api) + 51/51 (home) + 8/8 (coherencia). Capturas nuevas:
+`pago-libro-desktop.png`, `pago-mobile.png`. DESIGN.md: Payment Dialog reescrito como book spread.

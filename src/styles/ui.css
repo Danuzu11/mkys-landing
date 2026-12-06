@@ -319,7 +319,8 @@ footer{
 .pago-modal{
   position:fixed;z-index:110;
   top:50%;left:50%;transform:translate(-50%,-50%);
-  width:min(440px,calc(100% - 32px));
+  /* Hoja abierta: dos páginas de lado a lado en escritorio. */
+  width:min(960px,calc(100% - 32px));
   max-height:calc(100dvh - 32px);
   display:flex;flex-direction:column;
   /* Papel: modal por encima del fondo verde, igual que el panel. */
@@ -481,6 +482,9 @@ footer{
   flex:none;padding:16px 18px 18px;
   border-top:2px solid var(--tinta);
   box-shadow:0 -10px 24px rgba(26,24,21,.12);
+  /* En una columna (teléfono): el enlace de vuelta arriba, la acción
+     principal abajo, al alcance del pulgar. */
+  display:flex;flex-direction:column;gap:10px;
 }
 .pago-pie .btn-enviar{width:100%;}
 .pago-pie .btn-enviar[disabled]{
@@ -488,9 +492,51 @@ footer{
 }
 .pago-pie .btn-enviar[disabled]:hover{background:#5A615C;}
 .pago-volver{
-  display:block;width:100%;min-height:48px;margin-top:10px;
+  display:block;width:100%;min-height:48px;
   font-size:1rem;font-weight:700;color:var(--tinta);
   text-decoration:underline;text-underline-offset:4px;
+}
+
+/* ============================================================
+   El libro abierto — sólo ancho de escritorio (≥761px)
+   Precio y datos de pago en la hoja IZQUIERDA, datos de entrega en la
+   DERECHA. El lomo (2px de tinta) baja por la hoja y el pie lo retoma
+   en la misma coordenada, así las dos mitades se leen como una hoja
+   abierta y no como una columna de 440px.
+   ============================================================ */
+@media (min-width:761px){
+  /* Un solo origen para las columnas: hojas y pie se alinean solos. */
+  .pago-modal{--paginas:minmax(0,1fr) minmax(0,1.15fr);}
+  /* El título del encabezado arranca donde arrancan las hojas. */
+  .pago-cab{padding-left:20px;padding-right:20px;}
+  /* Sin padding en el cuerpo: el lomo llega al borde de la modal. */
+  .pago-cuerpo{padding:0;display:flex;flex-direction:column;}
+  .pago-libro{flex:1;display:grid;grid-template-columns:var(--paginas);}
+  .pago-pagina{padding:20px;}
+  .pago-pagina-izq{border-right:2px solid var(--tinta);}
+  .pago-pie{
+    display:grid;grid-template-columns:var(--paginas);gap:0;
+    align-items:center;padding:14px 0 16px;
+  }
+  .pago-pie>*{padding:0 20px;}
+  /* El borde derecho de la primera celda cae en la misma línea que el
+     lomo de las hojas (la caja termina en la columna 1). */
+  .pago-pie>*:first-child{border-right:2px solid var(--tinta);}
+}
+
+/* ============================================================
+   Teléfono: una sola hoja, márgenes frescos y línea de corte entre
+   lo que se paga y lo que se completa.
+   ============================================================ */
+@media (max-width:760px){
+  .pago-modal{width:calc(100% - 16px);max-height:calc(100dvh - 16px);}
+  .pago-cab{padding:14px 14px 12px;}
+  .pago-cuerpo{padding:14px;}
+  .pago-pie{padding:12px 14px 14px;}
+  .pago-pagina-izq{
+    border-bottom:2px dashed var(--linea);
+    padding-bottom:18px;margin-bottom:18px;
+  }
 }
 
 /* ============================================================
