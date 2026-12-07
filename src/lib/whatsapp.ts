@@ -48,3 +48,18 @@ export function armarMensaje(
 
 export const linkWhatsApp = (texto: string) =>
   `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(texto)}`;
+
+/** El esquema del botón «Open app» de WhatsApp: abre la app YA en el chat
+    (celular y escritorio con la app instalada), sin página intermedia. */
+export const linkApp = (texto: string) =>
+  `whatsapp://send?phone=${CONFIG.whatsapp}&text=${encodeURIComponent(texto)}`;
+
+/** WhatsApp Web directo: cae en el chat sin el rodeo de wa.me (que en
+    escritorio aterriza en una página con «Continue to WhatsApp Web»). */
+export const linkWeb = (texto: string) =>
+  `https://web.whatsapp.com/send?phone=${CONFIG.whatsapp}&text=${encodeURIComponent(texto)}`;
+
+/** ¿Es un teléfono? Se le pasa el UA para que el módulo siga sin tocar
+    el DOM. En el celular sin app, WhatsApp no corre en el navegador:
+    ahí manda wa.me, que funciona con y sin app. */
+export const esMovil = (ua: string) => /android|iphone|ipad|ipod|mobile/i.test(ua);

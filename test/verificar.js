@@ -87,10 +87,15 @@ const server = http.createServer((req, res) => {
     window.__compartidos = [];
     window.__orden = [];
     window.__placeholder = false;
-    /* Camino de escritorio (wa.me): la ventana se abre en el gesto con
-       about:blank y DESPUÉS se navega con w.location.href (S1). El stub
-       registra la navegación final —lo que el usuario vería— y el orden
-       open→api, que es la prueba de que el open va antes de cualquier await. */
+    window.__ph = [];
+    /* true = la app robó el foco de la ventana: el respaldo no corre. */
+    window.__appAbierta = false;
+    /* Camino de escritorio: la ventana se abre en el gesto con
+       about:blank y DESPUÉS se navega con w.location.href (S1). Primero
+       se intenta la app (whatsapp://) y, si el navegador no la tiene, la
+       ventana cae sola al chat de WhatsApp Web. El stub registra cada
+       navegación y el orden open→api, que es la prueba de que el open va
+       antes de cualquier await. */
     window.open = (u) => {
       const url = String(u ?? '');
       window.__orden.push('open');
@@ -98,8 +103,9 @@ const server = http.createServer((req, res) => {
         closed: false,
         opener: null,
         document: {
-          write() { window.__placeholder = true; },
+          write(t) { window.__placeholder = true; window.__ph.push(String(t)); },
           close() {},
+          hasFocus: () => !window.__appAbierta,
         },
         location: {},
       };
@@ -840,7 +846,7 @@ const server = http.createServer((req, res) => {
   await page.screenshot({ path: path.join(REVIEW, 'pago-confirmacion.png') });
 
   /* Intento 1 con la ventana emergente bloqueada: la alerta sale como modal
-     con un enlace directo a wa.me, y aunque no se pueda abrir la ventana,
+     con un enlace clicable al chat, y aunque no se pueda abrir la ventana,
      el pedido ya quedó registrado. */
   subidas.length = 0;
   inserts.length = 0;
@@ -858,10 +864,11 @@ const server = http.createServer((req, res) => {
     /No se pudo abrir WhatsApp/.test(errTxt) && /ventanas emergentes/.test(errTxt),
     errTxt.replace(/\n/g, ' | '));
   /* S1: si la ventana queda bloqueada, el aviso ofrece un enlace clicable
-     — un clic en un enlace jamás lo bloquea el navegador. */
+     — un clic en un enlace jamás lo bloquea el navegador. En escritorio
+     va directo al chat (sin la página intermedia de wa.me). */
   const enlaceBloqueo = await page.locator('dialog.aviso-modal .aviso-factura').getAttribute('href');
-  check('el aviso de bloqueo ofrece un enlace directo a WhatsApp',
-    !!enlaceBloqueo && enlaceBloqueo.includes('wa.me/584247146194'),
+  check('el aviso de bloqueo ofrece un enlace directo al chat',
+    !!enlaceBloqueo && enlaceBloqueo.includes('web.whatsapp.com/send?phone=584247146194'),
     String(enlaceBloqueo));
   check('con el envío fallido el carrito sigue intacto',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
@@ -912,8 +919,9 @@ const server = http.createServer((req, res) => {
   check('con la modal cerrada el panel sigue abierto',
     await page.evaluate(() => document.querySelector('.panel').classList.contains('abierto')));
 
-  /* Envío normal: siempre wa.me (WhatsApp Web en escritorio, la app en el
-     celular). La hoja de compartir del sistema nunca se usa. */
+  /* Envío normal: primero la app (whatsapp://), y si el navegador no la
+     tiene, la ventana cae sola al chat de WhatsApp Web. La hoja de
+     compartir del sistema nunca se usa. */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
@@ -923,6 +931,7 @@ const server = http.createServer((req, res) => {
     window.__compartidos = [];
     window.__orden = [];
     window.__placeholder = false;
+    window.__ph = [];
   });
   await page.click('#btnAvanzar');            // paso 1 → confirmación
   await page.waitForTimeout(300);
@@ -954,8 +963,22 @@ const server = http.createServer((req, res) => {
   check('el reintento responde ok:true con el mismo id (idempotencia)',
     respuestas.length === 2 && respuestas.every(x => x.ok && x.id === idFactura),
     JSON.stringify(respuestas));
-  check('el envío abre wa.me con el número de la empresa',
-    whats.length === 1 && whats[0].includes('wa.me/584247146194'), whats[0] || 'ninguno');
+  check('el envío intenta la app primero (whatsapp:// con el número de la empresa)',
+    whats.length >= 1 && whats[0].includes('whatsapp://send?phone=584247146194'),
+    whats[0] || 'ninguno');
+  /* Sin app instalada la navegación no va a ninguna parte y la ventana se
+     queda donde estaba: a los 1,4 s cae sola al chat directo (sin la
+     página intermedia de wa.me) y el placeholder ya llevaba el enlace. */
+  await page.waitForTimeout(1700);
+  const whatsDespues = await page.evaluate(() => window.__whats);
+  check('si la app no responde, la ventana cae sola al chat de WhatsApp Web',
+    whatsDespues.length === 2
+    && whatsDespues[1].includes('web.whatsapp.com/send?phone=584247146194'),
+    JSON.stringify(whatsDespues));
+  check('el placeholder de la ventana trae el enlace de respaldo al chat',
+    await page.evaluate(() =>
+      window.__ph.some(t => t.includes('web.whatsapp.com/send?phone=584247146194'))),
+    await page.evaluate(() => JSON.stringify(window.__ph.map(t => t.slice(0, 70)))));
   check('el envío nunca pasa por la hoja de compartir del sistema',
     share.length === 0, JSON.stringify(share));
   const cuerpo = whats[0] ? decodeURIComponent(whats[0].split('text=')[1] || '') : '';
@@ -1230,7 +1253,9 @@ const server = http.createServer((req, res) => {
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
   await page.click('#btnAvanzar');              // paso 1 → confirmación
   await page.waitForTimeout(300);
-  await page.evaluate(() => { window.__whats = []; });
+  /* La app tomó el foco de la ventana (celular o escritorio con la app
+     instalada): el respaldo no debe abrir una pestaña de más. */
+  await page.evaluate(() => { window.__whats = []; window.__appAbierta = true; });
   fallaApi = true;
   await page.click('#btnEnviarPago');
   await page.waitForTimeout(300);
@@ -1238,11 +1263,16 @@ const server = http.createServer((req, res) => {
   const cuerpoFallo = whatsFallo[0]
     ? decodeURIComponent(whatsFallo[0].split('text=')[1] || '') : '';
   check('con la API caída el pedido sale igual por WhatsApp (S6)',
-    whatsFallo.length === 1 && whatsFallo[0].includes('wa.me/584247146194'),
+    whatsFallo.length >= 1 && whatsFallo[0].includes('whatsapp://send?phone=584247146194'),
     whatsFallo[0] || 'ninguno');
   check('el mensaje de fallback NO lleva link de factura',
     cuerpoFallo.includes('Total') && !cuerpoFallo.includes('/factura/?i='),
     cuerpoFallo.slice(0, 120).replace(/\n/g, ' | '));
+  await page.waitForTimeout(1700);
+  const whatsFinal = await page.evaluate(() => window.__whats);
+  check('si la app tomó el foco no se abre una pestaña de más (sin respaldo)',
+    whatsFinal.length === 1, JSON.stringify(whatsFinal));
+  await page.evaluate(() => { window.__appAbierta = false; });
   const enlaceFallo = (await page.locator('.aviso-factura').count())
     ? await page.locator('.aviso-factura').getAttribute('href')
     : null;

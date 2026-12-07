@@ -4,7 +4,7 @@ import { CONFIG } from '../../config';
 import type { DatosPedido, Item } from '../../lib/tipos';
 import { money, moneyUsd, textoEntrega, textoMonto, totalDe } from '../../lib/pedido';
 import { guardarPedido, idDeFactura } from '../../lib/factura';
-import { armarMensaje, linkWhatsApp } from '../../lib/whatsapp';
+import { armarMensaje, esMovil, linkApp, linkWhatsApp, linkWeb } from '../../lib/whatsapp';
 import { aviso$, entrega$, limpiarAviso, mostrarAviso, setEntrega } from '../../stores/ui';
 
 interface Props {
@@ -23,11 +23,18 @@ interface Props {
 const fmtTasa = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 2 });
 
 /* Lo que se ve en la ventana recién abierta mientras el servidor responde:
-   feedback inmediato en lugar de una pestaña en blanco. */
-const PLACEHOLDER_PEDIDO = `<!doctype html><html lang="es"><head><meta charset="utf-8">
+   feedback inmediato en lugar de una pestaña en blanco. Se vuelve a escribir
+   con el enlace al chat DESPUÉS de la respuesta, por si la app no llega a
+   abrir — un clic en un enlace jamás lo bloquea el navegador. */
+/* El `&` del query string no necesita escaparse dentro del href: en HTML5
+   sólo se expande si arranca con un nombre de entidad válido seguido de
+   `;`, y `&text` / `&phone` no lo son. */
+const placeholderPedido = (enlace?: string) => `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Bodegón MYKS</title></head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#EAF6EF;color:#1A1815;font-family:system-ui,sans-serif;text-align:center;padding:24px">
-<p style="font-size:1.125rem;margin:0">Preparando tu pedido…</p></body></html>`;
+<div><p style="font-size:1.125rem;margin:0">Preparando tu pedido…</p>
+${enlace ? `<p style="margin:20px 0 0"><a href="${enlace}" style="display:inline-block;background:#1A1815;color:#F4FBF7;font-weight:700;font-size:1rem;padding:15px 24px;border-radius:4px;text-decoration:none">Abrir el chat de WhatsApp</a></p>` : ''}
+</div></body></html>`;
 
 /* Modal de compra en DOS pasos, en FORMATO LIBRO:
    paso 1 — hoja IZQUIERDA con el total, los medios de pago y la captura,
@@ -182,9 +189,15 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
     irAPaso(2);
   };
 
-  /* El pedido sale SIEMPRE por WhatsApp: wa.me abre WhatsApp Web en
-     escritorio y la app en el celular. No hay hoja de compartir del
-     sistema — el mensaje siempre termina en nuestro chat.
+  /* El pedido sale SIEMPRE por WhatsApp, y va DIRECTO a donde se tenga:
+     primero la app (`whatsapp://send`, el esquema del botón «Open app»:
+     celular y escritorio con la app instalada); si el navegador no la
+     tiene, la ventana cae sola al chat de WhatsApp Web
+     (`web.whatsapp.com/send`, sin el rodeo de wa.me) — en el celular
+     sin app manda wa.me, que es el único camino que funciona. No hay
+     hoja de compartir del sistema: el mensaje siempre termina en nuestro
+     chat. (Una pestaña de WhatsApp que abrió el USUARIO no se puede
+     enfocar ni reutilizar: eso lo decide el navegador, no la página.)
 
      Antes de esperar al servidor se abre la ventana de WhatsApp
      SINCRÓNICAMENTE, dentro del gesto del clic: el navegador sólo
@@ -194,11 +207,11 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
      la ubicación de una ventana propia nunca está bloqueado.
 
      Si la ventana no se abre o se cierra durante la espera, el aviso
-     trae un enlace clicable a wa.me: un clic en un enlace jamás se
+     trae un enlace clicable al chat: un clic en un enlace jamás se
      bloquea. El pedido ya quedó guardado en cualquiera de los caminos.
 
-     La captura no viaja en el enlace (`wa.me?text=` no admite adjuntos),
-     así que el aviso posterior manda a adjuntarla en el chat. */
+     La captura no viaja en el enlace (`whatsapp://send?text=` no admite
+     adjuntos), así que el aviso posterior manda a adjuntarla en el chat. */
   const alEnviar = async () => {
     if (!captura || enviando) return;
     /* El carrito se sincroniza entre pestañas (storage event): si otra pestaña
@@ -222,7 +235,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
     }
     if (w) {
       try {
-        w.document.write(PLACEHOLDER_PEDIDO);
+        w.document.write(placeholderPedido());
         w.document.close();
       } catch { /* el navegador no deja escribir: queda en blanco, no rompe */ }
       try { w.opener = null; } catch { /* noop */ }
@@ -248,17 +261,51 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
       const texto = guardado.ok
         ? guardado.mensaje
         : armarMensaje(datos, items, total, entrega, { usd, tasa });
-      const url = linkWhatsApp(texto);
+      /* Tres destinos en cadena: la app (`whatsapp://` es el esquema del
+         botón «Open app»), si no responde el chat directo (WhatsApp Web en
+         escritorio, wa.me en el celular) y, si ni eso abre, el enlace del
+         aviso. Un clic en un enlace jamás se bloquea. */
+      const chat = esMovil(navigator.userAgent) ? linkWhatsApp(texto) : linkWeb(texto);
 
       /* Sólo se navega la ventana abierta; si el usuario la cerró mientras
          esperábamos, queda el enlace del aviso. */
       let navego = false;
       if (w && !w.closed) {
+        /* Se reescribe el placeholder con el enlace al chat: si la app no
+           llega a abrir, la ventana misma ofrece la salida. */
         try {
-          w.location.href = url;
+          w.document.write(placeholderPedido(chat));
+          w.document.close();
+        } catch { /* el navegador no deja escribir: no rompe */ }
+
+        try {
+          w.location.href = linkApp(texto);
           navego = true;
         } catch {
           navego = false;
+        }
+
+        /* Sin app instalada esa navegación no va a ninguna parte y la
+           ventana se queda donde estaba: a los 1,4 s la mandamos al chat.
+           Tres señales frenan ese salto: que la ventana haya perdido el
+           foco (la app se llevó el sistema — no queremos una pestaña de
+           más), que ya esté en el chat (el usuario hizo clic en el enlace
+           del placeholder) y que se haya ido a otro origen, que no
+           podemos ni leer. Medimos «ya llegó al chat» y no «sigue en
+           about:blank» porque el href de una ventana recién abierta no
+           siempre lo refleja: lo que importa es que no aparezca ninguna
+           de las URLs de WhatsApp. */
+        if (navego) {
+          window.setTimeout(() => {
+            if (!w || w.closed) return;
+            let conFoco = true;
+            try { conFoco = w.document.hasFocus(); } catch { conFoco = true; }
+            if (!conFoco) return;
+            let href = '';
+            try { href = String(w.location.href); } catch { return; }
+            if (/^https:\/\/(web\.whatsapp\.com|api\.whatsapp\.com|wa\.me)\//.test(href)) return;
+            try { w.location.href = chat; } catch { /* el aviso trae el enlace */ }
+          }, 1400);
         }
       }
       if (navego) {
@@ -269,7 +316,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
           + 'Si no se abre sola, usa el botón de abajo: tu pedido ya está escrito.',
           {
             titulo: 'No se pudo abrir WhatsApp',
-            enlace: { href: url, etiqueta: 'Abrir WhatsApp' },
+            enlace: { href: chat, etiqueta: 'Abrir WhatsApp' },
           },
         );
       }

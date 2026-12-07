@@ -21,8 +21,10 @@ Cita: "la tienda NO redirecciona a whatsapp"
   cuando el servidor responde. El mensaje sigue traendo el link de factura cuando
   hay respuesta 200, y el mensaje local sin link cuando la API falla (S6 actual).
 - Si el navegador bloquea hasta esa ventana (`window.open` → null) o el usuario la
-  cierra durante la espera, el aviso de error ofrece un enlace `<a href="wa.me/…">`
-  clicable — un clic en un enlace nunca se bloquea.
+  cierra durante la espera, el aviso de error ofrece un enlace clicable al chat
+  — un clic en un enlace nunca se bloquea. *(Actualización 2026-12-06, S10: ese
+  enlace ya no va a `wa.me` sino al chat directo — `web.whatsapp.com/send` en
+  escritorio, `wa.me` en el celular.)*
 - Aceptación: con latencia simulada >5 s en `/api/pedido`, `window.open` se invoca
   ANTES de que el fetch empiece (orden en la página: `window.open` < `api:inicio`)
   y el mensaje final de WhatsApp llega igual con su link.
@@ -148,6 +150,34 @@ necesarios oara los datos imporantes porque el precio por kilo esta muy pequeño
   compacta (hueco muerto ≤40px, alto ≤400px); la agotada lleva sello, no línea de stock y mide lo
   mismo que las demás; con «Por monto» el total no sale dos veces.
 
+### S10 — Ir directo a la app y al chat, sin la página intermedia
+Cita: "no es posible que si ya tengo una pestañade whatsapp abierta se vaya de una a esa y del tlf se vaya de una a la app?"
+- Respuesta verificada con probes en Chrome: **una pestaña que abrió el USUARIO no se puede
+  enfocar ni reutilizar** — el navegador sólo deja que una página controle ventanas que ella misma
+  abrió. Lo más parecido es caer directo en el chat en una pestaña nueva. (Lo que sí se puede es
+  reutilizar una pestaña que abrió nuestro sitio con `window.open(url, 'nombre')`; queda anotado,
+  no se implementa.)
+- Verificado además: `wa.me/…?text=` redirige a `api.whatsapp.com/send/…`, una **página
+  intermedia** con «Open app» y «Continue to WhatsApp Web» (en celular sólo «Open app»): hasta hoy
+  había un clic de más antes del chat.
+- Decisión del usuario (opción elegida): **App primero, Web de respaldo**. Cadena:
+  1. `whatsapp://send?phone=…&text=…` — el esquema del botón «Open app»: celular y escritorio con
+     la app instalada abren la app **ya en el chat**.
+  2. Sin app esa navegación no va a ninguna parte y la ventana se queda donde estaba → a los 1,4 s
+     se navega a `https://web.whatsapp.com/send?phone=…&text=…` (chat directo, sin intermedia) o a
+     `wa.me` en el celular, donde WhatsApp no corre en el navegador.
+  3. El placeholder se reescribe con un enlace al chat (red de seguridad: un clic nunca se bloquea)
+     y el aviso de ventana bloqueada trae el mismo enlace.
+- Tres frenos del paso 2: la ventana perdió el foco (la app se llevó el sistema), ya está en una URL
+  de WhatsApp (el usuario hizo clic en el enlace), o su `location` dejó de ser legible. Se mide
+  «¿ya llegó al chat?» y **no** «¿sigue en about:blank?»: en un contexto real el `href` de la ventana
+  recién abierta devuelve la URL heredada, no `about:blank`, y con esa condición el respaldo no se
+  disparaba.
+- Aceptación (Playwright): la primera navegación es `whatsapp://send?phone=…`; sin app la ventana
+  cae sola al chat de WhatsApp Web y el placeholder trae el enlace; con la app tomando el foco **no**
+  se abre una pestaña de más. Más un e2E real (sin el stub de `window.open`, API mockeada) que
+  encadena placeholder con enlace → `whatsapp://` → `web.whatsapp.com/send` en ~2 s.
+
 ## Tasks
 
 | ID | S# | Ruta | Estado | Commit |
@@ -158,13 +188,15 @@ necesarios oara los datos imporantes porque el precio por kilo esta muy pequeño
 | T4 | S1–S5 | inline | hecho | (docs, este commit) |
 | T5 | S7 | inline | hecho | `6c955b3` |
 | T6 | S8 | inline | hecho | `9c52acc` |
-| T7 | S9 | inline | hecho | (este commit) |
+| T7 | S9 | inline | hecho | `f35c463` |
+| T8 | S10 | inline | hecho | (este commit) |
 
 Rutas: todas **inline** — T1 y T3 comparten `Pago.tsx` (unidad de comportamiento
 del envío, no hay superficies disjuntas para writers en paralelo), T2 es <100
-líneas. T5, T6 y T7 son un cambio entendido cada uno (`Pago.tsx`/`ui.css`,
-`Catalogo.tsx`/`ModalMonto.tsx` y `Catalogo.tsx`/`secciones.css` + sus checks)
-sin trigger de writer: ni tamaño ni paralelismo lo justifican. Sin delegación.
+líneas. T5 a T8 son un cambio entendido cada uno (`Pago.tsx`/`ui.css`,
+`Catalogo.tsx`/`ModalMonto.tsx`, `Catalogo.tsx`/`secciones.css` y
+`Pago.tsx`/`whatsapp.ts` + sus checks) sin trigger de writer: ni tamaño ni
+paralelismo lo justifican. Sin delegación.
 
 ## Log
 
@@ -257,3 +289,24 @@ Modal: `.monto-unitario` pasa de 16px a Anton 1.75rem (28px) y el TOTAL a 2.5rem
 primero: 7 checks nuevos en rojo (175/182) y en verde con el cambio (182/182). Runners finales:
 typecheck + build + 182/182 + 25/25 + 51/51 + 8/8. DESIGN.md: Price Tag y Amount Dialog
 actualizados. Capturas regeneradas: `desktop.png` (grilla completa) y `monto-desktop.png`.
+
+L10 (2026-12-06): petición verbatim del usuario: "no es posible que si ya tengo una pestañade
+whatsapp abierta se vaya de una a esa y del tlf se vaya de una a la app?" — le consulté con las tres
+opciones y eligió **"App primero, Web de respaldo"**. T8 completada. Probes previos: (a) una pestaña
+que abrió el USUARIO no se puede enfocar ni reutilizar — regla del navegador; (b) `wa.me` en
+escritorio aterriza en `api.whatsapp.com/send` con «Open app» y «Continue to WhatsApp Web», y en
+celular sólo «Open app»: había un clic de más hasta el chat; (c) SIN app instalada,
+`w.location.href = 'whatsapp://'` no navega y la ventana conserva nuestro placeholder legible, y
+desde ahí sí se puede saltar al chat. El primer intento FALLÓ en el navegador real (el stub de la
+suite lo tapaba): el respaldo miraba `href === 'about:blank'`, pero en un contexto real ese href
+devuelve la URL heredada de la página abridora y el timer nunca disparaba. Solución: condición
+invertida «¿ya está en una URL de WhatsApp?» + el foco de la VENTANA (`w.document.hasFocus()`) — la
+pestaña nueva roba el foco a nuestra página, por eso hay que mirar el de la ventana y no el nuestro.
+Verificación: 5 checks nuevos en rojo (179/184) → **185/185** (primera navegación `whatsapp://`,
+respaldo automático al chat, placeholder con el enlace, sin pestaña de más si la app tomó el foco,
+enlace del aviso al chat) + un e2E real SIN stub de `window.open` (API mockeada, Supabase
+bloqueado): `t=0 about:blank → t=700 placeholder con enlace → t=2000
+https://web.whatsapp.com/send?phone=…`. Runners: typecheck + build + 185/185 + 25/25 + 51/51 +
+8/8. Docs: DESIGN.md (Sending) y PRODUCT.md (handoff y diálogo); S1 de este documento anotado.
+Nuevos exports en `lib/whatsapp.ts`: `linkApp`, `linkWeb`, `esMovil` (el módulo sigue sin tocar el
+DOM: el UA entra como parámetro).
