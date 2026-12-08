@@ -51,30 +51,33 @@ Cita: "la primera parte que es el panel lateral es SOLO los producttos y el tota
   no existen en el panel; el panel mantiene scroll con el pedido lleno, el total
   en una línea y el botón `#btnPagar` que abre la modal.
 
-### S4 — Modal paso 1: datos de entrega y captura
+### S4 — Fase 1: datos para la entrega (una modal, tres fases)
 Cita: "cuando abre la modal meter datos direccion y capture"
-- Al pulsar `#btnPagar` la modal abre en su paso 1: total en Bs./USD + tasa,
-  medios de pago, modalidad (delivery/retiro), nombre, dirección (con "Usar mi
-  ubicación" y el chip de Maps), nota opcional y la captura obligatoria.
+*Actualizado (2026-12-07) por "pago por fases": la modal ya no tiene dos pasos sino TRES FASES que avanzan como diapositiva (ver `pago-por-fases.md` S4).*
+- Al pulsar `#btnPagar` la modal abre en su fase 1 «Datos para la entrega»:
+  modalidad (delivery/retiro) + nombre en la hoja IZQUIERDA; dirección (manual,
+  sin geolocalización; chip de Maps y su nota) + nota opcional en la DERECHA.
 - Validación al avanzar: nombre obligatorio; dirección obligatoria sólo en
-  delivery; sin captura el botón de avanzar queda deshabilitado (candado
-  actual). Los errores salen en la modal de aviso con foco al campo, como hoy.
-- Aceptación: los checks actuales de Maps/chip/ubicación pasan apuntando a los
-  campos dentro de la modal; sin captura no se avanza; con datos completos se
-  avanza al paso 2.
+  delivery. **La captura ya NO se pide acá**: se pide en la fase 2. Los errores
+  salen en la modal de aviso con foco al campo, como hoy.
+- Aceptación: los checks de campos dentro de la modal pasan; sin datos no se
+  avanza; con datos completos se avanza a la fase 2 (el botón Continuar está
+  siempre habilitado en la fase 1).
 
-### S5 — Modal paso 2: confirmación
+### S5 — Fase 3: confirmación
 Cita: "y la siguiente si es la confirmacion"
-- El paso 2 resume antes de enviar: productos del pedido, total (Bs. y USD),
-  datos (nombre, entrega con dirección si delivery, nota), vista previa de la
-  captura, y los botones "Volver a mis datos" y "Enviar pedido y captura".
-- El envío del paso 2 es el flujo de S1 (ventana en el gesto + fallback con
+*Actualizado (2026-12-07) por "pago por fases": la confirmación pasó a ser la fase 3 y ya NO muestra la foto (S2/S4 de `pago-por-fases.md`).*
+- La fase 3 resume antes de enviar: productos del pedido, total (Bs. y USD),
+  datos (nombre, entrega con dirección si delivery, nota), y los botones
+  «Volver al pago» y «Enviar pedido y captura». **Sin vista previa de la
+  captura**: la foto vive sólo en la fase 2.
+- El envío de la fase 3 es el flujo de S1 (ventana en el gesto + fallback con
   enlace) y conserva idempotencia, fallback S6 y aviso post-envío actuales.
-- Escape desde cualquier paso cierra la modal completa (una capa a la vez,
+- Escape desde cualquier fase cierra la modal completa (una capa a la vez,
   como hoy); los datos persisten en el padre al cerrar y al reabrir se retoman.
 - Aceptación: los checks de envío exitoso, fallback S6, idempotencia y aviso
-  pasan disparados desde el paso 2; el paso 2 muestra al menos productos,
-  total y la captura.
+  pasan disparados desde la fase 3; la fase 3 muestra productos y total, y
+  `#capturaPago` no existe en ella.
 
 ### S6 — Verificado en el dev server del usuario
 Cita: "est en el puerto http://localhost:4321/ revisa que paso ahi y arregla de una lo que falta"
@@ -90,20 +93,23 @@ responsive asi que manejemoslo bien para telefono usa playwerrite"
 - Escritorio (≥761px): el diálogo pasa de `min(440px, …)` a `min(960px, 100% - 32px)` y el cuerpo
   se parte en dos hojas `minmax(0,1fr) minmax(0,1.15fr)` con un **lomo de `2px --tinta`** que baja
   hasta el pie (`.pago-libro{flex:1}` lo estira al alto del scroll, así el lomo nunca se corta).
-- Paso 1: hoja IZQUIERDA = total + medios de pago + foto del pago; hoja DERECHA = datos para la
-  entrega. El pie usa las mismas dos columnas: «Volver al pedido» en la celda izquierda (cuyo
-  `border-right` cae en la misma coordenada que el lomo) y «Continuar» llenando la derecha.
-- Paso 2: hoja izquierda = lo que compras + captura adjunta; hoja derecha = tus datos + nota de
-  envío.
-- Teléfono (≤760px): las hojas se apilan — precio/pago arriba, datos abajo — separadas por una
-  **línea de corte `2px dashed --linea`**; el diálogo mide `100% - 16px` con `14px` de padding y el
-  pie se vuelve columna con el enlace arriba y la acción principal de `64px` abajo, a mano del
-  pulgar. Sin desborde horizontal.
-- Aceptación (Playwright): checks de libro (ancho ≥900, las dos hojas lado a lado sin
-  superponerse, lomo de 2px que llega al pie, precio/captura en la izquierda y form en la derecha,
-  Continuar bajo la hoja derecha) y checks de teléfono (hojas apiladas, captura antes del
-  formulario, Continuar visible sin scrollear); capturas `pago-libro-desktop.png` y
-  `pago-mobile.png`.
+- Fases (S4/S5 actualizados por "pago por fases", 2026-12-07): la hoja IZQUIERDA y la DERECHA
+  cambian con la fase dentro del mismo libro — fase 1 = modalidad+nombre / dirección+nota;
+  fase 2 = total+medios de pago / foto; fase 3 = resumen / tus datos (sin foto). El pie usa las
+  mismas dos columnas: «Volver …» en la celda izquierda (cuyo `border-right` cae en la misma
+  coordenada que el lomo) y la acción llenando la derecha.
+- Entre fases la hoja entra **como diapositiva** (`diapositiva-der` / `diapositiva-izq`,
+  0.28s, 36px; estática con `prefers-reduced-motion`), nunca una modal encima de otra.
+- Teléfono (≤760px): las hojas se apilan — datos arriba, dirección abajo — separadas por una
+  **línea de corte `2px dashed --linea`**; el diálogo mide `100% - 16px` y el pie se vuelve
+  columna con el enlace arriba y la acción principal abajo, a mano del pulgar. La fase 1 entra
+  COMPLETA sin scroll (modalidad en dos columnas y formulario apretado) y la fase 2 muestra
+  total, los 3 medios de pago y la foto a la vista. «Continuar» mide `48px` (`.btn-chico`);
+  sólo «Enviar pedido y captura» conserva `64px`. Sin desborde horizontal.
+- Aceptación (Playwright): checks de libro (las dos hojas lado a lado sin superponerse, lomo de
+  2px que llega al pie, contenido por fase en la hoja que corresponde) y checks de teléfono (hojas
+  apiladas, formulario completo sin scroll, fase 2 sin scrollear con lista de 3 medios, Continuar
+  visible); capturas `pago-{360,390,768,1440}-fase{1,2,3}.png`.
 
 ### S8 — El modo y la cantidad se deciden en una modal
 Cita: "pasemos lo de meter los de asignar precio o por kilo a una modal cuando undamos comprar
@@ -310,3 +316,11 @@ https://web.whatsapp.com/send?phone=…`. Runners: typecheck + build + 185/185 +
 8/8. Docs: DESIGN.md (Sending) y PRODUCT.md (handoff y diálogo); S1 de este documento anotado.
 Nuevos exports en `lib/whatsapp.ts`: `linkApp`, `linkWeb`, `esMovil` (el módulo sigue sin tocar el
 DOM: el UA entra como parámetro).
+
+L11 (2026-12-07): las specs S4, S5 y S7 quedan tocadas por un requisito posterior — la feature
+`pago-por-pasos.md` cuyas citas verbatim están en su L1 ("mira que en telefono el usuario debe
+bajar y los medios de pago ni se ven pon esos metodo de pago por orden" y "despues de continuar
+que sea como una modal que se vaya moviendo como diapositivas no modales encima de modales para
+que sea comodo para las personas"). S4 pasó a fase 1 «Datos para la entrega» sin captura, S5 a
+fase 3 sin la foto y S7 al libro con tres fases, diapositiva y `Continuar` de 48px. Sin tareas
+reabiertas acá: la feature cerrada cubre su propio alcance.

@@ -22,17 +22,19 @@ Cita: "agregamos al carrito una sola ves y el resto es editar, y si quiere elimi
 Cita: "OJO si debe cancelar si debe subir foto del capture auqi debemos poner es un boton de pagar o lo que sea que se vea elegantoso y eso abre una modal de pago con la cantidad en bs y dolares ... y ahi debe subir capture y ahi si se envia directo a whatsapp".
 Respuesta del usuario a la pregunta de flujo: "el pago es obligatorio si no sube el capture no podra hacer el pago".
 - El pie del panel cambia "Enviar pedido por WhatsApp" → botón "Pagar pedido" (verde de acción) que valida el formulario y abre una modal de pago.
-- La modal muestra: total en Bs., equivalente en USD (tasa: fetch en vivo de `open.er-api.com` con respaldo `CONFIG.tasaUsd`), medios de pago (`CONFIG.mediosPago`), y campo obligatorio para subir la captura (imagen) con vista previa.
+- La modal muestra: total en Bs., equivalente en USD (tasa: fetch en vivo de `open.er-api.com` con respaldo `CONFIG.tasaUsd`), medios de pago (lista `mediosPago` desde `CONFIG.pago`, ver S1 de `pago-por-fases.md`), y campo obligatorio para subir la captura (imagen) con vista previa.
 - El botón de envío de la modal está deshabilitado hasta que exista archivo de captura.
 - Envío: `navigator.share({files, text})` cuando `canShare({files})` (móvil → share sheet → WhatsApp con el pedido como pie); fallback desktop: `wa.me` con el pedido escrito + aviso de adjuntar la captura. *Limitación técnica:* `wa.me?text=` no admite adjuntos de imagen.
 - El mensaje de WhatsApp incluye el total, el equivalente USD, los medios de pago y el estado de la captura.
 - Sin envío directo sin pago: no se conserva un botón de "enviar sin pagar".
 
 ### S3 — Dirección manual o desde Google Maps
-Cita: "que pudiera compartir directo la direccion desde google maps, la mayoria comparte la direccion ejemplo por whatsapp osea asi como hace whatsapp cuando dice compartir ubicacion entonces estaria la opcion de manual y la de compartir directo la de google maps".
-- Bajo el campo de dirección (modalidad delivery): botón "Usar mi ubicación" (icono `#i-pin`) que pide geolocalización y escribe `https://www.google.com/maps?q=lat,lng` en el campo.
+Cita: "que pudiera compartir directo la direccion desde google maps, la mayoria comparte la direccion ejemplo por whatsapp osea asi como hace whatsapp cuando dice compartir ubicacion entonces estaria la opcion de manual y la de compartir directo la de google maps"
+*Actualizado (2026-12-07) por "pago-por-fases" S5, cita verbatim: "usar mi ubicacion esta fallando asi que mejor poner que pongan la direcioon manual".*
+- ~~Bajo el campo de dirección: botón "Usar mi ubicación"~~ **eliminado** junto con toda su lógica (geolocalización, estado `ubicando`, avisos de permiso): fallaba en el campo. La dirección se escribe **manualmente**.
 - Si el valor del campo es un enlace de Google Maps (`google.com/maps`, `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.`), se muestra un chip verde "Enlace de Google Maps".
 - El modo manual (escribir la dirección) sigue siendo válido; validación existente de dirección obligatoria intacta.
+- La nota de ayuda "También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá." se conserva (flujo manual con el chip).
 - El enlace viaja en el mensaje de WhatsApp dentro de "Entrega: Delivery — <link>" (clicable para el repartidor).
 
 ## Tasks
@@ -56,3 +58,5 @@ L6 (2026-12-03): T3 completado. Botón "Usar mi ubicación" bajo el campo de dir
 L7 (2026-12-03): T4 completado — FEATURE CERRADA. Copia: Como.astro paso 2 → "Pagas y nos envías el pedido"; panel-nota → "paga… el pedido y la foto del pago llegan". Docs: DESIGN.md (sello PEDIDO permanente, botones Editar cantidad/Pagar pedido, secciones nuevas Payment Dialog y Address Field) y PRODUCT.md (posicionamiento con pago por captura, capacidades actualizadas). Verificación final: typecheck OK, build OK, 73/73 + 8/8 + 51/51. Commits: f2541b8 (T0), 737b980 (T1), 5e156d6 (T2), e465d5a (T3), ee7e4b5 (T4 docs). Pendiente único: push a origin — decisión del usuario.
 
 L8 (2026-12-06): S1 toca por un requisito posterior — S8 de `compra-por-pasos.md` ("pasemos lo de meter los de asignar precio o por kilo a una modal cuando undamos comprar para simplificar los pasos"): el control de cantidad salió de la tarjeta y vive ahora en `dialog.monto-modal`. "Editar cantidad" abre esa modal con la línea actual y confirmar la actualiza; la regla central de S1 — **agregar() nunca suma y la edición no duplica renglones** — queda intacta y sigue cubierta por sus checks. S1 actualizado arriba sin reabrir ninguna tarea de esta feature.
+
+L9 (2026-12-07): S3 toca por un requisito posterior de la feature `pago-por-fases.md` (S5, cita verbatim: "usar mi ubicacion esta fallando asi que mejor poner que pongan la direcioon manual"): el botón "Usar mi ubicación" se eliminó junto con su lógica de geolocalización; el chip de Maps y la nota de ayuda se conservan. S2 actualizado también: `CONFIG.mediosPago` (string) fue reemplazado por la lista `mediosPago`/`mediosPagoTexto` desde `CONFIG.pago`. Sin tareas reabiertas: el alcance vive en la feature nueva.
