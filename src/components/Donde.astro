@@ -1,5 +1,5 @@
 ---
-import { CONFIG, urlMaps, urlMapaEmbebido } from '../config';
+import { CONFIG, mediosPagoTexto, urlMaps, urlMapaEmbebido } from '../config';
 ---
 <!-- ===================== DÓNDE ESTAMOS ===================== -->
 <section id="donde" aria-labelledby="tit-donde">
@@ -28,10 +28,10 @@ import { CONFIG, urlMaps, urlMapaEmbebido } from '../config';
               <span><strong>Horarios</strong><span id="datoHorarios">{CONFIG.horarios}</span></span>
             </li>
           )}
-          {CONFIG.mediosPago && (
+          {mediosPagoTexto && (
             <li id="filaPagos">
               <svg aria-hidden="true"><use href="#i-check"/></svg>
-              <span><strong>Medios de pago</strong><span id="datoPagos">{CONFIG.mediosPago}</span></span>
+              <span><strong>Medios de pago</strong><span id="datoPagos">{mediosPagoTexto}</span></span>
             </li>
           )}
         </ul>

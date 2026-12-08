@@ -1,6 +1,6 @@
 /* Mensaje de WhatsApp: puro, sin DOM. */
 import type { DatosPedido, Entrega, Item } from './tipos';
-import { CONFIG } from '../config';
+import { CONFIG, mediosPagoTexto } from '../config';
 import { lineaTexto, money, moneyUsd, textoEntrega } from './pedido';
 
 /** Tasa usada para el equivalente en dólares (la modal la calcula). */
@@ -27,7 +27,7 @@ export function armarMensaje(
   if (pago) {
     partes.push(
       `Equivalente: ${moneyUsd(pago.usd)} (tasa ${Math.round(pago.tasa)} Bs./US$)`,
-      `Medios de pago: ${CONFIG.mediosPago}`,
+      `Medios de pago: ${mediosPagoTexto}`,
       'Captura de pago: la adjunto en este chat.',
     );
   }

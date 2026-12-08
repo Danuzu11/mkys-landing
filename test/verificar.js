@@ -186,7 +186,7 @@ const server = http.createServer((req, res) => {
       '',
       `*Total: ${money(total)}*`,
       `Equivalente: US$ ${usdFmt.format(pago.usd)} (tasa ${pago.tasa} Bs./US$)`,
-      'Medios de pago: Cuenta 500000 · Banco Provincial · Pago móvil 0412558995',
+      'Medios de pago: Cuenta 500000 · Banco Provincial · Cédula/RIF: V-19144828-2 · Número de teléfono: 0412558995',
       'Captura de pago: la adjunto en este chat.',
       '',
       entrega === 'delivery' ? `Delivery — ${d.direccion}` : 'Retiro en el local',
@@ -627,17 +627,25 @@ const server = http.createServer((req, res) => {
   const totalEsperado = await page.locator('#totalPedido').innerText();
   await page.screenshot({ path: path.join(REVIEW, 'panel-desktop.png') });
 
-  /* ---------- 12. Modal paso 1: datos y Google Maps (S4) ---------- */
+  /* ---------- 12. Modal fase 1: datos para la entrega (S4, S5) ---------- */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
-  check('el botón Pagar abre la modal en su paso 1',
+  check('el botón Pagar abre la modal en su fase 1',
     await page.locator('.pago-modal').isVisible()
-    && /Paso 1 de 2/.test(await page.locator('.pago-paso').innerText()),
+    && /Paso 1 de 3/.test(await page.locator('.pago-paso').innerText()),
     await page.locator('.pago-paso').innerText());
+  check('la fase 1 se titula Datos para la entrega (S4)',
+    /Datos para la entrega/.test(await page.locator('.pago-cab h2').innerText()),
+    await page.locator('.pago-cab h2').innerText());
+  const fase1Txt = await page.locator('.pago-modal').innerText();
+  check('la fase 1 no muestra total, medios de pago ni foto: eso es la fase 2 (S4)',
+    !/Total a pagar/.test(fase1Txt) && !fase1Txt.includes('Medios de pago')
+    && (await page.locator('#capturaPago').count()) === 0,
+    fase1Txt.slice(0, 120).replace(/\n/g, ' | '));
 
   /* ---------- 12a. La modal en formato libro (dos hojas) ----------
-     Precio + datos de pago a la izquierda, datos de entrega y Continuar
-     a la derecha; el lomo corre de la hoja hasta el pie. */
+     Modalidad + nombre a la izquierda, dirección + nota a la derecha;
+     el lomo corre de la hoja hasta el pie. */
   await page.waitForTimeout(350);                 // dejar terminar la transición
   const libro = await page.evaluate(() => {
     const caja = sel => {
@@ -662,16 +670,17 @@ const server = http.createServer((req, res) => {
       lomo: izqEl ? getComputedStyle(izqEl).borderRightWidth : '',
       lomoPie: pieIzqEl ? getComputedStyle(pieIzqEl).borderRightWidth : '',
       lomoPieX: pieIzqBox ? Math.round(pieIzqBox.right) : 0,
-      pagoEnIzq: !!document.querySelector('.pago-pagina-izq #capturaPago'),
-      formEnDer: !!document.querySelector('.pago-pagina-der .campos'),
+      nombreEnIzq: !!document.querySelector('.pago-pagina-izq #campoNombre'),
+      modalidadEnIzq: !!document.querySelector('.pago-pagina-izq #optDelivery'),
+      formEnDer: !!document.querySelector('.pago-pagina-der #campoDireccion'),
       derEnFila: !!document.querySelector('.pago-libro .pago-pagina-der'),
     };
   });
   check('la modal abre ancha, en formato hoja abierta',
     libro.modal && libro.modal.w >= 900, JSON.stringify(libro.modal));
-  check('el precio y los datos de pago viven en la hoja izquierda',
-    libro.pagoEnIzq, JSON.stringify(libro.izq));
-  check('el formulario de entrega vive en la hoja derecha',
+  check('la modalidad y el nombre viven en la hoja izquierda (S4)',
+    libro.nombreEnIzq && libro.modalidadEnIzq, JSON.stringify(libro.izq));
+  check('la dirección y la nota viven en la hoja derecha (S4)',
     libro.formEnDer && libro.derEnFila, JSON.stringify(libro.der));
   check('las dos hojas quedan lado a lado, sin superponerse',
     !!libro.izq && !!libro.der && libro.izq.d <= libro.der.i + 1
@@ -692,21 +701,12 @@ const server = http.createServer((req, res) => {
     JSON.stringify({ lomoPie: libro.lomoPie, x: libro.lomoPieX, hoja: libro.izq && libro.izq.d }));
   await page.screenshot({ path: path.join(REVIEW, 'pago-libro-desktop.png') });
 
-  /* Geolocalización mockeada: el botón escribe el enlace del pin y el
-     chip verde marca que es un enlace de Maps (también si se pega a mano). */
-  await page.context().grantPermissions(['geolocation'], { origin: base });
-  await page.context().setGeolocation({ latitude: 10.4806, longitude: -66.9036 });  // Caracas
-  await page.click('#btnUbicacion');
-  await page.waitForFunction(
-    () => (document.getElementById('campoDireccion')?.value || '').includes('google.com/maps?q='),
-    null, { timeout: 5000 });
-  const enlacePin = await page.inputValue('#campoDireccion');
-  check('Usar mi ubicación escribe el enlace del pin en el campo',
-    enlacePin.includes('google.com/maps?q=10.480600,-66.903600'), enlacePin);
-  check('el chip verde de Google Maps aparece con el enlace',
-    await page.locator('.chip-maps').isVisible());
-  check('el botón vuelve a habilitarse tras localizar',
-    !(await page.locator('#btnUbicacion').isDisabled()));
+  /* Dirección manual (S5): se fue la geolocalización; el chip verde
+     marca el enlace de Maps cuando se pega a mano. */
+  check('la dirección se escribe a mano: no queda botón de ubicación (S5)',
+    (await page.locator('#btnUbicacion').count()) === 0);
+  check('la nota de ayuda para pegar el enlace de Maps sigue visible (S5)',
+    await page.locator('.campo-mapa-nota').isVisible());
 
   await page.fill('#campoDireccion', 'https://maps.app.goo.gl/abc123');
   check('un enlace de Maps pegado a mano también activa el chip',
@@ -722,12 +722,11 @@ const server = http.createServer((req, res) => {
   await page.fill('#campoNota', 'Sin tomate');
 
   /* ---------- 12b. La validación al avanzar sale en modal (S4) ----------
-     El paso 1 exige captura para habilitar Continuar; con captura y sin
-     nombre, avanzar avisa en la modal de aviso con foco al campo. */
+     La fase 1 exige nombre (y dirección en delivery) para pasar al pago:
+     la captura se pide recién en la fase 2 (S2). */
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64');
-  await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
   await page.fill('#campoNombre', '');
   await page.click('#btnAvanzar');
   await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
@@ -776,42 +775,90 @@ const server = http.createServer((req, res) => {
   check('no queda ninguna modal de aviso abierta',
     (await page.locator('dialog.aviso-modal[open]').count()) === 0);
 
-  /* ---------- 13. Pago en dos pasos: captura y confirmación ---------- */
+  /* ---------- 13. Pago por fases: datos → pago → confirmación ---------- */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
 
-  const pagoTxt = await page.locator('.pago-modal').innerText();
-  check('la modal muestra el total en Bs. igual al panel',
-    pagoTxt.includes(totalEsperado) && /total a pagar/i.test(pagoTxt),
-    pagoTxt.slice(0, 120).replace(/\n/g, ' | '));
-  check('la modal muestra el equivalente en dólares',
-    /US\$\s*[\d.,]+/.test(pagoTxt), (pagoTxt.match(/US\$\s*[\d.,]+/) || [''])[0]);
-  check('la modal muestra los medios de pago',
-    pagoTxt.includes('Banco Provincial') && pagoTxt.includes('Pago móvil'));
   /* S5: los datos se escribieron antes de cerrar la modal y siguen acá. */
   check('los datos persisten al cerrar y reabrir la modal (S5)',
     (await page.inputValue('#campoNombre')) === 'María Pérez'
     && (await page.inputValue('#campoDireccion')) === 'Calle 5, casa 12'
     && (await page.inputValue('#campoNota')) === 'Sin tomate');
-  check('sin captura el botón Continuar está deshabilitado',
-    await page.locator('#btnAvanzar').isDisabled());
+  const reabiertaTxt = await page.locator('.pago-modal').innerText();
+  check('la fase 1 reabierta sigue sin mostrar el pago (S4)',
+    !/Total a pagar/.test(reabiertaTxt) && !reabiertaTxt.includes('Medios de pago'),
+    reabiertaTxt.slice(0, 120).replace(/\n/g, ' | '));
+  check('el Continuar de la fase 1 no depende de la captura (S4)',
+    !(await page.locator('#btnAvanzar').isDisabled()));
+
+  /* Avanza a la fase 2: la fase nueva entra como diapositiva (S4). */
+  await page.click('#btnAvanzar');
+  const anim = await page.waitForFunction(() => {
+    const el = document.querySelector('.pago-libro');
+    const nombre = el ? getComputedStyle(el).animationName : '';
+    if (nombre.includes('diapositiva')) return { ok: true, nombre };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return { ok: true, nombre: 'reduced-motion' };
+    }
+    return false;
+  }, null, { timeout: 2000 }).then(h => h.jsonValue())
+    .catch(() => ({ ok: false, nombre: 'sin animación' }));
+  check('al avanzar, la fase nueva entra como diapositiva (S4)',
+    anim.ok, JSON.stringify(anim));
+  await page.waitForTimeout(400);                       // dejar terminar la transición
+
+  check('la fase 2 es el pago (S4)',
+    /Paso 2 de 3/.test(await page.locator('.pago-paso').innerText())
+    && /Pagar pedido/.test(await page.locator('.pago-cab h2').innerText()),
+    await page.locator('.pago-paso').innerText());
+
+  const pagoTxt = await page.locator('.pago-modal').innerText();
+  check('la fase 2 muestra el total en Bs. igual al panel',
+    pagoTxt.includes(totalEsperado) && /total a pagar/i.test(pagoTxt),
+    pagoTxt.slice(0, 120).replace(/\n/g, ' | '));
+  check('la fase 2 muestra el equivalente en dólares',
+    /US\$\s*[\d.,]+/.test(pagoTxt), (pagoTxt.match(/US\$\s*[\d.,]+/) || [''])[0]);
+
+  /* S1: los medios de pago dejan de ser un párrafo apretado: son una
+     lista ordenada, un dato por renglón, con los valores de CONFIG. */
+  const medios = await page.evaluate(() => {
+    const ol = document.querySelector('.pago-medios ol');
+    return ol
+      ? { tipo: ol.tagName, items: [...ol.querySelectorAll('li')].map(li => li.textContent.trim()) }
+      : null;
+  });
+  check('los medios de pago se muestran como lista ordenada de 3 renglones (S1)',
+    !!medios && medios.tipo === 'OL' && medios.items.length === 3
+    && /Cuenta/.test(medios.items[0]) && /Cédula\/RIF/.test(medios.items[1])
+    && /Número de teléfono/.test(medios.items[2]),
+    JSON.stringify(medios));
+  check('la lista trae el RIF y el teléfono del negocio (S1)',
+    !!medios && medios.items[1].includes('V-19144828-2')
+    && medios.items[2].includes('0412558995'),
+    JSON.stringify(medios));
+
+  /* La foto vive sólo en la fase de pago (S2). */
+  check('la fase 2 ofrece subir la foto del pago (S2)',
+    (await page.locator('#capturaPago').count()) === 1);
+  check('sin captura el Continuar del pago está deshabilitado',
+    await page.locator('#btnAvanzarPago').isDisabled());
 
   /* Sube la captura: el candado se abre. */
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
-  check('con captura el botón Continuar se habilita',
-    !(await page.locator('#btnAvanzar').isDisabled()));
-  check('la modal muestra la vista previa de la captura',
+  check('con captura el Continuar del pago se habilita',
+    !(await page.locator('#btnAvanzarPago').isDisabled()));
+  check('la fase 2 muestra la vista previa de la captura',
     await page.locator('.pago-preview img').isVisible());
   check('la modal manda al panel a inert', await page.evaluate(() =>
     document.getElementById('panelPedido').hasAttribute('inert')));
 
-  /* Avanza al paso 2: la confirmación resume productos, total, datos y
-     captura antes de dejar enviar (S5). */
-  await page.click('#btnAvanzar');
-  await page.waitForTimeout(300);
+  /* Avanza a la fase 3: la confirmación resume productos, total y datos
+     antes de dejar enviar — SIN la foto (S2). */
+  await page.click('#btnAvanzarPago');
+  await page.waitForTimeout(400);
   const confirmTxt = await page.locator('.pago-modal').innerText();
-  check('el paso 2 es la confirmación (S5)',
-    /Paso 2 de 2/.test(await page.locator('.pago-paso').innerText())
+  check('la fase 3 es la confirmación (S4)',
+    /Paso 3 de 3/.test(await page.locator('.pago-paso').innerText())
     && /Confirma tu pedido/.test(confirmTxt),
     await page.locator('.pago-paso').innerText());
   check('la confirmación lista los productos',
@@ -821,13 +868,13 @@ const server = http.createServer((req, res) => {
     confirmTxt.includes(totalEsperado), totalEsperado);
   check('la confirmación muestra los datos de entrega',
     confirmTxt.includes('María Pérez') && confirmTxt.includes('Calle 5, casa 12'));
-  check('la confirmación muestra la captura adjunta',
-    await page.locator('.pago-preview img').isVisible());
-  check('la confirmación ofrece volver a los datos',
+  check('la confirmación NO muestra la foto del pago (S2)',
+    (await page.locator('.pago-preview').count()) === 0);
+  check('la confirmación ofrece volver al pago',
     await page.locator('.pago-volver').isVisible());
 
-  /* El paso 2 también es un libro: resumen y captura a la izquierda,
-     tus datos a la derecha. */
+  /* La fase 3 también es un libro: resumen a la izquierda, tus datos a
+     la derecha, sin la captura (S2). */
   const libro2 = await page.evaluate(() => {
     const izq = document.querySelector('.pago-pagina-izq');
     const der = document.querySelector('.pago-pagina-der');
@@ -835,13 +882,13 @@ const server = http.createServer((req, res) => {
     const d = der ? der.getBoundingClientRect() : null;
     return {
       resumenEnIzq: !!document.querySelector('.pago-pagina-izq .pago-resumen'),
-      capturaEnIzq: !!document.querySelector('.pago-pagina-izq .pago-preview img'),
+      sinFotoEnIzq: !document.querySelector('.pago-pagina-izq .pago-preview'),
       datosEnDer: !!document.querySelector('.pago-pagina-der .pago-entrega'),
       ladoALado: !!i && !!d && Math.round(i.right) <= Math.round(d.left) + 1,
     };
   });
-  check('el paso 2 abre en libro: resumen/captura izquierda, datos derecha',
-    libro2.resumenEnIzq && libro2.capturaEnIzq && libro2.datosEnDer && libro2.ladoALado,
+  check('la fase 3 abre en libro: resumen izquierda, datos derecha, sin foto (S2)',
+    libro2.resumenEnIzq && libro2.sinFotoEnIzq && libro2.datosEnDer && libro2.ladoALado,
     JSON.stringify(libro2));
   await page.screenshot({ path: path.join(REVIEW, 'pago-confirmacion.png') });
 
@@ -924,6 +971,10 @@ const server = http.createServer((req, res) => {
      compartir del sistema nunca se usa. */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
+  await page.fill('#campoNombre', 'María Pérez');   // los datos de la fase 1 viajan al mensaje
+  await page.fill('#campoDireccion', 'Calle 5, casa 12');
+  await page.click('#btnAvanzar');            // fase 1 → fase 2 (los datos persisten)
+  await page.waitForTimeout(400);
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
   await page.evaluate(() => {
     window.open = window.__openOk;
@@ -933,8 +984,8 @@ const server = http.createServer((req, res) => {
     window.__placeholder = false;
     window.__ph = [];
   });
-  await page.click('#btnAvanzar');            // paso 1 → confirmación
-  await page.waitForTimeout(300);
+  await page.click('#btnAvanzarPago');        // fase 2 → confirmación
+  await page.waitForTimeout(400);
   /* Reintento con el mismo carrito y la misma foto: la identidad no cambia. */
   subidas.length = 0;
   inserts.length = 0;
@@ -1133,9 +1184,9 @@ const server = http.createServer((req, res) => {
   check('el total entra completo en el panel (una sola línea, sin cortarse)',
     cajaTotal.der <= cajaTotal.limite && cajaTotal.lineas === 1, JSON.stringify(cajaTotal));
 
-  /* ---------- 16b. Teléfono: la modal en una sola columna ----------
-     Sin libro acá: hoja de precio/pago arriba, hoja de datos abajo, y el
-     pie con Continuar siempre a mano. */
+  /* ---------- 16b. Teléfono: pago por fases en una sola columna ----------
+      Fase 1 (datos) apilada; después, la fase 2 con total, medios de pago
+      y foto TODO a la vista, sin scrollear: esa es la queja original. */
   await page.click('#btnPagar');
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   await page.waitForTimeout(350);                 // dejar terminar la transición
@@ -1151,10 +1202,14 @@ const server = http.createServer((req, res) => {
       modal: caja('.pago-modal'),
       izq: caja('.pago-pagina-izq'),
       der: caja('.pago-pagina-der'),
-      captura: caja('.pago-pagina-izq #capturaPago'),
       form: caja('.pago-pagina-der .campos'),
+      pie: caja('.pago-pie'),
       btn: caja('#btnAvanzar'),
       volver: caja('.pago-volver'),
+      scrollCuerpo: (() => {
+        const el = document.querySelector('.pago-cuerpo');
+        return el ? el.scrollHeight - el.clientHeight : -1;
+      })(),
       lomo: (() => {
         const el = document.querySelector('.pago-pagina-izq');
         return el ? getComputedStyle(el).borderRightWidth : '';
@@ -1164,16 +1219,62 @@ const server = http.createServer((req, res) => {
   });
   check('en teléfono la modal entra completa en la pantalla',
     !!tel.modal && tel.modal.i >= 0 && tel.modal.d <= 390 && tel.desborde <= 1, JSON.stringify(tel.modal));
-  check('en teléfono las dos hojas se apilan (precio arriba, datos abajo)',
+  check('en teléfono las dos hojas se apilan (datos arriba, dirección abajo)',
     !!tel.izq && !!tel.der && tel.der.t >= tel.izq.a - 1, JSON.stringify({ izq: tel.izq, der: tel.der }));
   check('en teléfono no hay lomo vertical',
     tel.lomo === '0px' || tel.lomo === '', tel.lomo);
-  check('en teléfono la captura queda antes del formulario',
-    !!tel.captura && !!tel.form && tel.captura.a <= tel.form.t + 1,
-    JSON.stringify({ captura: tel.captura, form: tel.form }));
+  check('en teléfono la fase 1 deja el formulario completo, sin scroll (S4)',
+    !!tel.form && tel.form.t >= 0 && tel.form.a <= tel.pie.t && tel.scrollCuerpo === 0,
+    JSON.stringify({ form: tel.form, pie: tel.pie, scroll: tel.scrollCuerpo }));
   check('en teléfono Continuar queda visible sin scrollear',
     !!tel.btn && !!tel.volver && tel.btn.t >= 0 && tel.btn.a <= 844 && tel.volver.a <= tel.btn.t,
     JSON.stringify({ btn: tel.btn, volver: tel.volver }));
+  await page.screenshot({ path: path.join(REVIEW, 'pago-mobile-fase1.png') });
+
+  /* La fase 2 en teléfono: total, los 3 medios de pago y la foto, todos
+     a la vista sin bajar (S1) — el Continuar de 48px también (S3). */
+  await page.fill('#campoNombre', 'María Pérez');
+  await page.fill('#campoDireccion', 'Calle 5, casa 12');
+  await page.click('#btnAvanzar');
+  await page.waitForTimeout(400);                 // entrar la diapositiva
+  const tel2 = await page.evaluate(() => {
+    const caja = sel => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { i: Math.round(b.left), d: Math.round(b.right), t: Math.round(b.top),
+               a: Math.round(b.bottom), h: Math.round(b.height) };
+    };
+    const vh = window.innerHeight;
+    const dentro = b => !!b && b.t >= 0 && b.a <= vh;
+    const ol = document.querySelector('.pago-medios ol');
+    return {
+      vh,
+      modal: caja('.pago-modal'),
+      monto: caja('.pago-monto'),
+      medios: caja('.pago-medios'),
+      captura: caja('#capturaPago'),
+      btn: caja('#btnAvanzarPago'),
+      renglones: ol ? ol.querySelectorAll('li').length : 0,
+      mediosDentro: dentro(caja('.pago-medios')),
+      montoDentro: dentro(caja('.pago-monto')),
+      capturaDentra: dentro(caja('#capturaPago')),
+      btnDentro: dentro(caja('#btnAvanzarPago')),
+      desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  check('en teléfono la fase 2 entra completa sin desborde horizontal',
+    !!tel2.modal && tel2.modal.i >= 0 && tel2.modal.d <= 390 && tel2.desborde <= 1,
+    JSON.stringify(tel2.modal));
+  check('en teléfono el total del pago queda a la vista sin scrollear (S1)',
+    tel2.montoDentro, JSON.stringify(tel2.monto));
+  check('en teléfono los 3 medios de pago se ven SIN scrollear (S1)',
+    tel2.mediosDentro && tel2.renglones === 3, JSON.stringify(tel2.medios));
+  check('en teléfono la foto y el Continuar del pago quedan a la vista (S1, S3)',
+    tel2.capturaDentra && tel2.btnDentro,
+    JSON.stringify({ captura: tel2.captura, btn: tel2.btn, vh: tel2.vh }));
+  check('el Continuar del pago mide 48px de alto (S3)',
+    !!tel2.btn && tel2.btn.h >= 44 && tel2.btn.h <= 52, JSON.stringify(tel2.btn));
   await page.screenshot({ path: path.join(REVIEW, 'pago-mobile.png') });
   await page.keyboard.press('Escape');          // cerrar la modal (el panel sigue abierto)
   await page.waitForTimeout(350);
@@ -1250,9 +1351,11 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   await page.fill('#campoNombre', 'Ana Pérez');
   await page.fill('#campoDireccion', 'Calle 7, casa 3');
+  await page.click('#btnAvanzar');              // fase 1 → fase 2
+  await page.waitForTimeout(400);
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
-  await page.click('#btnAvanzar');              // paso 1 → confirmación
-  await page.waitForTimeout(300);
+  await page.click('#btnAvanzarPago');          // fase 2 → confirmación
+  await page.waitForTimeout(400);
   /* La app tomó el foco de la ventana (celular o escritorio con la app
      instalada): el respaldo no debe abrir una pestaña de más. */
   await page.evaluate(() => { window.__whats = []; window.__appAbierta = true; });

@@ -159,12 +159,7 @@
 
 /* --- Formulario mínimo --- */
 .campos{background:var(--verde-suave);border:1px solid var(--linea);box-shadow:0 3px 12px rgba(26,24,21,.13);padding:26px 24px;}
-.campos h3{
-  font-family:var(--cuerpo);font-weight:700;font-size:1.375rem;
-  letter-spacing:.04em;text-transform:uppercase;margin-bottom:18px;
-}
 .modalidad{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px;}
-@media (max-width:420px){.modalidad{grid-template-columns:1fr;}}
 .modalidad button{
   min-height:64px;border:2px solid var(--tinta);border-radius:4px;
   font-weight:700;font-size:1.0625rem;padding:8px 10px;
@@ -176,6 +171,9 @@
 .modalidad button[aria-pressed="true"] span{color:var(--verde-bajo);}
 
 .campo{margin-bottom:18px;}
+/* El último campo cierra el bloque sin margen fantasma abajo: en
+   teléfono eso es lo que hace que el formulario entre completo. */
+.pago-cuerpo .campos>.campo:last-child{margin-bottom:0;}
 .campo label{display:block;font-weight:700;font-size:1rem;margin-bottom:7px;}
 .campo .oblig{font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
 .campo input,.campo textarea{
@@ -187,19 +185,9 @@
 .campo textarea{min-height:86px;resize:vertical;}
 .campo input[aria-invalid="true"],.campo textarea[aria-invalid="true"]{border-color:var(--alerta);background:#FBEEEB;}
 
-/* --- Dirección desde Google Maps: manual o compartida --- */
+/* --- Dirección manual: se escribe a mano (S5); el chip verde marca
+    el enlace de Google Maps cuando se pega en el campo. --- */
 .campo-mapa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;}
-.btn-mapa{
-  min-height:48px;padding:0 16px;
-  border:2px solid var(--tinta);border-radius:4px;
-  background:transparent;color:var(--tinta);
-  font-weight:700;font-size:.9375rem;
-  display:inline-flex;align-items:center;gap:8px;
-  transition:background .15s ease,color .15s ease;
-}
-.btn-mapa:hover{background:var(--tinta);color:var(--verde-suave);}
-.btn-mapa[disabled]{opacity:.6;cursor:progress;}
-.btn-mapa[disabled]:hover{background:transparent;color:var(--tinta);}
 /* Chip verde: el enlace ya está en el campo y viaja en el mensaje. */
 .chip-maps{
   display:inline-flex;align-items:center;gap:6px;
@@ -210,6 +198,8 @@
 .chip-maps svg{width:1em;height:1em;}
 .campo-mapa-nota{font-size:.875rem;color:var(--tinta-media);margin-top:8px;}
 .btn-enviar{min-height:64px;font-size:1.1875rem;}
+/* Continuar de las fases 1 y 2: más pequeño que la acción de envío (S3). */
+.btn-enviar.btn-chico{min-height:48px;font-size:1rem;}
 .nota-envio{font-size:.9375rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
 .nota-envio a{font-weight:700;color:var(--verde);text-underline-offset:4px;}
 
@@ -306,8 +296,8 @@ footer{
 /* ============================================================
    Pago — modal de cobro con captura
    Va POR ENCIMA del panel (z-index > 90): manda ella, el panel
-   queda inert mientras tanto. Dos pasos: datos+captura, luego
-   confirmación.
+   queda inert mientras tanto. TRES fases en UNA sola modal
+   (datos → pago → confirmación) que avanzan como diapositiva.
    ============================================================ */
 /* Dentro de la modal en papel, el bloque de formulario es content block
    (verde-suave) sin sombra propia: la sombra ya la pone la modal. */
@@ -334,6 +324,21 @@ footer{
 @keyframes modal-entra{
   from{opacity:0;transform:translate(-50%,-46%);}
   to{opacity:1;transform:translate(-50%,-50%);}
+}
+/* Diapositiva entre fases (S4): la fase nueva entra desde la derecha
+   al avanzar y desde la izquierda al volver. El primer montaje no
+   anima (sin clase dir): ya entra la modal con modal-entra. */
+@media (prefers-reduced-motion:no-preference){
+  .pago-libro.dir-adelante{animation:diapositiva-der .28s cubic-bezier(.16,1,.3,1);}
+  .pago-libro.dir-atras{animation:diapositiva-izq .28s cubic-bezier(.16,1,.3,1);}
+}
+@keyframes diapositiva-der{
+  from{opacity:0;transform:translateX(36px);}
+  to{opacity:1;transform:translateX(0);}
+}
+@keyframes diapositiva-izq{
+  from{opacity:0;transform:translateX(-36px);}
+  to{opacity:1;transform:translateX(0);}
 }
 .pago-cab{
   flex:none;display:flex;align-items:flex-start;gap:12px;
@@ -393,7 +398,9 @@ footer{
 .pago-medios strong{
   display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
 }
-.pago-medios p{font-size:1rem;color:var(--tinta-media);}
+/* S1: lista ordenada, un dato por renglón, valores desde CONFIG. */
+.pago-medios ol{margin:6px 0 0;padding-left:1.35em;}
+.pago-medios li{font-size:1rem;color:var(--tinta-media);padding:3px 0;}
 
 .pago-captura label{display:block;font-weight:700;font-size:1rem;margin-bottom:7px;}
 .pago-captura .oblig{font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
@@ -428,7 +435,7 @@ footer{
 }
 .pago-nota{font-size:.9375rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
 
-/* --- Paso 2: confirmación antes de enviar --- */
+/* --- Fase 3: confirmación antes de enviar (sin la foto, S2) --- */
 .pago-resumen{
   background:var(--verde-suave);
   border:1px solid var(--linea);border-radius:4px;
@@ -472,11 +479,6 @@ footer{
   display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
 }
 .pago-entrega p{font-size:1rem;line-height:1.45;}
-
-.pago-preview-txt{
-  font-size:.9375rem;font-weight:700;color:var(--tinta);
-  align-self:center;
-}
 
 .pago-pie{
   flex:none;padding:16px 18px 18px;
@@ -530,13 +532,21 @@ footer{
    ============================================================ */
 @media (max-width:760px){
   .pago-modal{width:calc(100% - 16px);max-height:calc(100dvh - 16px);}
-  .pago-cab{padding:14px 14px 12px;}
+  .pago-cab{padding:12px 14px 10px;}
   .pago-cuerpo{padding:14px;}
-  .pago-pie{padding:12px 14px 14px;}
+  .pago-pie{padding:10px 14px 12px;}
   .pago-pagina-izq{
     border-bottom:2px dashed var(--linea);
-    padding-bottom:18px;margin-bottom:18px;
+    padding-bottom:10px;margin-bottom:10px;
   }
+  /* La fase 1 entra COMPLETA sin scroll en el teléfono: modalidad en dos
+     columnas y formulario apretado (S4). */
+  .pago-cuerpo .modalidad{margin-bottom:12px;}
+  .pago-cuerpo .campos{padding:12px;}
+  .pago-cuerpo .campo{margin-bottom:12px;}
+  .pago-cuerpo .campo label{font-size:.9375rem;margin-bottom:5px;}
+  .pago-cuerpo .campo textarea{min-height:56px;}
+  .pago-cuerpo .campo-mapa-nota{font-size:.8125rem;margin-top:4px;}
 }
 
 /* ============================================================

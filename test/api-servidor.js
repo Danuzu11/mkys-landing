@@ -179,7 +179,7 @@ async function main() {
         '',
         '*Total: Bs. 890*',
         `Equivalente: US$ 0.95 (tasa ${TASA} Bs./US$)`,
-        'Medios de pago: Cuenta 500000 · Banco Provincial · Pago móvil 0412558995',
+        'Medios de pago: Cuenta 500000 · Banco Provincial · Cédula/RIF: V-19144828-2 · Número de teléfono: 0412558995',
         'Captura de pago: la adjunto en este chat.',
         '',
         'Entrega: Retiro en el local',
