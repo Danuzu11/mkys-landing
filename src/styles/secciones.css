@@ -1,15 +1,17 @@
 /* ============================================================
    Rótulo superior (navbar glass, fija)
-   Papel alto translúcido + desenfoque del contenido por debajo: la
-   barra se lee como vidrio sobre la página, no como banda pintada.
-   La alfa .80 sobre el fondo de la página deja el texto de tinta por
-   encima de 7:1 en el peor caso (contenido oscuro desenfocado atrás).
+   Vidrio, no banda pintada: el lavado baja de .80 a un degradado
+   .78→.58 con más desenfoque y saturación, para que la página se
+   lea a través del cristal —el blanco sólido abrumaba— y el texto
+   de tinta sigue AA en el peor caso (contenido negro desenfocado
+   atrás: tinta sobre .58*255 = #949494 → 5.9:1).
    ============================================================ */
 .rotulo{
   position:sticky;top:0;z-index:60;
-  background:rgba(255,255,255,.80);
-  -webkit-backdrop-filter:blur(14px) saturate(1.3);
-  backdrop-filter:blur(14px) saturate(1.3);
+  background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.58));
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);
+  backdrop-filter:blur(18px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 16px 30px -24px rgba(26,24,21,.75);
   color:var(--tinta);
   border-bottom:var(--rotulo-regla) solid var(--verde-accion);
   padding-inline:20px;
@@ -55,6 +57,7 @@
   background:transparent;
   -webkit-backdrop-filter:none;
   backdrop-filter:none;
+  box-shadow:none;
   border-bottom:none;
   color:var(--verde-suave);
   transition:background .2s ease,backdrop-filter .2s ease;
@@ -260,22 +263,32 @@ h2{
 }
 
 /* --- Etiqueta de precio troquelada ---
-   Blanco puro sobre la página verde: es lo que hace que el ticket
-   salte. Borde verde en vez de gris para que lea como marca. */
+   Papel de ticket (--papel-ticket) sobre la página verde: el crema
+   es lo que hace que el ticket salte y se lea como comprobante, no
+   como tarjeta. Borde verde en vez de gris para que lea como marca. */
 .etiqueta{
   height:100%;
-  background:var(--blanco);
+  background:var(--papel-ticket);
   background-image:var(--grano);
   border:1px solid var(--linea);
   box-shadow:0 3px 14px rgba(22,107,51,.10);
   padding:0 18px 18px;
   position:relative;
   display:flex;flex-direction:column;
-  transition:transform .2s ease,box-shadow .2s ease;
+  transition:transform .28s cubic-bezier(.2,.9,.3,1.35),box-shadow .28s ease;
 }
-.etiqueta:hover{
-  transform:translateY(-3px);
-  box-shadow:0 10px 26px rgba(22,107,51,.16);
+/* Tomar el ticket: se despega del mostrador al pasar el puntero y
+   sigue subiendo mientras se lo mantiene presionado. */
+@media (prefers-reduced-motion:no-preference){
+  .etiqueta:hover{
+    transform:translateY(-7px) rotate(-.5deg);
+    box-shadow:0 16px 30px rgba(22,107,51,.18);
+  }
+  .etiqueta:active{
+    transform:translateY(-14px) rotate(-.9deg);
+    box-shadow:0 24px 42px rgba(22,107,51,.22);
+    transition-duration:.12s;
+  }
 }
 /* El troquel es un agujero: lo que se ve por él es el mostrador. */
 .troquel{
@@ -380,7 +393,7 @@ h2{
   background:#F1F3F2;
   box-shadow:none;
 }
-.etiqueta.agotada:hover{transform:none;box-shadow:none;}
+.etiqueta.agotada:hover,.etiqueta.agotada:active{transform:none;box-shadow:none;}
 .etiqueta.agotada .et-cat{color:#5A615C;}
 .etiqueta.agotada .et-nom{color:#5A615C;}
 .etiqueta.agotada .et-unitario{color:#616863;}

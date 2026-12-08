@@ -2,7 +2,8 @@
    Movimiento — un solo momento autenticado
    ============================================================ */
 @media (prefers-reduced-motion:no-preference){
-  .etiqueta{transition:transform .2s ease,box-shadow .2s ease;}
+  /* El "tomar el ticket" (hover/active de .etiqueta) vive en
+     secciones.css, ya dentro de su propia compuerta de movimiento. */
   .pedido-btn .cuenta{transition:transform .2s cubic-bezier(.2,.9,.3,1);}
   .pedido-btn.pulsa .cuenta{transform:scale(1.28);}
 }

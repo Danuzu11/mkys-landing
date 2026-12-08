@@ -13,11 +13,15 @@
    Paleta 60-30-10 — tomada del logo
    ------------------------------------------------------------
    60%  --verde-suave  fondo de página con grano (body)
-   30%  --blanco / --verde-alto  tickets, paneles, campos y glass de la navbar
+   30%  --blanco / --papel-ticket / --verde-alto  tickets, paneles,
+        campos y glass de la navbar
    10%  --verde*       precios, botones, reglas, foco
 
-   El beige se retiró: no existía en el logo y la página leía como
-   hecha con Paint. Los tres verdes de superficie salen del mismo
+   El beige se retiró de la página: no existía en el logo y la
+   superficie leía como hecha con Paint. Sólo vuelve como PAPEL DE
+   TICKET (--papel-ticket), el soporte de la etiqueta troquelada:
+   nunca como fondo de página, panel o campo. Los tres verdes de
+   superficie salen del mismo
    hue del logo (muestreado del PNG: esmeralda #108040, cartuza
    #90C020, oro #F0D030); el oro queda excluido del sistema porque
    da 1.53:1 sobre blanco — vive sólo dentro del PNG.
@@ -26,6 +30,7 @@
    --verde-luz. Todo par verificado AA:
      tinta/blanco 17.7 · tinta/suave 16.0 · tinta/bajo 14.3
      verde/suave 5.9  · verde/blanco 6.6   · verde/bajo 5.3
+     verde/papel-ticket 5.4 · tinta/papel-ticket 14.5
      blanco sobre --verde-accion 5.0 · --verde-luz sobre tinta 12.3
 
    --alerta queda sólo para semántica: errores, "últimas unidades",
@@ -39,6 +44,8 @@
    ============================================================ */
 :root{
   --blanco:#FFFFFF;
+  /* Papel de ticket: el crema sólo vive en la etiqueta troquelada. */
+  --papel-ticket:#F0E9C9;
   --verde-suave:#EAF6EF;
   --verde-alto:#F5FBF7;
   --verde-bajo:#D6ECDF;

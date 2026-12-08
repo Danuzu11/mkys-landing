@@ -636,9 +636,14 @@ dialog.monto-modal::backdrop{background:rgba(26,24,21,.66);}
   font-size:1.75rem;line-height:1;letter-spacing:-.03em;
   color:var(--verde);font-variant-numeric:tabular-nums;
 }
+/* La unidad va en el MISMO cuerpo que la cifra y en versalitas: es
+   parte del precio, no una nota al margen. Atkinson 1.75rem en
+   mayúscula mide lo mismo que los versos de Anton a 1.75rem. */
 .monto-unitario span{
   font-family:var(--cuerpo);font-weight:700;
-  font-size:1.0625rem;color:var(--tinta-media);
+  font-size:1.75rem;line-height:1;
+  letter-spacing:.02em;text-transform:uppercase;
+  color:var(--tinta-media);
 }
 .monto-cerrar{
   flex:none;width:48px;height:48px;border-radius:4px;

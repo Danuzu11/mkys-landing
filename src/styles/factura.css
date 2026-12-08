@@ -63,9 +63,12 @@
   letter-spacing:.04em;text-transform:uppercase;margin-bottom:14px;
 }
 
+/* Papel blanco, no verde: el verde-alto se fundía con la página de
+   afuera y la captura perdía su marco. La regla de 2px separa las
+   dos hojas del libro. */
 .factura-foto{
   padding:26px;
-  background:var(--verde-alto);
+  background:var(--blanco);
   border-right:2px solid var(--tinta);
 }
 .factura-foto img{
@@ -116,7 +119,9 @@
 .factura-datos{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
   gap:18px;padding:22px 26px;
-  background:var(--verde-suave);
+  /* Gris tenue: el --verde-suave era el mismo verde de la página, así
+     que la banda de datos no se definía contra ella. */
+  background:rgba(26,24,21,.05);
   border-top:2px solid var(--tinta);
 }
 .factura-datos dt{font-weight:700;font-size:1rem;margin-bottom:4px;}
