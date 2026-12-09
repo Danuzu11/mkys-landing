@@ -294,7 +294,9 @@ h2{
   border:0;
   border-radius:6px;
   box-shadow:0 2px 3px rgba(20,60,35,.14),0 10px 16px rgba(20,60,35,.1);
-  padding:14px 18px 18px;
+  /* Sin padding propio: cada bloque (tira, foto, cuerpo, código) trae
+     sus insets, como en la referencia. */
+  padding:0;
   display:flex;flex-direction:column;
   transform-origin:50% 0;
   transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s ease;
@@ -310,12 +312,13 @@ h2{
   box-shadow:0 3px 4px rgba(60,35,15,.3),inset 0 1px 0 rgba(255,255,255,.3);
 }
 /* Muescas laterales (ref `.t:before/:after`): medio círculo del
-   color de la página a la altura del rasgado (línea de perforación). */
+   color de la página a la altura de la línea punteada de la tira
+   (top 46 + 8 = centro en 54px, como en la referencia). */
 .etiqueta::after{
   content:"";position:absolute;inset:0;border-radius:6px;pointer-events:none;
   background:
-    radial-gradient(circle 8px at 0 27px,var(--verde-suave) 99%,transparent 100%),
-    radial-gradient(circle 8px at 100% 27px,var(--verde-suave) 99%,transparent 100%);
+    radial-gradient(circle 8px at 0 54px,var(--verde-suave) 99%,transparent 100%),
+    radial-gradient(circle 8px at 100% 54px,var(--verde-suave) 99%,transparent 100%);
 }
 @media (prefers-reduced-motion:no-preference){
   .etiqueta:hover{
@@ -330,21 +333,44 @@ h2{
 }
 /* El clip (ref `.cp`): dorado, montado sobre el borde superior. */
 .troquel{
-  position:absolute;top:-8px;left:50%;margin-left:-16px;
+  position:absolute;top:-12px;left:50%;margin-left:-16px;
   width:32px;height:16px;border-radius:4px;
   background:linear-gradient(#EAD9A6,#B39A55);
   box-shadow:0 1px 2px rgba(60,35,15,.35);
   border:0;
 }
-.rasgado{
-  border-top:2px dashed var(--linea);
-  margin:12px -18px 14px;
-}
 .et-cat{
-  /* Ref `.sb`: mono 500 11px, tracking .14em, color --mu */
+  /* Ref `.sb`: tira de 54px con línea punteada inferior, mono 500
+     11px, tracking .14em, color --mu. */
+  flex:none;
+  height:54px;padding:8px 18px 0;
+  box-sizing:border-box;
+  border-bottom:2px dashed var(--linea);
   font-family:var(--mono);font-weight:500;
   font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--tinta-media);margin-bottom:6px;
+  color:var(--tinta-media);
+}
+/* Ref `.ph`: hueco de foto rayado, 130px. Sin fotos en el catálogo →
+   el placeholder con su tipografía mono. */
+.ph{
+  flex:none;
+  height:130px;margin:12px 14px 0;
+  border-radius:4px;overflow:hidden;
+  background:repeating-linear-gradient(135deg,#F3EACB 0 10px,#EEE3C2 10px 20px);
+  display:grid;place-items:center;
+  font-family:var(--mono);font-weight:500;
+  font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--tinta-media);
+}
+/* Ref `.tb2`: cuerpo del ticket con sus insets. */
+.tb2{
+  flex:1;display:flex;flex-direction:column;
+  padding:14px 18px 0;
+}
+/* Ref `.bc`: barra de código impresa al pie. */
+.bc{
+  flex:none;height:20px;margin:14px 18px 16px;opacity:.5;
+  background:repeating-linear-gradient(90deg,var(--tinta) 0 2px,transparent 2px 4px,var(--tinta) 4px 5px,transparent 5px 9px,var(--tinta) 9px 12px,transparent 12px 14px);
 }
 .et-nom{
   /* Ref `.t h3`: Barlow Condensed 600 24px/1.1 */
@@ -352,12 +378,12 @@ h2{
   font-size:1.5rem;line-height:1.1;letter-spacing:.01em;
   margin-bottom:10px;
 }
-/* Línea de unidad (ref `.un`): mono 12px --mu */
+/* Línea de unidad (ref `.un`): mono 12px --mu, DEBAJO del precio */
 .et-unitario{
   font-family:var(--mono);font-weight:400;
   font-size:.75rem;color:var(--tinta-media);
   font-variant-numeric:tabular-nums;
-  margin-bottom:4px;
+  margin:0 0 8px;
 }
 .et-precio{
   /* Ref `.pr`: Barlow Condensed 700 44px/1, verde --g */
@@ -366,13 +392,14 @@ h2{
   line-height:1;letter-spacing:0;
   color:var(--verde);
   font-variant-numeric:tabular-nums;
-  margin-bottom:4px;
+  margin-bottom:0;
 }
 .et-precio small{
-  /* Ref `.pr em`: mono 12px --mu, en la misma línea */
-  display:inline;font-family:var(--mono);font-weight:400;
+  /* Ref `.un`: la unidad en mono 12px --mu en su PROPIA línea,
+     debajo de la cifra (no en la misma línea como el `em` del modal). */
+  display:block;font-family:var(--mono);font-weight:400;
   font-size:.75rem;letter-spacing:0;color:var(--tinta-media);
-  margin-left:6px;
+  margin-top:4px;margin-bottom:8px;
 }
 
 /* --- Control de monto: por kilo / por monto, o unidades enteras ---
@@ -446,23 +473,24 @@ h2{
 }
 .stock.agotado{color:var(--tinta-media);}
 
-/* --- Agotado (ref `.out`): el ticket conserva el papel y el texto
-   se apaga a --mu; el sello AGOTADO en rojo --rd. El hover sigue
-   activo, como en la referencia. */
+/* --- Agotado (ref `.out`): el ticket conserva el papel, el texto se
+   apaga a --mu y la foto se desatura (ref `.out .ph{grayscale}`).
+   El hover sigue activo, como en la referencia. */
 .etiqueta.agotada .et-cat{color:var(--tinta-media);}
 .etiqueta.agotada .et-nom{color:var(--tinta-media);}
 .etiqueta.agotada .et-unitario{color:var(--tinta-media);}
 .etiqueta.agotada .et-precio{color:var(--tinta-media);}
 .etiqueta.agotada .et-precio small{color:var(--tinta-media);}
+.etiqueta.agotada .ph{filter:grayscale(1);opacity:.7;}
 
 /* Sello diagonal tipo goma (ref `.stp`): mono 600, doble borde
-   (borde + outline), radio 4px, rotación -10deg y multiply sobre
-   el papel. Va EN EL FLUJO en el lugar de la línea de stock, para
-   que el ticket mantenga el alto de los demás. */
+   (borde + outline), radio 4px, rotación -10deg y multiply.
+   AMBOS sellos (AGOTADO y PEDIDO) comparten posición absoluta
+   `top:150px right:10px` montados sobre la foto, como en la
+   referencia — sólo cambia el color (--rd vs --g). */
 .sello-agotado{
-  display:block;
-  width:max-content;
-  margin:8px auto;
+  position:absolute;top:150px;right:10px;
+  margin:0;width:max-content;
   font-family:var(--mono);font-weight:600;
   font-size:1rem;letter-spacing:.16em;text-transform:uppercase;
   line-height:1.2;
@@ -504,11 +532,11 @@ h2{
 .agregar[disabled]:hover{background:#ECEEEC;color:var(--tinta-media);}
 
 /* Sello permanente: el producto ya está en el pedido. Mismo lenguaje
-   que el AGOTADO (goma rotada, doble borde, versalitas mono) pero en
-   verde --g porque es una confirmación. Va absoluto en la esquina
-   superior derecha para no agrandar la tarjeta. */
+   que el AGOTADO y la MISMA posición absoluta (ref `.stp`:
+   `top:150px right:10px`, sobre la foto). Verde --g porque es una
+   confirmación, no una alerta. */
 .sello-pedido{
-  position:absolute;top:44px;right:14px;
+  position:absolute;top:150px;right:10px;
   font-family:var(--mono);font-weight:600;
   font-size:1rem;letter-spacing:.16em;text-transform:uppercase;
   color:var(--verde);border:2px solid var(--verde);

@@ -425,8 +425,13 @@ const server = http.createServer((req, res) => {
     const btn = tarjeta?.querySelector('.agregar')?.getBoundingClientRect();
     const modal = document.querySelector('.monto-modal');
     const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
-    const suma = tarjeta ? [...tarjeta.children]
-      .reduce((s, h) => s + h.getBoundingClientRect().height, 0) : 0;
+    /* Contenido EN FLUJO: sólo hijos que ocupan espacio (excluye el
+       clip y los sellos, absolutos). Es lo que infla la fila. Con la
+       foto de la referencia la tarjeta mide ~450px. */
+    const enFlujo = el => [...el.children]
+      .filter(h => getComputedStyle(h).position !== 'absolute')
+      .reduce((s, h) => s + h.getBoundingClientRect().height, 0);
+    const suma = tarjeta ? enFlujo(tarjeta) : 0;
     const agotada = document.querySelector('.etiqueta[data-id="c4"]');
     return {
       tarjetaPrecio: precio?.innerText || '',
@@ -442,7 +447,8 @@ const server = http.createServer((req, res) => {
       agotada: agotada ? {
         sello: !!agotada.querySelector('.sello-agotado'),
         stock: !!agotada.querySelector('.stock'),
-        contenido: [...agotada.children].reduce((s, h) => s + h.getBoundingClientRect().height, 0),
+        stockTxt: agotada.querySelector('.stock')?.textContent || '',
+        contenido: enFlujo(agotada),
       } : null,
     };
   });
@@ -458,10 +464,11 @@ const server = http.createServer((req, res) => {
     info.modalUnitario >= 24 && /890/.test(info.modalUnitarioTxt), JSON.stringify(info));
   check('en la modal el total sigue siendo el número más grande',
     info.modalTotal >= 36 && info.modalTotal >= info.modalUnitario, JSON.stringify(info));
-  check('la tarjeta queda compacta (hueco muerto ≤ 40px y menos de 400px)',
-    info.alto > 0 && info.alto <= 400 && info.hueco <= 40, JSON.stringify(info));
-  check('la tarjeta agotada lleva el sello y no repite la línea de stock',
-    !!info.agotada && info.agotada.sello && !info.agotada.stock, JSON.stringify(info.agotada));
+  check('la tarjeta queda compacta (hueco muerto ≤ 40px y ≤ 500px con foto)',
+    info.alto > 0 && info.alto <= 500 && info.hueco <= 40, JSON.stringify(info));
+  check('la tarjeta agotada lleva el sello y la línea Sin existencias hoy (ref)',
+    !!info.agotada && info.agotada.sello && info.agotada.stock
+    && /Sin existencias hoy/.test(info.agotada.stockTxt), JSON.stringify(info.agotada));
   check('la tarjeta agotada mide lo mismo que las demás (sin inflar la fila)',
     !!info.agotada && Math.abs(info.agotada.contenido - info.contenido) <= 40,
     JSON.stringify({ agotada: info.agotada && info.agotada.contenido, normal: info.contenido }));

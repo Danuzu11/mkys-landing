@@ -11,8 +11,10 @@ import ModalMonto from './ModalMonto';
 /* La tarjeta es sólo el ticket: categoría, nombre, precios, stock y el
    botón. El modo (por kilo / por monto) y la cantidad se deciden en la
    modal que abre ese mismo botón (S8). */
-function Etiqueta({ p, linea, conMonto, enCarrito, onComprar }: {
+function Etiqueta({ p, num, linea, conMonto, enCarrito, onComprar }: {
   p: Producto;
+  /** Número de serie en el catálogo completo (ref `N.º 001`). */
+  num: string;
   linea: Linea;
   /** El usuario ya eligió una cantidad (está en el pedido o quedó en el
       borrador al quitarla): recién entonces la tarjeta muestra un total. */
@@ -34,36 +36,48 @@ function Etiqueta({ p, linea, conMonto, enCarrito, onComprar }: {
     : linea.modo === 'monto'
       ? `≈ ${fmtKg(kilosDe(p, linea))} kg`
       : textoMonto(p, linea);
+  /* El número lo calcula el padre sobre el catálogo COMPLETO (como el
+     `P.indexOf` del original): así «N.º 003» no salta al filtrar. */
 
   return (
     <article class={`etiqueta${agotado ? ' agotada' : ''}`} data-id={p.id}>
+      {/* Ref `.cp`: clip dorado montado sobre el borde superior */}
       <div class="troquel" aria-hidden="true" />
-      <div class="rasgado" aria-hidden="true" />
-      <div class="et-cat">{p.cat}</div>
-      <h3 class="et-nom">{p.nombre}</h3>
-      {conMonto && (
-        <div class="et-unitario">{money(p.precio)} {p.unidad}</div>
-      )}
-      <div class="et-precio">{principal}<small>{chico}</small></div>
-      {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}
-      {/* El sello ya dice AGOTADO: la línea de stock sólo repetiría el
-          dato y, sobre todo, haría el ticket más alto que los demás. */}
-      {!agotado && (
+      {/* Ref `.sb`: tira de categoría mono con línea punteada inferior */}
+      <div class="et-cat">N.º {num} · {p.cat}</div>
+      {/* Ref `.ph`: hueco de foto rayado (el catálogo no trae fotos) */}
+      <div class="ph" aria-hidden="true">Foto del producto</div>
+      <div class="tb2">
+        <h3 class="et-nom">{p.nombre}</h3>
+        <div class="et-precio">{principal}<small>{chico}</small></div>
+        {/* Ref `.un`: la info de unidad va DEBAJO de la cifra grande,
+            nunca encima (la referencia la pone tras `.pr`). */}
+        {conMonto && (
+          <div class="et-unitario">{money(p.precio)} {p.unidad}</div>
+        )}
+        {/* Ref: la línea de stock SIEMPRE está (en agotados con el
+            texto "Sin existencias hoy"); el sello sobre la foto no la
+            sustituye — sólo la palabra AGOTADO vive en el sello. */}
         <div class={`stock ${st.cls}`}>
-          <svg aria-hidden="true"><use href={st.icono} /></svg>
+          {!agotado && <svg aria-hidden="true"><use href={st.icono} /></svg>}
           {st.txt}
         </div>
-      )}
-      <button
-        type="button"
-        class="agregar"
-        data-add={p.id}
-        disabled={agotado}
-        onClick={onComprar}
-      >
-        {agotado ? 'Sin existencias' : enCarrito ? 'Editar cantidad' : 'Agregar al pedido'}
-      </button>
+        <button
+          type="button"
+          class="agregar"
+          data-add={p.id}
+          disabled={agotado}
+          onClick={onComprar}
+        >
+          {agotado ? 'Sin existencias' : enCarrito ? 'Editar cantidad' : 'Agregar al pedido'}
+        </button>
+      </div>
+      {/* Ref `.bc`: barra de código impresa al pie del ticket */}
+      <div class="bc" aria-hidden="true" />
+      {/* Ref `.stp`: PEDIDO y AGOTADO en la MISMA posición absoluta,
+          montados sobre la foto. */}
       {enCarrito && <span class="sello-pedido" aria-hidden="true">Pedido</span>}
+      {agotado && <span class="sello-agotado" aria-hidden="true">Agotado</span>}
     </article>
   );
 }
@@ -161,6 +175,7 @@ export default function Catalogo() {
           <Etiqueta
             key={p.id}
             p={p}
+            num={String(productos.indexOf(p) + 1).padStart(3, '0')}
             /* Con el producto en el carrito la fuente es SU línea: la tarjeta
                la pinta y la modal la edita, nunca arranca de un borrador viejo. */
             linea={carrito[p.id] ?? borradores[p.id] ?? borradorDe(p)}

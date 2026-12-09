@@ -51,7 +51,9 @@ export function aModo(p: Producto, l: Linea, modo: Modo): number {
 }
 
 export function estadoStock(p: Producto): EstadoStock {
-  if (p.stock <= 0) return { cls: 'agotado', txt: 'Agotado', icono: '#i-alerta' };
+  /* Texto de la referencia para agotados: "Sin existencias hoy"
+     (no "Agotado": esa palabra la lleva el sello sobre la foto). */
+  if (p.stock <= 0) return { cls: 'agotado', txt: 'Sin existencias hoy', icono: '#i-alerta' };
   if (p.stock <= UMBRAL_ULTIMAS) return { cls: 'ultimas', txt: `Quedan ${p.stock}`, icono: '#i-alerta' };
   return { cls: 'disponible', txt: 'Disponible', icono: '#i-check' };
 }
