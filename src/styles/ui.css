@@ -3,43 +3,48 @@
    ============================================================ */
 .panel-fondo{
   position:fixed;inset:0;z-index:80;
-  background:rgba(26,24,21,.55);
-  opacity:0;transition:opacity .24s ease;
+  /* Ref `.sc`: scrim rgba(10,30,18,.5), transición .3s */
+  background:rgba(10,30,18,.5);
+  opacity:0;transition:opacity .3s ease;
 }
 .panel-fondo.abierto{opacity:1;}
 
 .panel{
   position:fixed;top:0;right:0;bottom:0;z-index:90;
-  width:min(460px,100%);
+  /* Ref `.dr`: ancho 430, papel --pa, sin borde ni sombra (el scrim
+     ya da el contraste), entrada por translateX en .45s. */
+  width:min(430px,100%);
   display:flex;flex-direction:column;
-  /* Papel, no verde: el panel flota sobre la página verde y si también
-     era verde se confundía con el fondo. Los bloques de DENTRO
-     (.talonario, .campos) siguen en --verde-suave y ahora resaltan. */
-  background:var(--blanco);
-  background-image:var(--grano);
-  border-left:2px solid var(--tinta);
-  box-shadow:-14px 0 40px rgba(26,24,21,.3);
+  background:var(--papel-ticket);
   transform:translateX(103%);
   visibility:hidden;
-  transition:transform .32s cubic-bezier(.16,1,.3,1),visibility .32s;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1),visibility .45s;
 }
 .panel.abierto{transform:translateX(0);visibility:visible;}
 
 .panel-cab{
+  /* Ref `.mh`: pie con borde inferior 2px dashed --pl */
   flex:none;display:flex;align-items:flex-start;gap:12px;
-  padding:20px 20px 16px;
-  border-bottom:2px solid var(--tinta);
+  padding:20px 24px 16px;
+  border-bottom:2px dashed var(--linea);
 }
 .panel-cab-txt{flex:1;min-width:0;}
 .panel-cab h2{
-  font-family:var(--display);font-weight:800;
-  font-size:clamp(1.875rem,3vw,2.1rem);line-height:1.05;
-  letter-spacing:-.02em;margin-bottom:4px;
+  /* Ref drawer h2: Anton 400 36px/1 */
+  font-family:var(--display);font-weight:400;
+  font-size:2.25rem;line-height:1;
+  letter-spacing:0;margin-bottom:6px;
 }
-.panel-sub{font-size:1rem;color:var(--tinta-media);}
+.panel-sub{
+  /* Ref `.mh small`: mono 500 11px, ls .14em, --mu */
+  font-family:var(--mono);font-weight:500;font-size:.6875rem;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-media);
+}
 .panel-cerrar{
-  flex:none;width:48px;height:48px;border-radius:4px;
-  border:2px solid var(--tinta);
+  /* Ref `.x`: 44px, borde 1px --pl, radio 10, fondo blanco */
+  flex:none;width:44px;height:44px;border-radius:10px;
+  border:1px solid var(--linea);
+  background:var(--blanco);
   display:inline-flex;align-items:center;justify-content:center;
   transition:background .15s ease,color .15s ease;
 }
@@ -51,18 +56,18 @@
   flex:1;min-height:0;
   overflow-y:auto;overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
-  padding:20px;
+  padding:20px 24px;
 }
 .panel-nota{
-  font-size:1rem;color:var(--tinta-media);
-  margin-bottom:18px;padding-bottom:18px;
-  border-bottom:1px dashed var(--linea);
+  /* Ref nota del drawer (`.av`): 12px --mu, sin regla */
+  font-size:.75rem;color:var(--tinta-media);
+  margin-bottom:18px;
 }
 
 .panel-pie{
-  flex:none;padding:16px 20px 20px;
-  border-top:2px solid var(--tinta);
-  box-shadow:0 -10px 24px rgba(26,24,21,.12);
+  /* Ref `.df`: pie con borde superior 2px dashed --pl, sin sombra */
+  flex:none;padding:16px 24px 22px;
+  border-top:2px dashed var(--linea);
 }
 .panel-total{
   display:flex;justify-content:space-between;align-items:baseline;
@@ -98,89 +103,113 @@
 }
 
 .talonario{
-  background:var(--verde-suave);
-  border:1px solid var(--linea);
-  box-shadow:0 3px 12px rgba(26,24,21,.13);
-  padding:26px 24px 24px;
+  /* Ref `.rcp`: recibo con borde 1px dashed --pl, radio 8, sin fondo
+     ni sombra (el panel ya es papel). */
+  background:transparent;
+  border:1px dashed var(--linea);
+  border-radius:8px;
+  padding:6px 16px 14px;
 }
 .talon-tit{
-  font-family:var(--cuerpo);font-weight:700;
-  font-size:1.375rem;letter-spacing:.04em;text-transform:uppercase;
-  padding-bottom:14px;border-bottom:2px solid var(--tinta);
+  /* Ref `.rh`: mono, borde inferior 2px sólido tinta, padding 10px */
+  font-family:var(--mono);font-weight:500;
+  font-size:1rem;letter-spacing:.12em;text-transform:uppercase;
+  padding:10px 0;border-bottom:2px solid var(--tinta);
   display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 }
-.talon-tit span{font-family:var(--cuerpo);font-weight:400;font-size:.9375rem;letter-spacing:0;text-transform:none;color:var(--tinta-media);}
+.talon-tit span{font-family:var(--mono);font-weight:400;font-size:.75rem;letter-spacing:0;text-transform:none;color:var(--tinta-media);}
 
-.renglon{padding:16px 0;border-bottom:1px solid var(--linea-suave);}
+.renglon{padding:12px 0;border-bottom:1px solid var(--linea);}
 .renglon-top{display:flex;align-items:baseline;gap:12px;}
-.renglon-nom{flex:1;font-weight:700;font-size:1.0625rem;line-height:1.3;}
-.renglon-nom small{display:block;font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
+.renglon-nom{flex:1;font-weight:700;font-size:1rem;line-height:1.3;}
+.renglon-nom small{
+  /* Ref `.ln small`: mono 400 12px --mu */
+  display:block;font-family:var(--mono);font-weight:400;font-size:.75rem;color:var(--tinta-media);
+}
 .renglon-total{
-  font-family:var(--cuerpo);font-weight:700;font-size:1.125rem;
+  /* Ref `.ln .pr.s`: Barlow Condensed 700 26px, verde */
+  font-family:var(--cond);font-weight:700;font-size:1.625rem;
   color:var(--verde);
   font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 .renglon-ctrl{display:flex;gap:8px;margin-top:10px;align-items:center;}
 .ctrl{
+  /* Ref `.sp button`: 48px, radio 12, borde 1.5px --g, blanco */
   min-width:48px;min-height:48px;
-  border:2px solid var(--tinta);border-radius:4px;
+  border:1.5px solid var(--verde);border-radius:12px;
+  background:var(--blanco);color:var(--verde);
   display:inline-flex;align-items:center;justify-content:center;
-  font-weight:700;font-size:1.125rem;
+  font-weight:600;font-size:1.375rem;
   transition:background .15s ease,color .15s ease;
 }
-.ctrl:hover{background:var(--tinta);color:var(--verde-suave);}
+.ctrl:hover{background:var(--verde);color:#fff;}
 .quitar{
-  min-height:48px;padding:0 12px;margin-left:auto;
-  font-size:.9375rem;font-weight:700;color:var(--alerta-hondo);
+  /* Ref `.lk.r`: link rojo subrayado */
+  min-height:44px;padding:0 12px;margin-left:auto;
+  font-size:.8125rem;font-weight:600;color:var(--alerta);
   text-decoration:underline;text-underline-offset:4px;
 }
 .vacio-msg{
   padding:34px 8px;text-align:center;color:var(--tinta-media);
-  font-size:1.0625rem;
+  font-size:.75rem;
 }
-.vacio-msg strong{display:block;font-family:var(--cuerpo);font-weight:700;font-size:1.25rem;color:var(--tinta);margin-bottom:6px;}
+.vacio-msg strong{display:block;font-family:var(--cuerpo);font-weight:700;font-size:1rem;color:var(--tinta);margin-bottom:6px;}
 
-/* Limpiar todo el pedido: al pie del talonario, junto a lo que borra. */
+/* Limpiar todo el pedido: al pie del talonario, como link (ref `.lk`). */
 .talon-pie{display:flex;justify-content:flex-end;padding-top:16px;}
 .talon-limpiar{
-  min-height:48px;padding:0 16px;
-  border:2px solid var(--tinta);border-radius:4px;background:transparent;
-  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;color:var(--tinta);
-  transition:background .15s ease,color .15s ease;
+  min-height:44px;padding:0 4px;
+  border:0;background:none;
+  font-family:var(--cuerpo);font-weight:600;font-size:.875rem;color:var(--tinta);
+  text-decoration:underline;text-underline-offset:4px;
+  transition:color .15s ease;
 }
-.talon-limpiar:hover{background:var(--tinta);color:var(--verde-suave);}
+.talon-limpiar:hover{color:var(--alerta);}
 
-.total-etiq{font-family:var(--cuerpo);font-weight:700;font-size:1.125rem;letter-spacing:.08em;text-transform:uppercase;}
+.total-etiq{
+  /* Ref `.tot small`: mono 500 12px, ls .14em */
+  font-family:var(--mono);font-weight:500;font-size:.75rem;
+  letter-spacing:.14em;text-transform:uppercase;
+}
 .total-val{
-  font-family:var(--display);font-weight:800;
-  font-size:clamp(1.9rem,3.4vw,2.5rem);letter-spacing:-.03em;
+  /* Ref `.tot b`: Barlow Condensed 700 40px/1, verde */
+  font-family:var(--cond);font-weight:700;
+  font-size:2.5rem;line-height:1;letter-spacing:0;
   color:var(--verde);font-variant-numeric:tabular-nums;
 }
 
-/* --- Formulario mínimo --- */
-.campos{background:var(--verde-suave);border:1px solid var(--linea);box-shadow:0 3px 12px rgba(26,24,21,.13);padding:26px 24px;}
+/* --- Formulario mínimo: campos sobre papel (ref `.f1`) --- */
+.campos{background:transparent;border:0;box-shadow:none;padding:0;}
 .modalidad{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px;}
 .modalidad button{
-  min-height:64px;border:2px solid var(--tinta);border-radius:4px;
-  font-weight:700;font-size:1.0625rem;padding:8px 10px;
+  /* Ref `.tg`: borde 1.5px --pl, radio 12, peso 600 */
+  min-height:64px;border:1.5px solid var(--linea);border-radius:12px;
+  background:var(--blanco);
+  font-weight:600;font-size:1rem;padding:8px 10px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  transition:background .16s ease,color .16s ease;
+  transition:background .2s ease,color .2s ease,border-color .2s ease;
 }
-.modalidad button span{font-weight:400;font-size:.875rem;}
-.modalidad button[aria-pressed="true"]{background:var(--tinta);color:var(--verde-suave);}
-.modalidad button[aria-pressed="true"] span{color:var(--verde-bajo);}
+.modalidad button span{font-weight:400;font-size:.875rem;opacity:.8;}
+.modalidad button[aria-pressed="true"]{background:var(--verde);border-color:var(--verde);color:#fff;}
+.modalidad button[aria-pressed="true"] span{color:inherit;}
 
 .campo{margin-bottom:18px;}
 /* El último campo cierra el bloque sin margen fantasma abajo: en
    teléfono eso es lo que hace que el formulario entre completo. */
 .pago-cuerpo .campos>.campo:last-child{margin-bottom:0;}
-.campo label{display:block;font-weight:700;font-size:1rem;margin-bottom:7px;}
-.campo .oblig{font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
+.campo label{display:block;font-weight:600;font-size:.8125rem;margin-bottom:7px;}
+.campo .oblig{font-weight:400;font-size:.8125rem;color:var(--tinta-media);}
 .campo input,.campo textarea{
+  /* Ref `.f1`: fondo --m, borde 1px --pl, radio 12 */
   width:100%;min-height:54px;padding:12px 14px;
   background:var(--verde-alto);
-  border:2px solid var(--tinta);border-radius:4px;
-  font-size:1.0625rem;
+  border:1px solid var(--linea);border-radius:12px;
+  font-size:1rem;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+.campo input:focus,.campo textarea:focus{
+  outline:none;border-color:var(--verde);
+  box-shadow:0 0 0 4px rgba(31,107,58,.15);
 }
 .campo textarea{min-height:86px;resize:vertical;}
 .campo input[aria-invalid="true"],.campo textarea[aria-invalid="true"]{border-color:var(--alerta);background:#FBEEEB;}
@@ -200,8 +229,8 @@
 .btn-enviar{min-height:64px;font-size:1.1875rem;}
 /* Continuar de las fases 1 y 2: más pequeño que la acción de envío (S3). */
 .btn-enviar.btn-chico{min-height:48px;font-size:1rem;}
-.nota-envio{font-size:.9375rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
-.nota-envio a{font-weight:700;color:var(--verde);text-underline-offset:4px;}
+.nota-envio{font-size:.75rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
+.nota-envio a{font-weight:600;color:var(--verde);text-underline-offset:4px;}
 
 /* ============================================================
    Cómo funciona — tablero de instrucciones
@@ -221,11 +250,12 @@
   .paso{border-right:none;border-bottom:1px solid rgba(245,251,247,.3);}
   .paso:last-child{border-bottom:none;}
 }
-/* Sobre la banda de tinta va --verde-accion: --verde da 2.69:1 contra
-   --tinta y no se ve. El círculo y el icono son gráficos, exigen 3:1. */
+/* Sobre la banda --negro (#134A28) el verde de acción queda a 1.6:1:
+   el círculo y el icono son gráficos y exigen 3:1, así que van en
+   verde pálido --verde-bajo (~7.5:1). */
 .paso-ic{
   width:52px;height:52px;border-radius:50%;
-  border:2px solid var(--verde-accion);color:var(--verde-accion);
+  border:2px solid var(--verde-bajo);color:var(--verde-bajo);
   display:flex;align-items:center;justify-content:center;
   margin-bottom:18px;
 }
@@ -304,7 +334,8 @@ footer{
 .pago-cuerpo .campos{box-shadow:none;padding:16px;}
 .pago-fondo{
   position:fixed;inset:0;z-index:100;
-  background:rgba(26,24,21,.66);
+  /* Ref scrim: rgba(10,30,18,.5) */
+  background:rgba(10,30,18,.5);
 }
 .pago-modal{
   position:fixed;z-index:110;
@@ -313,16 +344,17 @@ footer{
   width:min(960px,calc(100% - 32px));
   max-height:calc(100dvh - 32px);
   display:flex;flex-direction:column;
-  /* Papel: modal por encima del fondo verde, igual que el panel. */
-  background:var(--blanco);background-image:var(--grano);
-  border:2px solid var(--tinta);border-radius:6px;
-  box-shadow:0 26px 70px rgba(26,24,21,.5);
+  /* Ref `.md`: papel, radio 10, sin borde, sombra profunda. */
+  background:var(--papel-ticket);
+  border-radius:10px;
+  box-shadow:0 30px 60px rgba(0,0,0,.35);
 }
 @media (prefers-reduced-motion:no-preference){
-  .pago-modal{animation:modal-entra .22s cubic-bezier(.16,1,.3,1);}
+  .pago-modal{animation:modal-entra .35s cubic-bezier(.2,.9,.3,1.1);}
 }
 @keyframes modal-entra{
-  from{opacity:0;transform:translate(-50%,-46%);}
+  /* Ref `.md`: entra desde translateY(18px) scale(.97) en .35s */
+  from{opacity:0;transform:translate(-50%,-50%) translateY(18px) scale(.97);}
   to{opacity:1;transform:translate(-50%,-50%);}
 }
 /* Diapositiva entre fases (S4): la fase nueva entra desde la derecha
@@ -341,23 +373,30 @@ footer{
   to{opacity:1;transform:translateX(0);}
 }
 .pago-cab{
+  /* Ref `.mh`: borde inferior 2px dashed --pl */
   flex:none;display:flex;align-items:flex-start;gap:12px;
   padding:18px 18px 14px;
-  border-bottom:2px solid var(--tinta);
+  border-bottom:2px dashed var(--linea);
 }
 .pago-cab-txt{flex:1;min-width:0;}
 .pago-cab h2{
-  font-family:var(--display);font-weight:800;
-  font-size:clamp(1.5rem,4vw,1.75rem);line-height:1.05;letter-spacing:-.02em;
+  /* Ref `.mh h2`: Barlow Condensed 600 30px/1.1 */
+  font-family:var(--cond);font-weight:600;
+  font-size:clamp(1.5rem,4vw,1.875rem);line-height:1.1;letter-spacing:0;
 }
 .pago-cab h2:focus{outline:none;}   /* foco programático al cambiar de paso */
 .pago-paso{
-  font-size:.875rem;color:var(--tinta-media);
-  margin-top:4px;letter-spacing:.02em;
+  /* Ref `.mh small`: mono 500 11px, ls .14em, --mu. Sin
+     text-transform: el texto del markup ya viene en su caso y los
+     tests lo comparan literal («Paso 1 de 3»). */
+  font-family:var(--mono);font-weight:500;font-size:.6875rem;
+  letter-spacing:.14em;
+  color:var(--tinta-media);margin-top:6px;
 }
 .pago-cerrar{
-  flex:none;width:48px;height:48px;border-radius:4px;
-  border:2px solid var(--tinta);
+  /* Ref `.x`: 44px, borde 1px --pl, radio 10 */
+  flex:none;width:44px;height:44px;border-radius:10px;
+  border:1px solid var(--linea);background:var(--blanco);
   display:inline-flex;align-items:center;justify-content:center;
   transition:background .15s ease,color .15s ease;
 }
@@ -369,31 +408,36 @@ footer{
   padding:18px;
 }
 .pago-monto{
+  /* Ref `.rs`: caja --m con borde --pl y radio 12 */
   display:flex;flex-direction:column;align-items:center;text-align:center;
-  background:var(--verde-suave);
-  border:1px solid var(--linea);border-radius:4px;
-  padding:20px 16px;margin-bottom:16px;
+  background:var(--verde-alto);
+  border:1px solid var(--linea);border-radius:12px;
+  padding:14px 16px;margin-bottom:16px;
 }
 .pago-monto-etiq{
-  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
-  letter-spacing:.1em;text-transform:uppercase;color:var(--tinta-media);
+  /* Ref `.rs small`: mono 500 11px, ls .14em, --mu */
+  font-family:var(--mono);font-weight:500;font-size:.6875rem;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-media);
   margin-bottom:6px;
 }
 .pago-monto-bs{
-  font-family:var(--display);font-weight:800;
-  font-size:clamp(2.25rem,7vw,2.75rem);line-height:1;letter-spacing:-.03em;
+  /* Ref `.rs b`: Barlow Condensed 700 48px/1.1, verde */
+  font-family:var(--cond);font-weight:700;
+  font-size:clamp(2.5rem,7vw,3rem);line-height:1.1;letter-spacing:0;
   color:var(--verde);font-variant-numeric:tabular-nums;
 }
 .pago-monto-usd{
-  font-family:var(--cuerpo);font-weight:700;font-size:1.25rem;
-  color:var(--verde);margin-top:8px;font-variant-numeric:tabular-nums;
+  font-family:var(--mono);font-weight:500;font-size:.875rem;
+  color:var(--tinta-media);margin-top:8px;font-variant-numeric:tabular-nums;
 }
-.pago-tasa{font-size:.875rem;color:var(--tinta-media);margin-top:4px;}
+.pago-tasa{font-size:.75rem;color:var(--tinta-media);margin-top:4px;}
 
 .pago-medios{
-  background:var(--verde-suave);
-  border-left:3px solid var(--verde);
-  padding:13px 16px;margin-bottom:16px;
+  /* Ref `.pm`: --m con regla izquierda 4px --g, radio 8 */
+  background:var(--verde-alto);
+  border-left:4px solid var(--verde);
+  border-radius:8px;
+  padding:12px 16px;margin-bottom:16px;
 }
 .pago-medios strong{
   display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
@@ -402,27 +446,27 @@ footer{
 .pago-medios ol{margin:6px 0 0;padding-left:1.35em;}
 .pago-medios li{font-size:1rem;color:var(--tinta-media);padding:3px 0;}
 
-.pago-captura label{display:block;font-weight:700;font-size:1rem;margin-bottom:7px;}
-.pago-captura .oblig{font-weight:400;font-size:.9375rem;color:var(--tinta-media);}
+.pago-captura label{display:block;font-weight:600;font-size:.8125rem;margin-bottom:7px;}
+.pago-captura .oblig{font-weight:400;font-size:.8125rem;color:var(--tinta-media);}
 .pago-captura input[type="file"]{
+  /* Ref `.up`: borde 2px dashed --g, fondo --m, radio 12 */
   width:100%;min-height:54px;padding:12px 14px;
-  /* Sobre la modal en papel, --verde-alto sería casi blanco: va en
-     --verde-suave para que el campo se note. */
-  background:var(--verde-suave);
-  border:2px dashed var(--tinta);border-radius:4px;
+  background:var(--verde-alto);
+  border:2px dashed var(--verde);border-radius:12px;
   font-family:var(--cuerpo);font-size:1rem;
 }
 .pago-captura input[type="file"]::file-selector-button{
+  /* Ref `.up .bt`: acción verde sólida */
   min-height:40px;margin-right:14px;padding:0 16px;
-  border:2px solid var(--tinta);border-radius:4px;
-  background:var(--tinta);color:var(--verde-suave);
-  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
+  border:1.5px solid var(--verde);border-radius:10px;
+  background:var(--verde);color:#fff;
+  font-family:var(--cuerpo);font-weight:600;font-size:.875rem;
   cursor:pointer;
 }
 .pago-preview{
   display:flex;align-items:center;gap:14px;
   margin-top:14px;padding:12px;
-  background:var(--verde-suave);border:1px solid var(--linea);border-radius:4px;
+  background:var(--verde-alto);border:1px solid var(--linea);border-radius:12px;
 }
 .pago-preview img{
   width:74px;height:74px;object-fit:cover;
@@ -430,20 +474,21 @@ footer{
 }
 .pago-quitar{
   min-height:48px;padding:0 14px;margin-left:auto;
-  font-size:.9375rem;font-weight:700;color:var(--alerta-hondo);
+  font-size:.8125rem;font-weight:600;color:var(--alerta);
   text-decoration:underline;text-underline-offset:4px;
 }
-.pago-nota{font-size:.9375rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
+.pago-nota{font-size:.75rem;color:var(--tinta-media);margin-top:14px;text-align:center;}
 
 /* --- Fase 3: confirmación antes de enviar (sin la foto, S2) --- */
 .pago-resumen{
-  background:var(--verde-suave);
-  border:1px solid var(--linea);border-radius:4px;
+  background:var(--verde-alto);
+  border:1px solid var(--linea);border-radius:12px;
   padding:14px 16px;margin-bottom:14px;
 }
 .pago-resumen h3{
-  font-family:var(--cuerpo);font-weight:700;font-size:1.0625rem;
-  letter-spacing:.04em;text-transform:uppercase;margin-bottom:10px;
+  /* Ref `.rh b`: mono, tracking .12em */
+  font-family:var(--mono);font-weight:600;font-size:.875rem;
+  letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;
 }
 .resumen-fila{
   display:flex;justify-content:space-between;align-items:baseline;gap:12px;
@@ -455,7 +500,7 @@ footer{
   display:block;font-size:.875rem;color:var(--tinta-media);margin-top:2px;
 }
 .resumen-fila strong{
-  font-family:var(--cuerpo);font-weight:700;
+  font-family:var(--cond);font-weight:700;font-size:1.125rem;
   font-variant-numeric:tabular-nums;color:var(--verde);white-space:nowrap;
 }
 .resumen-total{
@@ -464,16 +509,19 @@ footer{
 }
 .resumen-total span:last-child{text-align:right;}
 .resumen-total strong{
-  font-family:var(--display);font-weight:800;font-size:1.75rem;
+  /* Ref `.tot b`: Barlow Condensed 700 40px */
+  font-family:var(--cond);font-weight:700;font-size:2.5rem;
   color:var(--verde);font-variant-numeric:tabular-nums;display:block;
-  line-height:1.1;
+  line-height:1.1;letter-spacing:0;
 }
-.resumen-total small{font-size:.875rem;color:var(--tinta-media);}
+.resumen-total small{font-size:.75rem;color:var(--tinta-media);}
 
 .pago-entrega{
-  background:var(--verde-suave);
-  border-left:3px solid var(--verde);
-  padding:13px 16px;margin-bottom:14px;
+  /* Ref `.pm`: --m con regla izquierda 4px --g, radio 8 */
+  background:var(--verde-alto);
+  border-left:4px solid var(--verde);
+  border-radius:8px;
+  padding:12px 16px;margin-bottom:14px;
 }
 .pago-entrega strong{
   display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
@@ -481,21 +529,24 @@ footer{
 .pago-entrega p{font-size:1rem;line-height:1.45;}
 
 .pago-pie{
+  /* Ref `.df`: pie con borde superior 2px dashed --pl, sin sombra.
+     OJO: el `>:first-child` de abajo mantiene el lomo de 2px sólido
+     (test «el lomo de 2px» y «el lomo baja hasta el pie»). */
   flex:none;padding:16px 18px 18px;
-  border-top:2px solid var(--tinta);
-  box-shadow:0 -10px 24px rgba(26,24,21,.12);
+  border-top:2px dashed var(--linea);
   /* En una columna (teléfono): el enlace de vuelta arriba, la acción
      principal abajo, al alcance del pulgar. */
   display:flex;flex-direction:column;gap:10px;
 }
 .pago-pie .btn-enviar{width:100%;}
 .pago-pie .btn-enviar[disabled]{
-  background:#5A615C;color:#F1F3F2;cursor:not-allowed;
+  /* Ref `.bt:disabled`: gris neutro */
+  background:#ECEEEC;color:var(--tinta-media);cursor:not-allowed;
 }
-.pago-pie .btn-enviar[disabled]:hover{background:#5A615C;}
+.pago-pie .btn-enviar[disabled]:hover{background:#ECEEEC;}
 .pago-volver{
   display:block;width:100%;min-height:48px;
-  font-size:1rem;font-weight:700;color:var(--tinta);
+  font-size:1rem;font-weight:600;color:var(--tinta);
   text-decoration:underline;text-underline-offset:4px;
 }
 
@@ -564,27 +615,27 @@ dialog.aviso-modal{
   width:min(420px,calc(100% - 32px));
   max-height:calc(100dvh - 32px);
   overflow:auto;overscroll-behavior:contain;
-  /* Papel: la alerta también flota sobre el fondo verde. */
-  background:var(--blanco);background-image:var(--grano);
+  /* Ref `.md`: papel, radio 10, sin borde, sombra profunda. */
+  background:var(--papel-ticket);
   color:var(--tinta);
-  border:2px solid var(--tinta);border-radius:6px;
-  box-shadow:0 26px 70px rgba(26,24,21,.5);
+  border-radius:10px;
+  box-shadow:0 30px 60px rgba(0,0,0,.35);
 }
-dialog.aviso-modal::backdrop{background:rgba(26,24,21,.66);}
+dialog.aviso-modal::backdrop{background:rgba(10,30,18,.5);}
 @media (prefers-reduced-motion:no-preference){
-  dialog.aviso-modal{animation:modal-entra .22s cubic-bezier(.16,1,.3,1);}
+  dialog.aviso-modal{animation:modal-entra .35s cubic-bezier(.2,.9,.3,1.1);}
 }
-.aviso-cab{padding:18px 18px 14px;border-bottom:2px solid var(--tinta);}
+.aviso-cab{padding:18px 18px 14px;border-bottom:2px dashed var(--linea);}
 .aviso-cab h2{
-  /* Rol documentado «Panel title»: Anton sólo a 30px o más. */
-  font-family:var(--display);font-weight:800;
-  font-size:clamp(1.875rem,3vw,2.1rem);line-height:1.05;letter-spacing:-.02em;
+  /* Ref `.mh h2`: Barlow Condensed 600 30px/1.1 */
+  font-family:var(--cond);font-weight:600;
+  font-size:clamp(1.5rem,3vw,1.875rem);line-height:1.1;letter-spacing:0;
 }
 .aviso-cuerpo{padding:18px;}
 .aviso-caja{
   display:flex;gap:10px;align-items:flex-start;
-  padding:13px 16px;border-radius:4px;
-  font-size:1rem;font-weight:700;line-height:1.4;
+  padding:13px 16px;border-radius:8px;
+  font-size:1rem;font-weight:600;line-height:1.4;
 }
 .aviso-caja svg{width:22px;height:22px;flex:none;margin-top:2px;}
 .aviso-caja--error{background:#FBEEEB;border:2px solid var(--alerta);color:var(--alerta-hondo);}
@@ -610,88 +661,91 @@ dialog.monto-modal{
   width:min(430px,calc(100% - 32px));
   max-height:calc(100dvh - 32px);
   overflow:auto;overscroll-behavior:contain;
-  /* Papel, sobre la página verde, como los otros dos diálogos. */
-  background:var(--blanco);background-image:var(--grano);
+  /* Ref `.md`: papel, radio 10, sin borde, sombra profunda. */
+  background:var(--papel-ticket);
   color:var(--tinta);
-  border:2px solid var(--tinta);border-radius:6px;
-  box-shadow:0 26px 70px rgba(26,24,21,.5);
+  border-radius:10px;
+  box-shadow:0 30px 60px rgba(0,0,0,.35);
 }
-dialog.monto-modal::backdrop{background:rgba(26,24,21,.66);}
+dialog.monto-modal::backdrop{background:rgba(10,30,18,.5);}
 @media (prefers-reduced-motion:no-preference){
-  dialog.monto-modal{animation:modal-entra .22s cubic-bezier(.16,1,.3,1);}
+  dialog.monto-modal{animation:modal-entra .35s cubic-bezier(.2,.9,.3,1.1);}
 }
 .monto-cab{
   display:flex;align-items:flex-start;gap:12px;
-  padding:16px 16px 14px;border-bottom:2px solid var(--tinta);
+  padding:16px 16px 14px;border-bottom:2px dashed var(--linea);
 }
 .monto-cab-txt{flex:1;min-width:0;}
-/* El nombre va en Atkinson (cuerpo), no en Anton: este título no es el
-   rol Panel title y Anton sólo se usa a 30px o más. */
+/* Ref `.mh h2`: Barlow Condensed 600 — el nombre del producto es
+   título de modal en la referencia, no texto de cuerpo. */
 .monto-cab h2{
-  font-family:var(--cuerpo);font-weight:700;
-  font-size:1.375rem;line-height:1.2;letter-spacing:-.01em;margin-top:4px;
+  font-family:var(--cond);font-weight:600;
+  font-size:1.5rem;line-height:1.1;letter-spacing:0;margin-top:4px;
 }
 .monto-cat{
-  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
+  /* Ref `.mh small`: mono 500 11px, ls .14em, --mu */
+  font-family:var(--mono);font-weight:500;font-size:.6875rem;
   letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-media);
 }
-/* El precio por kilo es la referencia para comparar: número en Anton,
-   no una línea de 16px. La unidad queda al lado en cuerpo. */
+/* Ref `.pr s` + `.pr em`: la cifra en Barlow Condensed 700 y la
+   unidad en mono pequeño — el número manda, la unidad anota. */
 .monto-unitario{
   display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;
   margin-top:8px;
 }
 .monto-unitario strong{
-  font-family:var(--display);font-weight:800;
-  font-size:1.75rem;line-height:1;letter-spacing:-.03em;
+  font-family:var(--cond);font-weight:700;
+  font-size:1.75rem;line-height:1;letter-spacing:0;
   color:var(--verde);font-variant-numeric:tabular-nums;
 }
-/* La unidad va en el MISMO cuerpo que la cifra y en versalitas: es
-   parte del precio, no una nota al margen. Atkinson 1.75rem en
-   mayúscula mide lo mismo que los versos de Anton a 1.75rem. */
 .monto-unitario span{
-  font-family:var(--cuerpo);font-weight:700;
-  font-size:1.75rem;line-height:1;
-  letter-spacing:.02em;text-transform:uppercase;
+  font-family:var(--mono);font-weight:400;
+  font-size:.75rem;line-height:1.2;
+  letter-spacing:0;text-transform:none;
   color:var(--tinta-media);
 }
 .monto-cerrar{
-  flex:none;width:48px;height:48px;border-radius:4px;
-  border:2px solid var(--tinta);
+  /* Ref `.x`: 44px, borde 1px --pl, radio 10 */
+  flex:none;width:44px;height:44px;border-radius:10px;
+  border:1px solid var(--linea);background:var(--blanco);
   display:inline-flex;align-items:center;justify-content:center;
   transition:background .15s ease,color .15s ease;
 }
 .monto-cerrar:hover{background:var(--tinta);color:var(--verde-suave);}
 .monto-cerrar svg{width:22px;height:22px;}
 .monto-cuerpo{padding:16px;}
-/* Total en vivo: el número que el usuario está decidiendo. */
+/* Total en vivo (ref `.rs`): caja --m, borde --pl, radio 12. */
 .monto-total{
   display:flex;flex-direction:column;align-items:center;text-align:center;
-  background:var(--verde-suave);border:1px solid var(--linea);border-radius:4px;
+  background:var(--verde-alto);border:1px solid var(--linea);border-radius:12px;
   padding:14px 16px;
 }
 .monto-total-etiq{
-  font-family:var(--cuerpo);font-weight:700;font-size:.9375rem;
-  letter-spacing:.1em;text-transform:uppercase;color:var(--tinta-media);
+  /* Ref `.rs small`: mono 500 11px, ls .14em, --mu */
+  font-family:var(--mono);font-weight:500;font-size:.6875rem;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-media);
   margin-bottom:6px;
 }
 .monto-total strong{
-  font-family:var(--display);font-weight:800;font-size:2.5rem;
-  line-height:1;letter-spacing:-.03em;color:var(--verde);
+  /* Ref `.rs b`: Barlow Condensed 700 48px/1.1, verde */
+  font-family:var(--cond);font-weight:700;font-size:3rem;
+  line-height:1.1;letter-spacing:0;color:var(--verde);
   font-variant-numeric:tabular-nums;
 }
 .monto-total small{
-  font-family:var(--cuerpo);font-size:.9375rem;color:var(--tinta-media);margin-top:6px;
+  /* Ref `.rs span`: 13px --mu */
+  font-family:var(--cuerpo);font-size:.8125rem;color:var(--tinta-media);margin-top:6px;
 }
 .monto-pie{padding:0 16px 16px;display:flex;flex-direction:column;gap:6px;}
 .monto-pie .monto-ok{width:100%;}
 .monto-pie .monto-ok[disabled]{
-  background:#5A615C;color:#F1F3F2;cursor:not-allowed;
+  /* Ref `.bt:disabled`: gris neutro */
+  background:#ECEEEC;color:var(--tinta-media);cursor:not-allowed;
 }
-.monto-pie .monto-ok[disabled]:hover{background:#5A615C;}
+.monto-pie .monto-ok[disabled]:hover{background:#ECEEEC;}
 .monto-volver{
   display:block;width:100%;min-height:48px;
-  font-size:1rem;font-weight:700;color:var(--tinta);
+  font-size:1rem;font-weight:600;color:var(--tinta);
   text-decoration:underline;text-underline-offset:4px;
 }
 @media (max-width:480px){

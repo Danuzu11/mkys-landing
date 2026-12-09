@@ -6,9 +6,11 @@ html{scroll-padding-top:calc(var(--barra) + 16px);}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth;}}
 
 body{
+  /* Ref body: `font:400 15px/1.5 Inter,system-ui,sans-serif`,
+     background --bg, color --tx */
   font-family:var(--cuerpo);
-  font-size:1.125rem;
-  line-height:1.6;
+  font-size:15px;
+  line-height:1.5;
   color:var(--tinta);
   background-color:var(--verde-suave);
   background-image:var(--grano);

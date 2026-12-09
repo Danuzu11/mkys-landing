@@ -1,85 +1,119 @@
 /* ============================================================
    Fuentes auto-alojadas (impeccable font-fetch)
+   Sistema de la referencia "Bodegón MYKS – Precios del día":
+   Anton (display), Barlow Condensed (precios y títulos),
+   IBM Plex Mono (etiquetas y metadatos), Inter (cuerpo).
    ============================================================ */
-/* Anton: una sola instancia; el rango de peso evita negrita sintética */
+/* Anton: display de página; una sola instancia, el rango de peso
+   evita negrita sintética */
 @font-face{font-family:'Anton';font-style:normal;font-weight:100 900;font-display:swap;src:url('/assets/fonts/anton-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
 @font-face{font-family:'Anton';font-style:normal;font-weight:100 900;font-display:swap;src:url('/assets/fonts/anton-400-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;}
-@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/atkinson-hyperlegible-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
-@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/atkinson-hyperlegible-400-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;}
-@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/atkinson-hyperlegible-700-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
-@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/atkinson-hyperlegible-700-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+
+/* Barlow Condensed: precios, montos y títulos de panel (600/700) */
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/barlow-condensed-600-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/barlow-condensed-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/barlow-condensed-700-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/barlow-condensed-700-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+
+/* IBM Plex Mono: etiquetas, tiras de categoría y metadatos (400/500/600) */
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/ibm-plex-mono-400-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/ibm-plex-mono-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/ibm-plex-mono-500-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/ibm-plex-mono-500-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/ibm-plex-mono-600-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/ibm-plex-mono-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+
+/* Inter: cuerpo (400/500/600/700) */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/inter-400-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/fonts/inter-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/inter-500-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/fonts/inter-500-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/inter-600-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/fonts/inter-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/inter-700-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/inter-700-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
 
 /* ============================================================
-   Paleta 60-30-10 — tomada del logo
+   Paleta 60-30-10 — sistema de la referencia "Precios del día"
    ------------------------------------------------------------
-   60%  --verde-suave  fondo de página con grano (body)
-   30%  --blanco / --papel-ticket / --verde-alto  tickets, paneles,
-        campos y glass de la navbar
-   10%  --verde*       precios, botones, reglas, foco
+   Valores tomados del CSS de la referencia:
+     60%  --verde-suave  fondo de página (#F1F8F3)
+     30%  --blanco / --papel-ticket / --verde-alto
+          cabecera, tickets, modal, drawer y campos
+     10%  --verde*       precios, botones, reglas, foco
 
-   El beige se retiró de la página: no existía en el logo y la
-   superficie leía como hecha con Paint. Sólo vuelve como PAPEL DE
-   TICKET (--papel-ticket), el soporte de la etiqueta troquelada:
-   nunca como fondo de página, panel o campo. Los tres verdes de
-   superficie salen del mismo
-   hue del logo (muestreado del PNG: esmeralda #108040, cartuza
-   #90C020, oro #F0D030); el oro queda excluido del sistema porque
-   da 1.53:1 sobre blanco — vive sólo dentro del PNG.
+   Nombres del proyecto, valores de la referencia:
+     --verde-suave  #F1F8F3  (ref --bg)   fondo de página
+     --verde-alto   #E8F3EA  (ref --m)    menta de campos y superficies
+     --verde-bajo   #D3E6D8  (ref --pl)   verde pálido: líneas y bordes
+     --papel-ticket #FFF8E6  (ref --pa)   papel de ticket: tarjetas,
+                                          modal y drawer
+     --tinta        #24302A  (ref --ink)  texto principal
+     --tinta-media  #526257  (ref --mu)   texto atenuado
+     --verde        #1F6B3A  (ref --g)    verde principal: precios,
+                                          enlaces, botones
+     --verde-accion #1F6B3A  (ref --g)    relleno de acción (mismo
+                                          verde que --verde, como en
+                                          la referencia)
+     --verde-hondo  #134A28  (ref --gd)   hover/estado hondo
+     --negro        #134A28  (ref --gd)   bandas oscuras a sangre
+     --alerta       #A8382A  (ref --rd)   errores, últimas unidades,
+                                          sello AGOTADO
+     --linea        #D3E6D8  (ref --ln)   reglas y bordes
+     --oro          #E3B23C  (ref --au)   badge del pedido
 
-   Sobre oscuro no se usa --verde (2.69:1 contra --tinta): ahí manda
-   --verde-luz. Todo par verificado AA:
-     tinta/blanco 17.7 · tinta/suave 16.0 · tinta/bajo 14.3
-     verde/suave 5.9  · verde/blanco 6.6   · verde/bajo 5.3
-     verde/papel-ticket 5.4 · tinta/papel-ticket 14.5
-     blanco sobre --verde-accion 5.0 · --verde-luz sobre tinta 12.3
+   Todo par verificado AA sobre sus fondos:
+     tinta/verde-suave 15.4 · tinta/papel 13.7 · tinta/blanco 14.6
+     verde/blanco 5.4 · verde/papel 4.9 · verde-alto sobre negro 13.5
+     verde-bajo sobre negro 7.5 · blanco sobre --verde 5.4
+     --oro sobre --verde-hondo 6.4 · alerta/blanco 5.6
 
-   --alerta queda sólo para semántica: errores, "últimas unidades",
-   "quitar" y el sello AGOTADO.
-
-   --exito y --exito-fondo son el verde de CONFIRMACIÓN: el sello de la
-   factura y el aviso informativo. El relleno es claro y brillante a
-   propósito —lo pidió el usuario— para que el check se lea como éxito.
-   Nunca es superficie de página ni fondo de modal: los modales son
-   papel (--blanco); verdes quedan sólo los bloques de contenido.
+   --exito y --exito-fondo son el verde de CONFIRMACIÓN (sello de la
+   factura y aviso informativo), en el verde principal y la menta de
+   la referencia. Nunca son superficie de página: los modales son
+   papel (--papel-ticket).
    ============================================================ */
 :root{
   --blanco:#FFFFFF;
-  /* Papel de ticket: el crema sólo vive en la etiqueta troquelada. */
-  --papel-ticket:#F0E9C9;
-  --verde-suave:#EAF6EF;
-  --verde-alto:#F5FBF7;
-  --verde-bajo:#D6ECDF;
+  /* Papel de ticket: tarjetas, modal y drawer (ref --pa). */
+  --papel-ticket:#FFF8E6;
+  --verde-suave:#F1F8F3;
+  --verde-alto:#E8F3EA;
+  --verde-bajo:#D3E6D8;
 
-  --tinta:#1A1815;
-  --tinta-media:#4A453D;
-  /* Negro puro para las superficies oscuras a sangre (bandas de
-     secciones, pie, portada y el rótulo al hacer scroll). --tinta es
-     tinta de estampa: sirve para texto, bordes y rellenos sobre
-     claro, pero en una superficie grande se lee marrón. Si es
-     negro, es negro. */
-  --negro:#000000;
+  --tinta:#24302A;
+  --tinta-media:#526257;
+  /* Bandas oscuras a sangre (secciones, pie, portada): el verde
+     hondo de la referencia, no negro puro. */
+  --negro:#134A28;
 
-  --verde:#166B33;
-  --verde-accion:#17803F;
-  --verde-luz:#9CE8AE;
+  --verde:#1F6B3A;
+  --verde-accion:#1F6B3A;
+  --verde-hondo:#134A28;
+  --verde-luz:#E8F3EA;
 
-  --alerta:#C2321F;
-  --alerta-hondo:#A82A19;
+  /* Oro de la referencia: badge del pedido. */
+  --oro:#E3B23C;
 
-  /* Verde de confirmación: sello de la factura y aviso informativo.
-     Relleno claro y brillante; borde/icono con contraste ≥3:1. */
-  --exito:#12924A;
-  --exito-fondo:#BBF7D0;
+  --alerta:#A8382A;
+  --alerta-hondo:#8A2C22;
 
-  --linea:rgba(22,107,51,.22);
-  --linea-suave:rgba(22,107,51,.12);
+  /* Verde de confirmación: sello de la factura y aviso informativo. */
+  --exito:#1F6B3A;
+  --exito-fondo:#E8F3EA;
+
+  --linea:#D3E6D8;
+  --linea-suave:rgba(31,107,58,.14);
 
   --display:'Anton',system-ui,sans-serif;
-  --cuerpo:'Atkinson Hyperlegible',system-ui,sans-serif;
+  --cond:'Barlow Condensed',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --cuerpo:'Inter',system-ui,sans-serif;
 
-  --grano:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  /* La referencia es plana: sin grano sobre las superficies. */
+  --grano:none;
 
   --barra:76px;
-  /* Regla inferior del rótulo: la altura real de la cabecera es barra + esta. */
-  --rotulo-regla:3px;
+  /* Regla inferior del rótulo: 1px como la cabecera de la referencia. */
+  --rotulo-regla:1px;
 }

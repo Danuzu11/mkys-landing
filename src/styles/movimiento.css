@@ -9,7 +9,7 @@
 }
 
 @media (max-width:640px){
-  body{font-size:1.0625rem;}
+  /* Sin override de cuerpo: la referencia usa 15px en todos los tamaños. */
   section{padding:48px 20px;}
   .etiquetas{grid-template-columns:minmax(0,1fr);gap:24px;}
   .acciones .btn{width:100%;}
