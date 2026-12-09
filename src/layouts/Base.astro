@@ -35,6 +35,30 @@ const { titulo, descripcion, cargador = false, home = false } = Astro.props;
 <meta name="description" content={descripcion}>
 <link rel="icon" href="/myks-logo.png">
 
+{cargador && (
+  <script is:inline>
+    /* Cargador de contenedor — se activa antes del primer pintado para que
+       no se vea la página por un instante. Compartido por AMBAS rutas
+       (home y tienda): la apertura de puertas es la transición de entrada.
+       Si el script principal fallara, el temporizador de rescate la igual
+       abre igual: nunca queda tapada. */
+    (function(){
+      if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      document.documentElement.classList.add("cargando");
+      window.__cargadorRescate = setTimeout(function(){
+        var h = document.documentElement;
+        h.classList.remove("cargando","f-destrabar","f-abriendo");
+        /* .panel no entra: nace con inert y hay que conservarlo */
+        ["header.rotulo","main","footer",".panel",".panel-gatillo"].forEach(function(s){
+          Array.prototype.forEach.call(document.querySelectorAll(s), function(el){ el.removeAttribute("inert"); });
+        });
+        var c = document.getElementById("cargador");
+        if(c && c.parentNode) c.parentNode.removeChild(c);
+      }, 8000);
+    })();
+  </script>
+)}
+
 <!-- Slot para el script previo al primer pintado que sólo necesita una ruta -->
 <slot name="head" />
 </head>
