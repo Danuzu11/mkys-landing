@@ -60,13 +60,17 @@ const GUARDADO = JSON.stringify({
   check('migra el formato legado (número suelto) a unidades enteras', v1.includes('3 unidad'), v1.replace(/\n/g, ' | '));
 
   const f1 = await page.locator('.renglon[data-id="f1"]').innerText();
-  check('mantiene el modo monto: Bs. 500', f1.includes('500'), f1.replace(/\n/g, ' | '));
+  /* UI en $ (S1): 500 Bs. guardados → US$ 0.54 a tasa 932. El valor
+     almacenado sigue en Bs.: sólo cambia lo que se muestra. */
+  check('mantiene el modo monto (500 Bs. → US$ 0.54)', f1.includes('0.54'), f1.replace(/\n/g, ' | '));
 
   const noExiste = await page.locator('.renglon[data-id="borrado"]').count();
   check('descarta los ids que ya no están en el catálogo', noExiste === 0, `encontrados=${noExiste}`);
 
   const total = await page.locator('#totalPedido').innerText();
-  check('total recalculado con el catálogo actual (1.5·890 + 3·120 + 500)', total === 'Bs. 2.195', total);
+  /* Total 2.195 Bs. (1.5·890 + 3·120 + 500) mostrado en $: 2195/932 = US$ 2.36. */
+  check('total recalculado con el catálogo actual (1.5·890 + 3·120 + 500 → US$ 2.36)',
+    total === 'US$ 2.36', total);
 
   check('sin excepciones de JavaScript', errores.length === 0, errores.join(' | ') || 'ninguna');
 

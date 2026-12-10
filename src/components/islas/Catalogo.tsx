@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
 import type { Linea, Producto } from '../../lib/tipos';
 import { CATEGORIAS } from '../../lib/catalogo';
-import { estadoStock, fmtKg, kilosDe, money, borradorDe, textoMonto, totalDe } from '../../lib/pedido';
+import { estadoStock, fmtKg, kilosDe, enUsd, borradorDe, textoMontoUI, totalDe } from '../../lib/pedido';
 import { actualizarLinea, agregar, carrito$, prepararCarrito, setLinea } from '../../stores/carrito';
 import { estadoCatalogo$, busqueda$, filtro$, productos$, setBusqueda, setFiltro } from '../../stores/catalogo';
 import { borradores$, pulsar } from '../../stores/ui';
@@ -29,13 +29,13 @@ function Etiqueta({ p, num, linea, conMonto, enCarrito, onComprar }: {
      principal —es lo que el cliente compara— y no aparece una cantidad
      que nadie eligió. Con monto, manda el total y el renglón chico dice
      la cantidad. Con "Por monto" el total ES el monto, así que abajo
-     van los kilos: nunca la misma cifra dos veces. */
-  const principal = conMonto ? money(totalDe(p, linea)) : money(p.precio);
+     van los kilos: nunca la misma cifra dos veces. Todo en $ (S1). */
+  const principal = conMonto ? enUsd(totalDe(p, linea)) : enUsd(p.precio);
   const chico = !conMonto
     ? p.unidad
     : linea.modo === 'monto'
       ? `≈ ${fmtKg(kilosDe(p, linea))} kg`
-      : textoMonto(p, linea);
+      : textoMontoUI(p, linea);
   /* El número lo calcula el padre sobre el catálogo COMPLETO (como el
      `P.indexOf` del original): así «N.º 003» no salta al filtrar. */
 
@@ -49,11 +49,11 @@ function Etiqueta({ p, num, linea, conMonto, enCarrito, onComprar }: {
       <div class="ph" aria-hidden="true">Foto del producto</div>
       <div class="tb2">
         <h3 class="et-nom">{p.nombre}</h3>
-        <div class="et-precio">{principal}<small>{chico}</small></div>
+        <div class="et-precio">{principal} <small>{chico}</small></div>
         {/* Ref `.un`: la info de unidad va DEBAJO de la cifra grande,
             nunca encima (la referencia la pone tras `.pr`). */}
         {conMonto && (
-          <div class="et-unitario">{money(p.precio)} {p.unidad}</div>
+          <div class="et-unitario">{enUsd(p.precio)} {p.unidad}</div>
         )}
         {/* Ref: la línea de stock SIEMPRE está (en agotados con el
             texto "Sin existencias hoy"); el sello sobre la foto no la

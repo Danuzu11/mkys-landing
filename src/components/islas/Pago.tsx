@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
 import { CONFIG, mediosPago } from '../../config';
 import type { DatosPedido, Item } from '../../lib/tipos';
-import { money, moneyUsd, textoEntrega, textoMonto, totalDe } from '../../lib/pedido';
+import { enUsd, money, textoEntrega, textoMontoUI, totalDe } from '../../lib/pedido';
 import { guardarPedido, idDeFactura } from '../../lib/factura';
 import { armarMensaje, esMovil, linkApp, linkWhatsApp, linkWeb } from '../../lib/whatsapp';
 import { aviso$, entrega$, limpiarAviso, mostrarAviso, setEntrega } from '../../stores/ui';
@@ -47,7 +47,11 @@ ${enlace ? `<p style="margin:20px 0 0"><a href="${enlace}" style="display:inline
    derecha, SIN la foto. Por debajo de 760px las hojas se apilan. */
 export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado }: Props) {
   const entrega = useStore(entrega$);
-  const [tasa, setTasa] = useState<number>(CONFIG.tasaUsd);
+  /* Tasa ESTÁTICA del negocio (S1, L3): se retiró el fetch en vivo de
+     open.er-api.com — con la conversión extendida a toda la UI, la tasa
+     tiene que ser la de CONFIG para que pantalla, factura y WhatsApp
+     digan lo mismo. La línea «Tasa: …» muestra CONFIG. */
+  const tasa = CONFIG.tasaUsd;
   const [captura, setCaptura] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -65,20 +69,6 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
   const usd = total / tasa;
   const esLinkMaps = /^(https?:\/\/)?(www\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i
     .test(datos.direccion.trim());
-
-  /* Tasa en vivo con respaldo de CONFIG: si la red falla, el número
-     sigue en pantalla con la tasa del negocio. */
-  useEffect(() => {
-    let vivo = true;
-    fetch('https://open.er-api.com/v6/latest/USD')
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: unknown) => {
-        const v = (j as { rates?: { VES?: unknown } } | null)?.rates?.VES;
-        if (vivo && typeof v === 'number' && v > 0) setTasa(v);
-      })
-      .catch(() => { /* se queda el respaldo de CONFIG */ });
-    return () => { vivo = false; };
-  }, []);
 
   /* Trampa de foco: el panel queda inert mientras la modal manda;
      Escape la cierra (desde cualquier paso) y el foco vuelve al botón que
@@ -390,8 +380,10 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
                 <>
                   <div class="pago-monto">
                     <span class="pago-monto-etiq">Total a pagar</span>
-                    <strong class="pago-monto-bs">{money(total)}</strong>
-                    <span class="pago-monto-usd">≈ {moneyUsd(usd)}</span>
+                    <strong class="pago-monto-main">{enUsd(total)}</strong>
+                    {/* El cliente necesita el monto a transferir: el Bs. queda
+                        como equivalente debajo (S1). */}
+                    <span class="pago-monto-equiv">≈ {money(total)}</span>
                     <span class="pago-tasa">Tasa: {fmtTasa.format(tasa)} Bs./US$</span>
                   </div>
 
@@ -410,16 +402,17 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
                     <div class="resumen-fila" key={p.id}>
                       <span>
                         {p.nombre}
-                        <small>{textoMonto(p, l)} · {money(p.precio)} {p.unidad}</small>
+                        <small>{textoMontoUI(p, l)} · {enUsd(p.precio)} {p.unidad}</small>
                       </span>
-                      <strong>{money(totalDe(p, l))}</strong>
+                      <strong>{enUsd(totalDe(p, l))}</strong>
                     </div>
                   ))}
                   <div class="resumen-total">
                     <span>Total</span>
                     <span>
-                      <strong>{money(total)}</strong>
-                      <small>≈ {moneyUsd(usd)} · tasa {fmtTasa.format(tasa)} Bs./US$</small>
+                      <strong>{enUsd(total)}</strong>
+                      {/* El equivalente sigue en Bs.: es el monto a transferir. */}
+                      <small>≈ {money(total)} · tasa {fmtTasa.format(tasa)} Bs./US$</small>
                     </span>
                   </div>
                 </div>

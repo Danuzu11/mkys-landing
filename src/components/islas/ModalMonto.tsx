@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Linea, Producto } from '../../lib/tipos';
-import { estadoMonto, money, textoMonto, totalDe } from '../../lib/pedido';
+import { estadoMonto, enUsd, fmtKg, kilosDe, textoMontoUI, totalDe } from '../../lib/pedido';
 import ControlMonto from './ControlMonto';
 
 interface Props {
@@ -59,7 +59,7 @@ export default function ModalMonto({ producto, linea, enCarrito, onCerrar, onCon
           <p class="monto-cat">{producto.cat}</p>
           <h2 id="titMonto">{producto.nombre}</h2>
           <p class="monto-unitario">
-            <strong>{money(producto.precio)}</strong>
+            <strong>{enUsd(producto.precio)}</strong>
             <span>{producto.unidad}</span>
           </p>
         </div>
@@ -77,8 +77,14 @@ export default function ModalMonto({ producto, linea, enCarrito, onCerrar, onCon
         />
         <div class="monto-total">
           <span class="monto-total-etiq">Total</span>
-          <strong>{money(totalDe(producto, actual))}</strong>
-          <small>{textoMonto(producto, actual)}</small>
+          <strong>{enUsd(totalDe(producto, actual))}</strong>
+          {/* En modo monto el total ES el monto: el `small` no repite la
+              cifra, pasa a la equivalencia en kg (S5). */}
+          <small>
+            {actual.modo === 'monto'
+              ? `≈ ${fmtKg(kilosDe(producto, actual))} kg`
+              : textoMontoUI(producto, actual)}
+          </small>
         </div>
       </div>
 

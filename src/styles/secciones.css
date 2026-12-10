@@ -290,6 +290,9 @@ h2{
 .etiqueta{
   height:100%;
   position:relative;
+  /* Contenedor de consulta: el precio mide el ancho de la tarjeta con
+     cqw para que cifra + «por kilo» quepan SIEMPRE en una línea (S6). */
+  container-type:inline-size;
   background:var(--papel-ticket);
   border:0;
   border-radius:6px;
@@ -386,20 +389,30 @@ h2{
   margin:0 0 8px;
 }
 .et-precio{
-  /* Ref `.pr`: Barlow Condensed 700 44px/1, verde --g */
+  /* Ref `.pr`: Barlow Condensed 700 44px/1, verde --g.
+     S6 exige cifra + «por kilo» en UNA línea y al mismo tamaño: el
+     font-size se acota al ancho útil de la tarjeta — 100cqw (la tarjeta,
+     sin padding) − 36px de padding de .tb2 — dividido por 6,6, el ancho
+     medido de «US$ 0.95 por kilo» por px de font-size, con margen.
+     Sin container (navegador viejo) cqw cae al viewport y queda el
+     clamp nominal. */
   font-family:var(--cond);font-weight:700;
-  font-size:clamp(2.5rem,4vw,2.75rem);
+  font-size:min(clamp(2.5rem,4vw,2.75rem), calc((100cqw - 36px) / 6.6));
   line-height:1;letter-spacing:0;
   color:var(--verde);
   font-variant-numeric:tabular-nums;
   margin-bottom:0;
 }
 .et-precio small{
-  /* Ref `.un`: la unidad en mono 12px --mu en su PROPIA línea,
-     debajo de la cifra (no en la misma línea como el `em` del modal). */
-  display:block;font-family:var(--mono);font-weight:400;
-  font-size:.75rem;letter-spacing:0;color:var(--tinta-media);
-  margin-top:4px;margin-bottom:8px;
+  /* S6 (Q&A: «Tarjeta, en la misma línea»): la unidad — «por kilo» —
+     fluye en la MISMA línea que la cifra, con el MISMO font-size y la
+     misma familia (--cond) que el precio; --tinta-media la distingue sin
+     competir con el número. Es `inline`, nunca un bloque aparte. */
+  display:inline;
+  font-family:var(--cond);font-weight:700;
+  font-size:1em;letter-spacing:0;
+  color:var(--tinta-media);
+  margin:0;
 }
 
 /* --- Control de monto: por kilo / por monto, o unidades enteras ---
@@ -407,6 +420,13 @@ h2{
    (--m), inputs en grupo mint con borde --pl y radio 12, stepper
    con borde verde. */
 .monto{margin-bottom:16px;min-width:0;}
+/* Rótulo sobre las pestañas (S4): sólo existe cuando hay pestañas.
+   Sin text-transform — los tests leen el innerText literal («¿Cómo
+   quieres ordenar?»). */
+.monto-orden{
+  font-family:var(--cuerpo);font-weight:600;font-size:.8125rem;
+  color:var(--tinta);margin:0 0 6px;
+}
 .monto-modos{
   display:flex;gap:4px;margin-bottom:8px;
   background:var(--verde-alto);border-radius:999px;padding:4px;
@@ -420,6 +440,34 @@ h2{
 }
 .monto-modos button:hover{background:rgba(31,107,58,.1);}
 .monto-modos button[aria-pressed="true"]{background:var(--verde);color:#fff;}
+/* Acceso directo a los precios (S2): píldoras con el MISMO lenguaje de
+   los filtros — fondo --verde-alto, activo en --verde. Dos renglones:
+   la cantidad y su precio en $. Sin text-transform (los tests leen el
+   innerText literal). */
+.acceso{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.acceso button{
+  min-height:48px;padding:5px 9px;
+  border:0;border-radius:999px;
+  background:var(--verde-alto);color:var(--verde-hondo);
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+  line-height:1.2;cursor:pointer;
+  transition:background .2s ease,color .2s ease;
+}
+.acceso button:hover{background:var(--verde-bajo);}
+.acceso button[aria-pressed="true"]{background:var(--verde);color:#fff;}
+.acceso-cant{
+  font-family:var(--cuerpo);font-weight:600;font-size:.9375rem;
+}
+.acceso-precio{
+  /* El precio del chip es un dato impreso → mono (Receipt Rule). */
+  font-family:var(--mono);font-weight:500;font-size:.6875rem;
+  font-variant-numeric:tabular-nums;
+}
+/* En «Por monto» el precio ES la etiqueta del chip: sube al tamaño
+   principal para que «US$ 1.00» se lea de un vistazo. */
+.acceso-precio.acceso-precio--solo{
+  font-family:var(--cuerpo);font-weight:600;font-size:.875rem;
+}
 .monto-fila{display:flex;gap:8px;align-items:stretch;min-width:0;}
 .monto-fila .ctrl{flex:none;}
 .monto-campo{

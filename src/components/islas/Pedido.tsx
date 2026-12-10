@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore } from '@nanostores/preact';
 import type { DatosPedido, Linea, Producto } from '../../lib/tipos';
-import { estadoMonto, money, textoMonto, totalDe } from '../../lib/pedido';
+import { estadoMonto, enUsd, money, textoMontoUI, totalDe } from '../../lib/pedido';
 import { items$, lineas$, limpiarCarrito, prepararCarrito, quitar, total$ } from '../../stores/carrito';
 import { olvidarFactura } from '../../lib/factura';
 import {
@@ -28,9 +28,9 @@ function Renglon({ p, linea }: { p: Producto; linea: Linea }) {
       <div class="renglon-top">
         <span class="renglon-nom">
           {p.nombre}{' '}
-          <small>{textoMonto(p, linea)} · {money(p.precio)} {p.unidad}</small>
+          <small>{textoMontoUI(p, linea)} · {enUsd(p.precio)} {p.unidad}</small>
         </span>
-        <span class="renglon-total">{money(totalDe(p, linea))}</span>
+        <span class="renglon-total">{enUsd(totalDe(p, linea))}</span>
       </div>
       <div class="renglon-ctrl">
         <button type="button" class="quitar" data-quitar={p.id} onClick={() => quitar(p.id)}>
@@ -280,7 +280,14 @@ export default function Pedido() {
         <div class="panel-pie">
           <div class="panel-total">
             <span class="total-etiq">Total</span>
-            <span class="total-val" id="totalPedido">{money(total)}</span>
+            {/* El total va en $ (S1); el Bs. queda de subtítulo DEBAJO, como
+                elemento HERMANO de #totalPedido — nunca dentro del span:
+                los tests leen #totalPedido.innerText y lo comparan con
+                el total del checkout. */}
+            <span class="total-doble">
+              <span class="total-val" id="totalPedido">{enUsd(total)}</span>
+              <span class="total-bs">{money(total)}</span>
+            </span>
           </div>
           <button type="button" class="btn btn-primario btn-enviar" id="btnPagar" onClick={alPagar}>
             <svg aria-hidden="true"><use href="#i-check" /></svg>

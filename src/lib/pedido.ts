@@ -13,6 +13,11 @@ const usdFmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximu
 /** Equivalente en dólares del monto en Bs. */
 export const moneyUsd = (n: number) => `US$ ${usdFmt.format(n)}`;
 
+/** Equivalente en dólares de un monto en Bs., con la tasa ESTÁTICA del
+    negocio (`CONFIG.tasaUsd`): toda la UI de compra muestra $ con este
+    helper, para que pantalla, factura y WhatsApp digan lo mismo (S1). */
+export const enUsd = (bs: number) => moneyUsd(bs / CONFIG.tasaUsd);
+
 /** Se compra por kilo, por monto o por unidades enteras. */
 export const esFlexible = (p: Producto) => /kilo/i.test(p.unidad);
 
@@ -41,6 +46,15 @@ export function textoMonto(p: Producto, l: Linea): string {
   if (l.modo === 'monto') return money(l.valor);
   if (l.modo === 'peso') return `${fmtKg(l.valor)} kg`;
   return `${l.valor} ${l.valor === 1 ? 'unidad' : 'unidades'}`;
+}
+
+/** Lo mismo que `textoMonto` pero para la PANTALLA: en modo monto la
+    cantidad va en $ (`enUsd(l.valor)`), kg y unidades no llevan moneda.
+    `textoMonto` sigue intacto para API, WhatsApp y factura (contrato
+    transaccional en Bs. — S1). */
+export function textoMontoUI(p: Producto, l: Linea): string {
+  if (l.modo === 'monto') return enUsd(l.valor);
+  return textoMonto(p, l);
 }
 
 /** Cambia de modo conservando el valor equivalente. */

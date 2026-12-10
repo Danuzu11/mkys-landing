@@ -74,6 +74,17 @@
   gap:14px;margin-bottom:14px;
 }
 .panel-total .total-val{letter-spacing:-.03em;}
+/* Total en $ con el Bs. de subtítulo debajo (S1): el Bs. es hermano de
+   #totalPedido, nunca hijo — los tests leen #totalPedido.innerText. */
+.total-doble{
+  display:flex;flex-direction:column;align-items:flex-end;
+  gap:2px;min-width:0;
+}
+.total-bs{
+  font-family:var(--mono);font-weight:500;font-size:.8125rem;
+  color:var(--tinta-media);font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 
 /* Gatillo siempre visible — esquina inferior derecha */
 .panel-gatillo{
@@ -431,13 +442,14 @@ footer{
   letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-media);
   margin-bottom:6px;
 }
-.pago-monto-bs{
-  /* Ref `.rs b`: Barlow Condensed 700 48px/1.1, verde */
+.pago-monto-main{
+  /* Ref `.rs b`: Barlow Condensed 700 48px/1.1, verde — el total en $ */
   font-family:var(--cond);font-weight:700;
   font-size:clamp(2.5rem,7vw,3rem);line-height:1.1;letter-spacing:0;
   color:var(--verde);font-variant-numeric:tabular-nums;
 }
-.pago-monto-usd{
+/* El equivalente en Bs.: es el monto que el cliente transfiere (S1). */
+.pago-monto-equiv{
   font-family:var(--mono);font-weight:500;font-size:.875rem;
   color:var(--tinta-media);margin-top:8px;font-variant-numeric:tabular-nums;
 }

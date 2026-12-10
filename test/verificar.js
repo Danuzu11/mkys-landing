@@ -82,6 +82,12 @@ const server = http.createServer((req, res) => {
 
   const errores = [];
   page.on('pageerror', e => errores.push(e.message));
+  /* S1/L3: la tasa es la de CONFIG — la UI no debe pedirle nada al feed
+     en vivo de open.er-api.com (el fetch de Pago se retiró). */
+  const peticionesTasa = [];
+  page.on('request', r => {
+    if (r.url().includes('open.er-api.com')) peticionesTasa.push(r.url());
+  });
   await page.addInitScript(() => {
     window.__whats = [];
     window.__compartidos = [];
@@ -169,6 +175,9 @@ const server = http.createServer((req, res) => {
   const num = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 0 });
   const money = n => `Bs. ${num.format(n)}`;
   const usdFmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /* Espejo de `moneyUsd`/`enUsd`: la superficie de pantalla va en $ con
+     la tasa estática TASA (S1). */
+  const moneyUsd = n => `US$ ${usdFmt.format(n)}`;
   const fmtKg = v => { const s = (Math.round(v * 100) / 100).toFixed(2); return s.replace(/\.?0+$/, '') || '0'; };
   const totalDe = (p, l) => (l.modo === 'monto' ? l.valor : p.precio * l.valor);
   const kilosDe = (p, l) => (l.modo === 'monto' ? (p.precio > 0 ? l.valor / p.precio : 0) : l.valor);
@@ -196,6 +205,19 @@ const server = http.createServer((req, res) => {
     partes.push('', 'Tu factura (con el estado de tu pedido):', factura,
       '', 'Pedido enviado desde la página.');
     return partes.join('\n');
+  };
+
+  /* Total en Bs. del carrito tal como está guardado: la pantalla muestra
+     $, pero el mensaje de WhatsApp y la factura siguen en Bs. (S1), así
+     que se compara contra el mismo número de origen. */
+  const totalBsDelCarrito = async () => {
+    const crudo = await page.evaluate(() => localStorage.getItem('myks-carrito'));
+    const carrito = crudo ? JSON.parse(crudo) : {};
+    const porId = new Map(CATALOGO.productos.map(p => [p.id, p]));
+    return Object.entries(carrito).reduce((s, [id, l]) => {
+      const p = porId.get(id);
+      return p ? s + totalDe(p, l) : s;
+    }, 0);
   };
 
   await page.route('**/api/**', async r => {
@@ -394,7 +416,7 @@ const server = http.createServer((req, res) => {
     JSON.stringify(mmodal));
   check('el control de monto vive dentro de la modal',
     !!mmodal && mmodal.campos === 1, JSON.stringify(mmodal));
-  check('la modal trae el toggle kg/Bs. para producto por kilo',
+  check('la modal trae el toggle kg/$ para producto por kilo',
     !!mmodal && mmodal.modos === 2, JSON.stringify(mmodal));
   check('al abrir, el foco entra en la cantidad',
     !!mmodal && mmodal.enfocado, JSON.stringify(mmodal));
@@ -406,6 +428,9 @@ const server = http.createServer((req, res) => {
   await abrirMonto('v1');
   check('producto por unidad NO tiene toggle en la modal',
     await page.locator('.monto-modal[data-id="v1"] .monto-modos').count() === 0);
+  check('producto por unidad tampoco tiene rótulo ni acceso directo (S2/S4)',
+    (await page.locator('.monto-modal[data-id="v1"] .monto-orden').count()) === 0
+    && (await page.locator('.monto-modal[data-id="v1"] .acceso').count()) === 0);
   await page.keyboard.press('Escape');
   await cerrarMonto('v1');
   await abrirMonto('c1');
@@ -438,6 +463,18 @@ const server = http.createServer((req, res) => {
       tarjetaChico: chico?.innerText || '',
       tarjetaUnitario: uni ? uni.innerText : null,
       pxPrecio: px(precio), pxChico: px(chico),
+      /* S6: la unidad fluye en la MISMA línea que la cifra, con el
+         mismo font-size y la misma familia que el precio. */
+      famPrecio: precio ? getComputedStyle(precio).fontFamily : '',
+      famChico: chico ? getComputedStyle(chico).fontFamily : '',
+      dispChico: chico ? getComputedStyle(chico).display : '',
+      chicoDesfase: precio && chico
+        ? Math.round(chico.getBoundingClientRect().top - precio.getBoundingClientRect().top)
+        : -1,
+      /* Una sola línea visual: con 2 líneas la altura del bloque es 2× el
+         font-size. El rect del <small> NO lo delata (abarca ambas
+         líneas y su top sigue siendo el de la 1ª), por eso este dato. */
+      precioAlto: precio ? Math.round(precio.getBoundingClientRect().height) : -1,
       alto: tarjeta ? Math.round(tarjeta.getBoundingClientRect().height) : 0,
       hueco: stock && btn ? Math.round(btn.top - stock.bottom) : -1,
       contenido: Math.round(suma),
@@ -452,16 +489,24 @@ const server = http.createServer((req, res) => {
       } : null,
     };
   });
-  check('sin monto elegido, el precio por kilo es el número principal',
-    txt.includes('890') && info.tarjetaChico.includes('por kilo'),
+  check('sin monto elegido, el precio por kilo es el número principal (en $)',
+    txt.includes('0.95') && info.tarjetaChico.includes('por kilo'),
     txt.replace(/\n/g, ' | '));
   check('la tarjeta no inventa una cantidad que nadie eligió',
     !info.tarjetaPrecio.includes('1 kg') && info.tarjetaUnitario === null,
     JSON.stringify(info));
   check('el precio principal de la tarjeta se ve grande (≥ 32px)',
     info.pxPrecio >= 32, String(info.pxPrecio));
+  check('«por kilo» va en la misma línea y al mismo tamaño que el precio (S6)',
+    info.dispChico !== 'block' && info.pxChico === info.pxPrecio
+    && info.famChico === info.famPrecio
+    && Math.abs(info.chicoDesfase) < info.pxPrecio * 0.6
+    && info.precioAlto <= info.pxPrecio * 1.4,
+    JSON.stringify({ disp: info.dispChico, px: [info.pxPrecio, info.pxChico],
+                     fam: [info.famPrecio, info.famChico], desfase: info.chicoDesfase,
+                     altoLinea: info.precioAlto }));
   check('en la modal el precio por kilo se ve grande (≥ 24px)',
-    info.modalUnitario >= 24 && /890/.test(info.modalUnitarioTxt), JSON.stringify(info));
+    info.modalUnitario >= 24 && /US\$ 0\.95/.test(info.modalUnitarioTxt), JSON.stringify(info));
   check('en la modal el total sigue siendo el número más grande',
     info.modalTotal >= 36 && info.modalTotal >= info.modalUnitario, JSON.stringify(info));
   check('la tarjeta queda compacta (hueco muerto ≤ 40px y ≤ 500px con foto)',
@@ -476,17 +521,111 @@ const server = http.createServer((req, res) => {
   /* ---------- 4. Total vivo dentro de la modal ---------- */
   await page.fill('.monto-modal[data-id="c1"] .monto-campo', '0.8');
   let totalModal = await page.locator('.monto-modal[data-id="c1"] .monto-total').innerText();
-  check('0.8 kg -> Bs. 712 en el total de la modal',
-    totalModal.includes('712'), totalModal.replace(/\n/g, ' | '));
+  check('0.8 kg -> US$ 0.76 en el total de la modal (712 Bs. a tasa 932)',
+    totalModal.includes('0.76'), totalModal.replace(/\n/g, ' | '));
 
-  /* ---------- 5. Modo "Por monto" ---------- */
+  /* ---------- 5. Modo "Por monto" (todo en $) ---------- */
   await page.click('.monto-modal[data-id="c1"] [data-modo="monto"]');
-  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '200');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '5');
   let ayuda = await page.locator('.monto-modal[data-id="c1"] .monto-ayuda').innerText();
-  check('Bs. 200 muestra la equivalencia en kg', /kg/.test(ayuda), ayuda);
+  check('US$ 5 (4660 Bs.) muestra la equivalencia en kg', /kg/.test(ayuda), ayuda);
   totalModal = await page.locator('.monto-modal[data-id="c1"] .monto-total').innerText();
-  check('con monto fijo el total es el monto', totalModal.includes('200'),
+  check('con monto fijo el total es el monto, en $', totalModal.includes('5.00'),
     totalModal.replace(/\n/g, ' | '));
+
+  /* ---------- 5b. Acceso directo, rótulo y pestañas (S2-S4) ----------
+     La modal sigue abierta en «Por monto», con el monto de US$ 5. */
+  const ordenTxt = (await page.locator('.monto-modal[data-id="c1"] .monto-orden').innerText()).trim();
+  const ordenEncima = await page.evaluate(() => {
+    const r = document.querySelector('.monto-modal[data-id="c1"] .monto-orden');
+    const m = document.querySelector('.monto-modal[data-id="c1"] .monto-modos');
+    return !!r && !!m && !!(r.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  check('las pestañas llevan el rótulo ¿Cómo quieres ordenar? encima (S4)',
+    ordenTxt === '¿Cómo quieres ordenar?' && ordenEncima,
+    JSON.stringify({ ordenTxt, ordenEncima }));
+
+  const pestanas = await page.$$eval('.monto-modal[data-id="c1"] .monto-modos button',
+    bs => bs.map(b => ({ txt: b.textContent.trim(), modo: b.getAttribute('data-modo'),
+      on: b.getAttribute('aria-pressed') })));
+  check('son exactamente dos pestañas: «Por peso» y «Por monto» con sus data-modo (S3)',
+    pestanas.length === 2
+    && pestanas[0].modo === 'peso' && pestanas[0].txt === 'Por peso'
+    && pestanas[1].modo === 'monto' && pestanas[1].txt === 'Por monto'
+    && pestanas[1].on === 'true' && pestanas[0].on === 'false',
+    JSON.stringify(pestanas));
+
+  const cuerpoModal = await page.locator('.monto-modal[data-id="c1"]').innerText();
+  check('la modal no trae «Para cuántos» ni la sección «¿Cómo lo quieres?» (S2/S3)',
+    !/Para cuánt|cuántos|Cómo lo quieres|Fileteada|Picada|Nota para el carnicero/.test(cuerpoModal)
+    && !pestanas.some(p => /cuánt/i.test(p.txt)),
+    cuerpoModal.slice(0, 200).replace(/\n/g, ' | '));
+
+  const chipsMonto = await page.$$eval('.monto-modal[data-id="c1"] .acceso button',
+    bs => bs.map(b => ({ txt: b.textContent.trim(), chip: b.getAttribute('data-chip'),
+      on: b.getAttribute('aria-pressed') })));
+  check('en «Por monto» el acceso directo trae US$ 1 / 2 / 5 / 10 en Bs. internos (S2)',
+    chipsMonto.length === 4
+    && JSON.stringify(chipsMonto.map(c => c.txt))
+      === JSON.stringify(['US$ 1.00', 'US$ 2.00', 'US$ 5.00', 'US$ 10.00'])
+    && JSON.stringify(chipsMonto.map(c => Number(c.chip)))
+      === JSON.stringify([932, 1864, 4660, 9320]),
+    JSON.stringify(chipsMonto));
+  check('el chip activo en «Por monto» es el que coincide con el valor (tolerancia 1 Bs.)',
+    chipsMonto.filter(c => c.on === 'true').length === 1
+    && chipsMonto.find(c => c.on === 'true').chip === '4660',
+    JSON.stringify(chipsMonto));
+
+  await page.click('.monto-modal[data-id="c1"] .acceso button[data-chip="9320"]');
+  check('el chip US$ 10 fija 9320 Bs. y el input lo muestra en $ (10)',
+    (await page.inputValue('.monto-modal[data-id="c1"] .monto-campo')) === '10',
+    await page.inputValue('.monto-modal[data-id="c1"] .monto-campo'));
+  const pasoUsd = await page.getAttribute('.monto-modal[data-id="c1"] .monto-campo', 'step');
+  const modoInput = await page.getAttribute('.monto-modal[data-id="c1"] .monto-campo', 'inputmode');
+  const unidadMonto = (await page.locator('.monto-modal[data-id="c1"] .monto-unidad').innerText()).trim();
+  check('en «Por monto» el input va en $: paso en $, inputMode decimal y etiqueta US$ (S1)',
+    Math.abs(Number(pasoUsd) - 90 / 932) < 1e-12 && modoInput === 'decimal'
+    && unidadMonto === 'US$',
+    JSON.stringify({ pasoUsd, esperado: String(90 / 932), modoInput, unidadMonto }));
+
+  /* El stepper ± sigue moviendo los Bs. (paso 90 de `pasoDe`): 9320 + 90
+     = 9410 Bs. = 10.09… → «10.1» en $, y el − devuelve a 10. */
+  await page.click('.monto-modal[data-id="c1"] [data-paso="1"]');
+  const trasMas = await page.inputValue('.monto-modal[data-id="c1"] .monto-campo');
+  await page.click('.monto-modal[data-id="c1"] [data-paso="-1"]');
+  const trasMenos = await page.inputValue('.monto-modal[data-id="c1"] .monto-campo');
+  check('el stepper ± sigue en Bs. y sólo se convierte al pintar (10 → 10.1 → 10)',
+    trasMas === '10.1' && trasMenos === '10', JSON.stringify({ trasMas, trasMenos }));
+
+  await page.click('.monto-modal[data-id="c1"] [data-modo="peso"]');
+  const chipsPeso = await page.$$eval('.monto-modal[data-id="c1"] .acceso button',
+    bs => bs.map(b => ({
+      cant: b.querySelector('.acceso-cant')?.textContent ?? '',
+      precio: b.querySelector('.acceso-precio')?.textContent ?? '',
+      chip: b.getAttribute('data-chip'),
+      on: b.getAttribute('aria-pressed'),
+    })));
+  check('en «Por peso» el acceso directo trae 250 g…2 kg con su precio en $ (S2)',
+    JSON.stringify(chipsPeso.map(c => c.cant))
+      === JSON.stringify(['250 g', '500 g', '1 kg', '2 kg'])
+    && JSON.stringify(chipsPeso.map(c => c.chip))
+      === JSON.stringify(['0.25', '0.5', '1', '2'])
+    && JSON.stringify(chipsPeso.map(c => c.precio))
+      === JSON.stringify(['US$ 0.24', 'US$ 0.48', 'US$ 0.95', 'US$ 1.91']),
+    JSON.stringify(chipsPeso));
+  await page.click('.monto-modal[data-id="c1"] .acceso button[data-chip="0.5"]');
+  check('el chip 500 g fija 0.5 kg en el input',
+    (await page.inputValue('.monto-modal[data-id="c1"] .monto-campo')) === '0.5',
+    await page.inputValue('.monto-modal[data-id="c1"] .monto-campo'));
+  const chipsPesoOn = await page.$$eval('.monto-modal[data-id="c1"] .acceso button',
+    bs => bs.filter(b => b.getAttribute('aria-pressed') === 'true')
+      .map(b => b.getAttribute('data-chip')));
+  check('el chip activo en «Por peso» es el que coincide con el valor (tolerancia 0,01 kg)',
+    JSON.stringify(chipsPesoOn) === JSON.stringify(['0.5']), JSON.stringify(chipsPesoOn));
+  const pasoPeso = await page.getAttribute('.monto-modal[data-id="c1"] .monto-campo', 'step');
+  const unidadPeso = (await page.locator('.monto-modal[data-id="c1"] .monto-unidad').innerText()).trim();
+  check('en «Por peso» el input sigue en kg con paso 0.1 (comportamiento previo)',
+    pasoPeso === '0.1' && unidadPeso === 'kg', JSON.stringify({ pasoPeso, unidadPeso }));
 
   /* ---------- 6. Stock respetado y cierre sin confirmar ---------- */
   await page.click('.monto-modal[data-id="c1"] [data-modo="peso"]');
@@ -502,18 +641,19 @@ const server = http.createServer((req, res) => {
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '0',
     await page.locator('.panel-gatillo .cuenta').innerText());
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('cerrar sin confirmar no cambia la tarjeta (sigue en Bs. 890)',
-    txt.includes('890'), txt.replace(/\n/g, ' | '));
+  check('cerrar sin confirmar no cambia la tarjeta (sigue en US$ 0.95)',
+    txt.includes('0.95'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 7. Agregar varios productos (panel cerrado) ----------
-     1.5 kg = Bs. 1.335: la cantidad se elige en la modal y se confirma. */
+     1.5 kg = 1335 Bs. → US$ 1.43 a tasa 932: la cantidad se elige en la
+     modal y se confirma. */
   await abrirMonto('c1');
   await page.fill('.monto-modal[data-id="c1"] .monto-campo', '1.5');
   await page.click('.monto-modal[data-id="c1"] .monto-ok');
   await cerrarMonto('c1');
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('confirmar en la modal deja 1.5 kg (Bs. 1.335) en la tarjeta',
-    txt.includes('1.335'), txt.replace(/\n/g, ' | '));
+  check('confirmar en la modal deja 1.5 kg (US$ 1.43) en la tarjeta',
+    txt.includes('1.43'), txt.replace(/\n/g, ' | '));
   const enPedido = await page.evaluate(() => {
     const el = document.querySelector('.etiqueta[data-id="c1"]');
     return {
@@ -522,7 +662,7 @@ const server = http.createServer((req, res) => {
     };
   });
   check('la tarjeta en el pedido muestra total, cantidad y precio por kilo',
-    enPedido.unitario.includes('890') && enPedido.unitario.includes('por kilo')
+    enPedido.unitario.includes('US$ 0.95') && enPedido.unitario.includes('por kilo')
     && enPedido.precio.includes('1.5 kg'), JSON.stringify(enPedido));
   for (const id of ['v1', 'v2', 'b1', 'l1', 'f1']) {
     await comprarPorModal(id);
@@ -551,14 +691,15 @@ const server = http.createServer((req, res) => {
   await cerrarMonto('c1');
 
   /* Editar la cantidad con el producto ya agregado cambia la tarjeta al
-     instante y NO crea un segundo renglón. v1: 3 × Bs. 120 = Bs. 360. */
+     instante y NO crea un segundo renglón. v1: 3 × 120 Bs. = 360 Bs.
+     → US$ 0.39. */
   await abrirMonto('v1');
   await page.fill('.monto-modal[data-id="v1"] .monto-campo', '3');
   await page.click('.monto-modal[data-id="v1"] .monto-ok');
   await cerrarMonto('v1');
   txt = await page.locator('.etiqueta[data-id="v1"] .et-precio').innerText();
-  check('editar en la modal recalcula el precio al instante (Bs. 360)',
-    txt.includes('360'), txt.replace(/\n/g, ' | '));
+  check('editar en la modal recalcula el precio al instante (US$ 0.39)',
+    txt.includes('0.39'), txt.replace(/\n/g, ' | '));
   check('editar la cantidad no duplica renglones (sigue en 6)',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
@@ -567,12 +708,12 @@ const server = http.createServer((req, res) => {
      en el renglón chico en vez de repetir la misma cifra dos veces. */
   await abrirMonto('c1');
   await page.click('.monto-modal[data-id="c1"] [data-modo="monto"]');
-  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '200');
+  await page.fill('.monto-modal[data-id="c1"] .monto-campo', '5');
   await page.click('.monto-modal[data-id="c1"] .monto-ok');
   await cerrarMonto('c1');
   const montoTxt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
   check('con Por monto la tarjeta muestra los kilos, no el total dos veces',
-    (montoTxt.split('Bs. 200').length - 1) === 1 && /kg/.test(montoTxt),
+    (montoTxt.split('US$ 5.00').length - 1) === 1 && /kg/.test(montoTxt),
     montoTxt.replace(/\n/g, ' | '));
 
   /* Se devuelve a 1.5 kg: el resto de la suite lee esa cantidad. */
@@ -582,8 +723,8 @@ const server = http.createServer((req, res) => {
   await page.click('.monto-modal[data-id="c1"] .monto-ok');
   await cerrarMonto('c1');
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('volver a 1.5 kg restaura el total de la tarjeta (Bs. 1.335)',
-    txt.includes('1.335'), txt.replace(/\n/g, ' | '));
+  check('volver a 1.5 kg restaura el total de la tarjeta (US$ 1.43)',
+    txt.includes('1.43'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 8. Abrir el panel ---------- */
   await page.click('.panel-gatillo');
@@ -598,8 +739,8 @@ const server = http.createServer((req, res) => {
 
   /* ---------- 9. Renglón del carrito ---------- */
   txt = await page.locator('.renglon[data-id="c1"]').innerText();
-  check('el renglón muestra 1.5 kg y Bs. 1.335',
-    txt.includes('1.5 kg') && txt.includes('1.335'), txt.replace(/\n/g, ' | '));
+  check('el renglón muestra 1.5 kg y el total en $ (US$ 1.43)',
+    txt.includes('1.5 kg') && txt.includes('1.43'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 10. El renglón es de sólo lectura ----------
      La cantidad se fija en la modal de monto de la tarjeta: el talonario
@@ -632,6 +773,30 @@ const server = http.createServer((req, res) => {
     m.oy === 'auto' && m.sh > m.ch, JSON.stringify(m));
 
   const totalEsperado = await page.locator('#totalPedido').innerText();
+  /* El Bs. del mismo pedido: el mensaje de WhatsApp y la factura siguen
+     en Bs. (S1), mientras que el talonario muestra $ con el Bs. de
+     subtítulo — HERMANO de #totalPedido, nunca dentro del span. */
+  const totalBsEsperado = await totalBsDelCarrito();
+  const panelBs = await page.evaluate(() => {
+    const t = document.getElementById('totalPedido');
+    const bs = t ? t.nextElementSibling : null;
+    return {
+      usd: t ? t.innerText : '',
+      bs: bs ? bs.textContent : '',
+      clase: bs ? bs.className : '',
+      dentro: t ? t.textContent.includes('Bs.') : true,
+      hermano: !!(t && bs && bs.parentElement === t.parentElement && !t.contains(bs)),
+    };
+  });
+  check('el total del talonario va en $ y el Bs. queda como subtítulo hermano (S1)',
+    /^US\$/.test(panelBs.usd) && /^Bs\./.test(panelBs.bs)
+    && !panelBs.dentro && panelBs.hermano && panelBs.clase === 'total-bs',
+    JSON.stringify(panelBs));
+  check('el total en $ del panel es el Bs. del mismo pedido convertido a tasa 932',
+    totalEsperado === moneyUsd(totalBsEsperado / TASA)
+    && panelBs.bs === money(totalBsEsperado),
+    JSON.stringify({ usd: totalEsperado, bs: panelBs.bs,
+      esperado: [moneyUsd(totalBsEsperado / TASA), money(totalBsEsperado)] }));
   await page.screenshot({ path: path.join(REVIEW, 'panel-desktop.png') });
 
   /* ---------- 12. Modal fase 1: datos para la entrega (S4, S5) ---------- */
@@ -820,11 +985,19 @@ const server = http.createServer((req, res) => {
     await page.locator('.pago-paso').innerText());
 
   const pagoTxt = await page.locator('.pago-modal').innerText();
-  check('la fase 2 muestra el total en Bs. igual al panel',
+  check('la fase 2 muestra el total en $ igual al panel',
     pagoTxt.includes(totalEsperado) && /total a pagar/i.test(pagoTxt),
     pagoTxt.slice(0, 120).replace(/\n/g, ' | '));
   check('la fase 2 muestra el equivalente en dólares',
     /US\$\s*[\d.,]+/.test(pagoTxt), (pagoTxt.match(/US\$\s*[\d.,]+/) || [''])[0]);
+  check('la fase 2 conserva el monto a transferir en Bs. debajo (S1)',
+    pagoTxt.includes(`≈ ${money(totalBsEsperado)}`),
+    pagoTxt.slice(0, 160).replace(/\n/g, ' | '));
+  check('la línea de tasa es la de CONFIG: 932 Bs./US$ (S1/L3)',
+    (await page.locator('.pago-tasa').innerText()).trim() === 'Tasa: 932 Bs./US$',
+    await page.locator('.pago-tasa').innerText());
+  check('la UI nunca pidió la tasa a open.er-api.com (fetch en vivo retirado)',
+    peticionesTasa.length === 0, JSON.stringify(peticionesTasa));
 
   /* S1: los medios de pago dejan de ser un párrafo apretado: son una
      lista ordenada, un dato por renglón, con los valores de CONFIG. */
@@ -1046,9 +1219,9 @@ const server = http.createServer((req, res) => {
   check('el mensaje de pago lleva el peso en kg',
     cuerpo.includes('1.5 kg'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
   const lineaTotalPago = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
-  check('el total del mensaje de pago coincide con el panel',
-    soloNumero(lineaTotalPago) === soloNumero(totalEsperado),
-    `${lineaTotalPago.trim()}  vs  ${totalEsperado}`);
+  check('el total del mensaje de pago sigue en Bs. y coincide con el carrito (S1)',
+    soloNumero(lineaTotalPago) === soloNumero(money(totalBsEsperado)),
+    `${lineaTotalPago.trim()}  vs  ${money(totalBsEsperado)}`);
   check('el mensaje de pago incluye nombre, dirección y la tasa',
     cuerpo.includes('María Pérez') && cuerpo.includes('Calle 5, casa 12')
     && cuerpo.includes('Bs./US$') && cuerpo.includes('Medios de pago'));
@@ -1142,6 +1315,26 @@ const server = http.createServer((req, res) => {
   check('teléfono sin desborde horizontal', m.s <= m.c + 1, `${m.s} vs ${m.c}`);
   await page.screenshot({ path: path.join(REVIEW, 'mobile.png'), fullPage: true });
 
+  /* S6: la tarjeta también se verifica en teléfono — no desborda y sigue
+     compacta (alto ≤ 500px, hueco ≤ 40px), con 6 productos en el pedido. */
+  const tarj390 = await page.evaluate(() => {
+    const el = document.querySelector('.etiqueta[data-id="c1"]');
+    if (!el) return null;
+    const tb = el.querySelector('.tb2');
+    const stock = el.querySelector('.stock')?.getBoundingClientRect();
+    const btn = el.querySelector('.agregar')?.getBoundingClientRect();
+    return {
+      /* El desborde se mide en el CONTENIDO del ticket: el riel
+         (::before) sobresale 13px a propósito para cerrar el gap. */
+      desborde: tb ? tb.scrollWidth - tb.clientWidth : -1,
+      alto: Math.round(el.getBoundingClientRect().height),
+      hueco: stock && btn ? Math.round(btn.top - stock.bottom) : -1,
+    };
+  });
+  check('en teléfono la tarjeta no desborda y sigue compacta (≤500px, hueco ≤40px)',
+    !!tarj390 && tarj390.desborde <= 1 && tarj390.alto > 0 && tarj390.alto <= 500
+    && tarj390.hueco <= 40, JSON.stringify(tarj390));
+
   /* ---------- 16a. La modal de cantidad en teléfono ----------
      Con el producto ya agregado el botón dice Editar cantidad: la modal
      tiene que entrar completa en la pantalla con el total y la acción. */
@@ -1162,7 +1355,7 @@ const server = http.createServer((req, res) => {
     !!telMonto && telMonto.i >= 0 && telMonto.d <= 390 && telMonto.desborde <= 1,
     JSON.stringify(telMonto));
   check('en teléfono el total y el botón quedan a la vista',
-    !!telMonto && telMonto.okAbajo > 0 && telMonto.okAbajo <= 844 && /1\.5|360|750|890/.test(telMonto.total),
+    !!telMonto && telMonto.okAbajo > 0 && telMonto.okAbajo <= 844 && /US\$/.test(telMonto.total),
     JSON.stringify(telMonto));
   await page.screenshot({ path: path.join(REVIEW, 'monto-mobile.png') });
   await page.keyboard.press('Escape');          // cerrar la modal de cantidad
