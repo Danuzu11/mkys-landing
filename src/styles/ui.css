@@ -103,12 +103,23 @@
 }
 
 .talonario{
-  /* Ref `.rcp`: recibo con borde 1px dashed --pl, radio 8, sin fondo
-     ni sombra (el panel ya es papel). */
-  background:transparent;
+  /* Recibo en BLANCO sobre el panel papel: el fondo de la app es crema
+     y así el recibo resalta (ref `.rcp` era transparente; el usuario
+     pide blanco explícitamente). Borde 1px dashed --linea, radio 8. */
+  background:var(--blanco);
   border:1px dashed var(--linea);
   border-radius:8px;
   padding:6px 16px 14px;
+}
+/* Código de barras al pie del recibo: el MISMO impreso que los tickets
+   (`.bc` de secciones.css) para que el talonario se lea como un ticket. */
+.talonario::after{
+  content:"";
+  display:block;
+  height:20px;
+  margin-top:14px;
+  opacity:.5;
+  background:repeating-linear-gradient(90deg,var(--tinta) 0 2px,transparent 2px 4px,var(--tinta) 4px 5px,transparent 5px 9px,var(--tinta) 9px 12px,transparent 12px 14px);
 }
 .talon-tit{
   /* Ref `.rh`: mono, borde inferior 2px sólido tinta, padding 10px */
