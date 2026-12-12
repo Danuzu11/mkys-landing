@@ -128,12 +128,30 @@ export function normalizarCarrito(carrito: Carrito, productos: Producto[]): Carr
   return salida;
 }
 
-/** Texto de una línea del mensaje de WhatsApp. */
+/** Ancho de la columna de etiquetas del mensaje de WhatsApp (S12): las
+    cifras arrancan siempre en la misma columna, sea cual sea el renglón. */
+export const ANCHO_ETIQUETA = 32;
+
+/* Espacio duro (U+00A0) en el relleno de la columna: WhatsApp colapsa los
+   espacios seguidos y la cifra se pegaría a la etiqueta. */
+const RELLENO = '\u00a0';
+
+/** Texto de una línea del mensaje de WhatsApp: etiqueta a la izquierda y
+    cifra en la columna fija (`money()` intacto — contrato transaccional). */
 export function lineaTexto(p: Producto, l: Linea): string {
   const t = money(totalDe(p, l));
-  if (l.modo === 'monto') return `• ${money(l.valor)} en ${p.nombre} (${fmtKg(kilosDe(p, l))} kg) — ${t}`;
-  if (l.modo === 'peso') return `• ${fmtKg(l.valor)} kg de ${p.nombre} — ${t}`;
-  return `• ${l.valor} × ${p.nombre} — ${t}`;
+  /* Tres modos, UNA sola columna: cualquier etiqueta actual cabe en
+     `ANCHO_ETIQUETA` (la más larga del catálogo mide 27) y la cifra cae
+     siempre en la columna 34. En modo monto la cifra ES el monto
+     (`totalDe` = valor), así que el dinero se escribe UNA sola vez y el
+     equivalente en kg va en la etiqueta: antes el renglón decía
+     «Bs. 500 en X (0.05 kg) — Bs. 500» — cifra repetida y fuera de la
+     columna. */
+  const etiqueta = l.modo === 'unidad'
+    ? `${l.valor} × ${p.nombre}`
+    : `${fmtKg(kilosDe(p, l))} kg de ${p.nombre}`;
+  const falta = Math.max(1, ANCHO_ETIQUETA - etiqueta.length);
+  return `• ${etiqueta}${RELLENO.repeat(falta)}${t}`;
 }
 
 export const textoEntrega = (entrega: Entrega, direccion: string) =>

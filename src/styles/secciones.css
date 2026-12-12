@@ -291,7 +291,8 @@ h2{
   height:100%;
   position:relative;
   /* Contenedor de consulta: el precio mide el ancho de la tarjeta con
-     cqw para que cifra + «por kilo» quepan SIEMPRE en una línea (S6). */
+     cqw para que cifra + cantidad («1.5 kg») quepan SIEMPRE en una
+     línea (S6/S8). */
   container-type:inline-size;
   background:var(--papel-ticket);
   border:0;
@@ -353,8 +354,9 @@ h2{
   font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;
   color:var(--tinta-media);
 }
-/* Ref `.ph`: hueco de foto rayado, 130px. Sin fotos en el catálogo →
-   el placeholder con su tipografía mono. */
+/* Ref `.ph`: hueco de foto rayado, 130px. Con `img` en el catálogo la
+   foto llena el hueco (S9); sin ella — o si la URL falla (onerror) —
+   queda el placeholder con su tipografía mono. */
 .ph{
   flex:none;
   height:130px;margin:12px 14px 0;
@@ -364,6 +366,12 @@ h2{
   font-family:var(--mono);font-weight:500;
   font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;
   color:var(--tinta-media);
+}
+/* Foto del catálogo (S9): mide exactamente el hueco y recorta a cover. */
+.ph-img{
+  display:block;
+  width:100%;height:100%;
+  object-fit:cover;
 }
 /* Ref `.tb2`: cuerpo del ticket con sus insets. */
 .tb2{
@@ -381,7 +389,8 @@ h2{
   font-size:1.5rem;line-height:1.1;letter-spacing:.01em;
   margin-bottom:10px;
 }
-/* Línea de unidad (ref `.un`): mono 12px --mu, DEBAJO del precio */
+/* Línea de unidad (ref `.un`): mono 12px --mu, DEBAJO del precio.
+   S8: en la tarjeta sólo lleva la CIFRA — sin «por kilo». */
 .et-unitario{
   font-family:var(--mono);font-weight:400;
   font-size:.75rem;color:var(--tinta-media);
@@ -390,10 +399,11 @@ h2{
 }
 .et-precio{
   /* Ref `.pr`: Barlow Condensed 700 44px/1, verde --g.
-     S6 exige cifra + «por kilo» en UNA línea y al mismo tamaño: el
+     La cifra (+ la cantidad cuando hay monto) vive en UNA línea: el
      font-size se acota al ancho útil de la tarjeta — 100cqw (la tarjeta,
      sin padding) − 36px de padding de .tb2 — dividido por 6,6, el ancho
-     medido de «US$ 0.95 por kilo» por px de font-size, con margen.
+     medido por px de font-size con margen. La tarjeta ya no imprime
+     «por kilo» (S8), pero con monto la línea sigue siendo cifra + kg.
      Sin container (navegador viejo) cqw cae al viewport y queda el
      clamp nominal. */
   font-family:var(--cond);font-weight:700;
@@ -404,10 +414,10 @@ h2{
   margin-bottom:0;
 }
 .et-precio small{
-  /* S6 (Q&A: «Tarjeta, en la misma línea»): la unidad — «por kilo» —
-     fluye en la MISMA línea que la cifra, con el MISMO font-size y la
-     misma familia (--cond) que el precio; --tinta-media la distingue sin
-     competir con el número. Es `inline`, nunca un bloque aparte. */
+  /* La cantidad («1.5 kg», «≈ 0.56 kg») fluye en la MISMA línea que
+     la cifra, con el MISMO font-size y la misma familia (--cond); en
+     monto va en $ (S5). Es `inline`, nunca un bloque aparte.
+     S8: la unidad «por kilo» NO vive acá — la tarjeta no la muestra. */
   display:inline;
   font-family:var(--cond);font-weight:700;
   font-size:1em;letter-spacing:0;

@@ -38,11 +38,13 @@ ${enlace ? `<p style="margin:20px 0 0"><a href="${enlace}" style="display:inline
 
 /* Modal de compra en TRES FASES, en FORMATO LIBRO: una sola modal que
    avanza como una diapositiva (nunca modales apiladas — S4).
-   fase 1 «Datos para la entrega» — hoja IZQUIERDA con la modalidad y el
-   nombre, hoja DERECHA con la dirección (manual, sin geolocalización)
-   y la nota para el local;
-   fase 2 «Pagar pedido» — hoja izquierda con el total y los medios de
-   pago ordenados, hoja derecha con la foto obligatoria;
+   fase 1 «Datos para la entrega» (S10) — hoja IZQUIERDA con la
+   modalidad, el nombre y la dirección (manual, sin geolocalización)
+   con su ayuda de Maps debajo; hoja DERECHA sólo con la nota para el
+   local;
+   fase 2 «Pagar pedido» (S11) — hoja izquierda con el recuadro del
+   total, cuyo número manda sobre la caja; hoja derecha, a la altura
+   del total, con los medios de pago en negrita y la foto obligatoria;
    fase 3 «Confirma tu pedido» — resumen a la izquierda, tus datos a la
    derecha, SIN la foto. Por debajo de 760px las hojas se apilan. */
 export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado }: Props) {
@@ -349,7 +351,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
             class={`pago-libro${dir ? ` dir-${dir}` : ''}`}
             key={paso}
           >
-            <div class="pago-pagina pago-pagina-izq">
+            <div class={`pago-pagina pago-pagina-izq${paso === 2 ? ' pago-con-total' : ''}`}>
               {paso === 1 && (
                 <form class="campos" noValidate onSubmit={e => { e.preventDefault(); alAvanzar(); }}>
                   <div class="modalidad" role="group" aria-label="Cómo lo quieres recibir">
@@ -374,6 +376,28 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
                            aria-invalid={invalidos.nombre ? 'true' : 'false'}
                            onInput={e => cambiarDato('nombre', (e.currentTarget as HTMLInputElement).value)} />
                   </div>
+
+                  {/* S10: la dirección vive bajo el nombre, en la MISMA
+                      hoja, con su ayuda de Google Maps debajo. */}
+                  <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
+                    <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
+                    <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
+                           placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
+                           required={entrega === 'delivery'}
+                           aria-invalid={invalidos.direccion ? 'true' : 'false'}
+                           onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
+                    {esLinkMaps && (
+                      <div class="campo-mapa">
+                        <span class="chip-maps" role="status">
+                          <svg aria-hidden="true"><use href="#i-check" /></svg>
+                          Enlace de Google Maps
+                        </span>
+                      </div>
+                    )}
+                    <p class="campo-mapa-nota">
+                      También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
+                    </p>
+                  </div>
                 </form>
               )}
               {paso === 2 && (
@@ -385,13 +409,6 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
                         como equivalente debajo (S1). */}
                     <span class="pago-monto-equiv">≈ {money(total)}</span>
                     <span class="pago-tasa">Tasa: {fmtTasa.format(tasa)} Bs./US$</span>
-                  </div>
-
-                  <div class="pago-medios">
-                    <strong>Medios de pago</strong>
-                    <ol>
-                      {mediosPago.map(m => <li key={m}>{m}</li>)}
-                    </ol>
                   </div>
                 </>
               )}
@@ -422,26 +439,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
             <div class="pago-pagina pago-pagina-der">
               {paso === 1 && (
                 <form class="campos" noValidate onSubmit={e => { e.preventDefault(); alAvanzar(); }}>
-                  <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
-                    <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
-                    <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
-                           placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
-                           required={entrega === 'delivery'}
-                           aria-invalid={invalidos.direccion ? 'true' : 'false'}
-                           onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
-                    {esLinkMaps && (
-                      <div class="campo-mapa">
-                        <span class="chip-maps" role="status">
-                          <svg aria-hidden="true"><use href="#i-check" /></svg>
-                          Enlace de Google Maps
-                        </span>
-                      </div>
-                    )}
-                    <p class="campo-mapa-nota">
-                      También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
-                    </p>
-                  </div>
-
+                  {/* S10: la hoja derecha queda sólo con la nota. */}
                   <div class="campo">
                     <label for="campoNota">Nota para el local <span class="oblig">(opcional)</span></label>
                     <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
@@ -452,6 +450,15 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
               )}
               {paso === 2 && (
                 <>
+                  {/* S11: los datos de pago pasan a la derecha del
+                      recuadro del total, en negrita. */}
+                  <div class="pago-medios">
+                    <strong>Medios de pago</strong>
+                    <ol>
+                      {mediosPago.map(m => <li key={m}>{m}</li>)}
+                    </ol>
+                  </div>
+
                   <div class="pago-captura">
                     <label for="capturaPago">
                       Foto del pago <span class="oblig">(obligatoria)</span>

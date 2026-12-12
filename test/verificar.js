@@ -163,12 +163,23 @@ const server = http.createServer((req, res) => {
   let fallaApi = false;   // si es true, /api/pedido contesta 500 (fallback S6)
   const idsVistos = new Set();  // el servidor ya conoció este id (reintento)
   let duplicados = 0;            // cuántas veces el reintento trajo un id conocido
+  const mensajes = [];           // mensaje REAL que el servidor-mock devolvió
   /* id -> respuesta de POST /api/factura; cualquier otro id responde 404. */
   const facturas = new Map();
 
   /* S1: el navegador no habla con Supabase — cualquier petición a
      *.supabase.co se contesta 500 y cae en "peticiones rotas". */
   await page.route('https://*.supabase.co/**', r => r.fulfill({ status: 500, body: 'bloqueado' }));
+
+  /* S9: las fotos del catálogo son URLs directas de Wikimedia. La suite
+     las responde con un PNG 1x1 para que el check no dependa de la red;
+     el camino de fallback (onerror → placeholder) se prueba aparte, con
+     la red cortada. */
+  const PNG_1X1 = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64');
+  await page.route(/upload\.wikimedia\.org/, r => r.fulfill({
+    status: 200, contentType: 'image/png', body: PNG_1X1 }));
 
   /* Espejos puros de src/lib/pedido.ts y src/lib/whatsapp.ts: el mensaje lo
      arma el servidor con los precios del catálogo, no el navegador. */
@@ -181,17 +192,37 @@ const server = http.createServer((req, res) => {
   const fmtKg = v => { const s = (Math.round(v * 100) / 100).toFixed(2); return s.replace(/\.?0+$/, '') || '0'; };
   const totalDe = (p, l) => (l.modo === 'monto' ? l.valor : p.precio * l.valor);
   const kilosDe = (p, l) => (l.modo === 'monto' ? (p.precio > 0 ? l.valor / p.precio : 0) : l.valor);
+  /* Columna fija de la etiqueta (S12): la cifra arranca siempre en la
+     columna 34. El relleno es espacio duro, igual que en el servidor. */
+  const ANCHO_ETIQUETA = 32;
+  const RELL = '\u00a0';
   const lineaTexto = (p, l) => {
     const t = money(totalDe(p, l));
-    if (l.modo === 'monto') return `• ${money(l.valor)} en ${p.nombre} (${fmtKg(kilosDe(p, l))} kg) — ${t}`;
-    if (l.modo === 'peso') return `• ${fmtKg(l.valor)} kg de ${p.nombre} — ${t}`;
-    return `• ${l.valor} × ${p.nombre} — ${t}`;
+    /* Tres modos, una sola columna: en monto la cifra ES el monto, así que
+       el dinero se escribe una sola vez y el kg va en la etiqueta. */
+    const etiqueta = l.modo === 'unidad'
+      ? `${l.valor} × ${p.nombre}`
+      : `${fmtKg(kilosDe(p, l))} kg de ${p.nombre}`;
+    return `• ${etiqueta}${RELL.repeat(Math.max(1, ANCHO_ETIQUETA - etiqueta.length))}${t}`;
+  };
+  /* Agrupa por la categoría DEL CATÁLOGO (`p.cat`): una sección por
+     categoría en orden de aparición, sin repetir (S12). */
+  const seccionar = items => {
+    const porTitulo = new Map();
+    for (const { p, l } of items) {
+      const titulo = (p.cat || '').trim().toUpperCase() || 'OTROS';
+      if (!porTitulo.has(titulo)) porTitulo.set(titulo, []);
+      porTitulo.get(titulo).push(lineaTexto(p, l));
+    }
+    return [...porTitulo.entries()];
   };
   const armarMensaje = (d, items, total, entrega, pago, factura) => {
-    const partes = [
-      '*Bodegón MYKS — Pedido*',
-      '',
-      ...items.map(({ p, l }) => lineaTexto(p, l)),
+    const partes = ['*Bodegón MYKS — Pedido*', ''];
+    seccionar(items).forEach(([titulo, lineas], i) => {
+      if (i > 0) partes.push('');
+      partes.push(`*${titulo}*`, ...lineas);
+    });
+    partes.push(
       '',
       `*Total: ${money(total)}*`,
       `Equivalente: US$ ${usdFmt.format(pago.usd)} (tasa ${pago.tasa} Bs./US$)`,
@@ -200,7 +231,7 @@ const server = http.createServer((req, res) => {
       '',
       entrega === 'delivery' ? `Delivery — ${d.direccion}` : 'Retiro en el local',
       `Cliente: ${d.nombre}`,
-    ];
+    );
     if (d.nota) partes.push(`Nota: ${d.nota}`);
     partes.push('', 'Tu factura (con el estado de tu pedido):', factura,
       '', 'Pedido enviado desde la página.');
@@ -272,6 +303,7 @@ const server = http.createServer((req, res) => {
         { nombre, direccion, nota }, renglones, total, entrega,
         { usd: total / TASA, tasa: TASA }, link,
       );
+      mensajes.push(mensaje);
       respuestas.push({ id, ok: true });
       return r.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ ok: true, id, link, mensaje, totalBs: total, tasaUsd: TASA,
@@ -367,10 +399,56 @@ const server = http.createServer((req, res) => {
   }));
   check('desktop sin desborde horizontal', m.s <= m.c + 1, `${m.s} vs ${m.c}`);
 
+  /* ---------- 1c. Foto por link o placeholder (S9) ---------- */
+  await page.waitForSelector('.etiqueta[data-id="c1"] .ph-img', { timeout: 8000 });
+  const fotoC1 = await page.evaluate(() => {
+    const img = document.querySelector('.etiqueta[data-id="c1"] .ph-img');
+    const ph = document.querySelector('.etiqueta[data-id="c1"] .ph');
+    return img
+      ? { src: img.getAttribute('src') || '', ancho: img.naturalWidth,
+          objectFit: getComputedStyle(img).objectFit,
+          texto: ph ? ph.textContent.trim() : 'sin .ph' }
+      : null;
+  });
+  check('la tarjeta renderiza la imagen del catálogo, a cover y sin texto (S9)',
+    !!fotoC1 && fotoC1.src.includes('upload.wikimedia.org')
+    && fotoC1.ancho > 0 && fotoC1.objectFit === 'cover' && fotoC1.texto === '',
+    JSON.stringify(fotoC1));
+
+  /* Con la red cortada el onerror devuelve el placeholder: la misma
+     tarjeta, el mismo texto de siempre. */
+  const ctxFoto = await browser.newContext();
+  const pFoto = await ctxFoto.newPage();
+  await pFoto.route(/upload\.wikimedia\.org/, r => r.abort());
+  await pFoto.goto(`${base}/${PAGINA}`, { waitUntil: 'domcontentloaded' });
+  await pFoto.waitForSelector('.etiqueta[data-id="c1"]', { timeout: 15000 });
+  const volvioPlaceholder = await pFoto.waitForFunction(() => {
+    const ph = document.querySelector('.etiqueta[data-id="c1"] .ph');
+    return !!ph && ph.textContent.includes('Foto del producto') && !ph.querySelector('img');
+  }, null, { timeout: 15000 }).then(() => true).catch(() => false);
+  check('si la imagen falla, la tarjeta vuelve al placeholder «Foto del producto» (S9)',
+    volvioPlaceholder, String(volvioPlaceholder));
+  await ctxFoto.close();
+
   /* ---------- 2. Filtros ---------- */
   await page.click('.filtro[data-cat="Carnes"]');
-  check('filtro Carnes muestra 4 productos', await page.locator('.etiqueta').count() === 4,
+  check('filtro Carnes muestra 7 productos (4 + solomo, lomito y bisteck)',
+    await page.locator('.etiqueta').count() === 7,
     String(await page.locator('.etiqueta').count()));
+  /* S7: los tres cortes nuevos viven en CARNES con sus precios en $. */
+  const carnesNuevas = await page.evaluate(() =>
+    ['c5', 'c6', 'c7'].map(id => {
+      const el = document.querySelector(`.etiqueta[data-id="${id}"]`);
+      return { id,
+        nom: el?.querySelector('.et-nom')?.textContent?.trim() || '',
+        precio: el?.querySelector('.et-precio')?.textContent?.trim() || '' };
+    }));
+  check('solomo, lomito y bisteck aparecen en CARNES con su precio en $ (S7)',
+    JSON.stringify(carnesNuevas.map(c => c.nom)) === JSON.stringify(['Solomo', 'Lomito', 'Bisteck'])
+    && carnesNuevas[0].precio.includes('15.00')
+    && carnesNuevas[1].precio.includes('15.00')
+    && carnesNuevas[2].precio.includes('10.00'),
+    JSON.stringify(carnesNuevas));
   await page.click('.filtro[data-cat="Todos"]');
 
   /* ---------- 3. El control de monto vive en una modal (S8) ----------
@@ -438,9 +516,9 @@ const server = http.createServer((req, res) => {
   let txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
 
   /* ---------- 3b. Jerarquía de precios y tarjeta compacta ----------
-     Sin monto elegido la tarjeta hace EL PRECIO POR KILO su número
-     principal (no una cantidad inventada) y el precio por kilo de la
-     modal deja de ser una línea de 16px. */
+     Sin monto elegido la tarjeta hace EL PRECIO UNITARIO su número
+     principal, sin ninguna unidad al lado (S8) — no una cantidad
+     inventada — y el precio de la modal sigue grande. */
   const info = await page.evaluate(() => {
     const tarjeta = document.querySelector('.etiqueta[data-id="c1"]');
     const precio = tarjeta?.querySelector('.et-precio');
@@ -459,12 +537,13 @@ const server = http.createServer((req, res) => {
     const suma = tarjeta ? enFlujo(tarjeta) : 0;
     const agotada = document.querySelector('.etiqueta[data-id="c4"]');
     return {
+      tarjetaTexto: tarjeta?.innerText || '',
       tarjetaPrecio: precio?.innerText || '',
       tarjetaChico: chico?.innerText || '',
       tarjetaUnitario: uni ? uni.innerText : null,
       pxPrecio: px(precio), pxChico: px(chico),
-      /* S6: la unidad fluye en la MISMA línea que la cifra, con el
-         mismo font-size y la misma familia que el precio. */
+      /* Con monto la cantidad («1.5 kg») fluye en la MISMA línea que la
+         cifra, con el mismo font-size y la misma familia que el precio. */
       famPrecio: precio ? getComputedStyle(precio).fontFamily : '',
       famChico: chico ? getComputedStyle(chico).fontFamily : '',
       dispChico: chico ? getComputedStyle(chico).display : '',
@@ -489,24 +568,25 @@ const server = http.createServer((req, res) => {
       } : null,
     };
   });
-  check('sin monto elegido, el precio por kilo es el número principal (en $)',
-    txt.includes('0.95') && info.tarjetaChico.includes('por kilo'),
+  check('sin monto elegido, el precio unitario en $ es el número principal y NO hay unidad (S8)',
+    txt.includes('9.00') && info.tarjetaChico === '',
     txt.replace(/\n/g, ' | '));
   check('la tarjeta no inventa una cantidad que nadie eligió',
     !info.tarjetaPrecio.includes('1 kg') && info.tarjetaUnitario === null,
     JSON.stringify(info));
   check('el precio principal de la tarjeta se ve grande (≥ 32px)',
     info.pxPrecio >= 32, String(info.pxPrecio));
-  check('«por kilo» va en la misma línea y al mismo tamaño que el precio (S6)',
-    info.dispChico !== 'block' && info.pxChico === info.pxPrecio
-    && info.famChico === info.famPrecio
-    && Math.abs(info.chicoDesfase) < info.pxPrecio * 0.6
+  /* S8 (Q&A: «Sólo de la tarjeta»): la tarjeta no imprime «por kilo» en
+     ningún sitio — ni en el precio ni en .et-unitario — y el precio se
+     ve completo: ≥32px y en una sola línea (ni cortado ni envuelto). */
+  check('la tarjeta no contiene «por kilo» y el precio se ve completo (S8)',
+    !info.tarjetaTexto.includes('por kilo') && info.pxPrecio >= 32
     && info.precioAlto <= info.pxPrecio * 1.4,
-    JSON.stringify({ disp: info.dispChico, px: [info.pxPrecio, info.pxChico],
-                     fam: [info.famPrecio, info.famChico], desfase: info.chicoDesfase,
-                     altoLinea: info.precioAlto }));
-  check('en la modal el precio por kilo se ve grande (≥ 24px)',
-    info.modalUnitario >= 24 && /US\$ 0\.95/.test(info.modalUnitarioTxt), JSON.stringify(info));
+    JSON.stringify({ tarjeta: info.tarjetaTexto.replace(/\n/g, ' | '),
+                     pxPrecio: info.pxPrecio, altoLinea: info.precioAlto }));
+  check('en la modal el precio por kilo se ve grande (≥ 24px) y se conserva (S8)',
+    info.modalUnitario >= 24 && /US\$ 9\.00/.test(info.modalUnitarioTxt)
+    && info.modalUnitarioTxt.includes('por kilo'), JSON.stringify(info));
   check('en la modal el total sigue siendo el número más grande',
     info.modalTotal >= 36 && info.modalTotal >= info.modalUnitario, JSON.stringify(info));
   check('la tarjeta queda compacta (hueco muerto ≤ 40px y ≤ 500px con foto)',
@@ -521,8 +601,8 @@ const server = http.createServer((req, res) => {
   /* ---------- 4. Total vivo dentro de la modal ---------- */
   await page.fill('.monto-modal[data-id="c1"] .monto-campo', '0.8');
   let totalModal = await page.locator('.monto-modal[data-id="c1"] .monto-total').innerText();
-  check('0.8 kg -> US$ 0.76 en el total de la modal (712 Bs. a tasa 932)',
-    totalModal.includes('0.76'), totalModal.replace(/\n/g, ' | '));
+  check('0.8 kg -> US$ 7.20 en el total de la modal (6710,4 Bs. a tasa 932)',
+    totalModal.includes('7.20'), totalModal.replace(/\n/g, ' | '));
 
   /* ---------- 5. Modo "Por monto" (todo en $) ---------- */
   await page.click('.monto-modal[data-id="c1"] [data-modo="monto"]');
@@ -583,19 +663,21 @@ const server = http.createServer((req, res) => {
   const pasoUsd = await page.getAttribute('.monto-modal[data-id="c1"] .monto-campo', 'step');
   const modoInput = await page.getAttribute('.monto-modal[data-id="c1"] .monto-campo', 'inputmode');
   const unidadMonto = (await page.locator('.monto-modal[data-id="c1"] .monto-unidad').innerText()).trim();
+  /* `pasoDe` en modo monto: precio 8388 × 0.1 redondeado al múltiplo de
+     10 → 840 Bs. de paso, declarados al input en $ (840 / 932). */
   check('en «Por monto» el input va en $: paso en $, inputMode decimal y etiqueta US$ (S1)',
-    Math.abs(Number(pasoUsd) - 90 / 932) < 1e-12 && modoInput === 'decimal'
+    Math.abs(Number(pasoUsd) - 840 / 932) < 1e-12 && modoInput === 'decimal'
     && unidadMonto === 'US$',
-    JSON.stringify({ pasoUsd, esperado: String(90 / 932), modoInput, unidadMonto }));
+    JSON.stringify({ pasoUsd, esperado: String(840 / 932), modoInput, unidadMonto }));
 
-  /* El stepper ± sigue moviendo los Bs. (paso 90 de `pasoDe`): 9320 + 90
-     = 9410 Bs. = 10.09… → «10.1» en $, y el − devuelve a 10. */
+  /* El stepper ± sigue moviendo los Bs. (paso 840 de `pasoDe`): 9320 +
+     840 = 10160 Bs. = 10.90… → «10.9» en $, y el − devuelve a 10. */
   await page.click('.monto-modal[data-id="c1"] [data-paso="1"]');
   const trasMas = await page.inputValue('.monto-modal[data-id="c1"] .monto-campo');
   await page.click('.monto-modal[data-id="c1"] [data-paso="-1"]');
   const trasMenos = await page.inputValue('.monto-modal[data-id="c1"] .monto-campo');
-  check('el stepper ± sigue en Bs. y sólo se convierte al pintar (10 → 10.1 → 10)',
-    trasMas === '10.1' && trasMenos === '10', JSON.stringify({ trasMas, trasMenos }));
+  check('el stepper ± sigue en Bs. y sólo se convierte al pintar (10 → 10.9 → 10)',
+    trasMas === '10.9' && trasMenos === '10', JSON.stringify({ trasMas, trasMenos }));
 
   await page.click('.monto-modal[data-id="c1"] [data-modo="peso"]');
   const chipsPeso = await page.$$eval('.monto-modal[data-id="c1"] .acceso button',
@@ -611,7 +693,7 @@ const server = http.createServer((req, res) => {
     && JSON.stringify(chipsPeso.map(c => c.chip))
       === JSON.stringify(['0.25', '0.5', '1', '2'])
     && JSON.stringify(chipsPeso.map(c => c.precio))
-      === JSON.stringify(['US$ 0.24', 'US$ 0.48', 'US$ 0.95', 'US$ 1.91']),
+      === JSON.stringify(['US$ 2.25', 'US$ 4.50', 'US$ 9.00', 'US$ 18.00']),
     JSON.stringify(chipsPeso));
   await page.click('.monto-modal[data-id="c1"] .acceso button[data-chip="0.5"]');
   check('el chip 500 g fija 0.5 kg en el input',
@@ -641,19 +723,19 @@ const server = http.createServer((req, res) => {
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '0',
     await page.locator('.panel-gatillo .cuenta').innerText());
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('cerrar sin confirmar no cambia la tarjeta (sigue en US$ 0.95)',
-    txt.includes('0.95'), txt.replace(/\n/g, ' | '));
+  check('cerrar sin confirmar no cambia la tarjeta (sigue en US$ 9.00)',
+    txt.includes('9.00'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 7. Agregar varios productos (panel cerrado) ----------
-     1.5 kg = 1335 Bs. → US$ 1.43 a tasa 932: la cantidad se elige en la
+     1.5 kg = 12.582 Bs. → US$ 13.50 a tasa 932: la cantidad se elige en la
      modal y se confirma. */
   await abrirMonto('c1');
   await page.fill('.monto-modal[data-id="c1"] .monto-campo', '1.5');
   await page.click('.monto-modal[data-id="c1"] .monto-ok');
   await cerrarMonto('c1');
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('confirmar en la modal deja 1.5 kg (US$ 1.43) en la tarjeta',
-    txt.includes('1.43'), txt.replace(/\n/g, ' | '));
+  check('confirmar en la modal deja 1.5 kg (US$ 13.50) en la tarjeta',
+    txt.includes('13.50'), txt.replace(/\n/g, ' | '));
   const enPedido = await page.evaluate(() => {
     const el = document.querySelector('.etiqueta[data-id="c1"]');
     return {
@@ -661,8 +743,8 @@ const server = http.createServer((req, res) => {
       unitario: el?.querySelector('.et-unitario')?.innerText || '',
     };
   });
-  check('la tarjeta en el pedido muestra total, cantidad y precio por kilo',
-    enPedido.unitario.includes('US$ 0.95') && enPedido.unitario.includes('por kilo')
+  check('la tarjeta en el pedido muestra total, cantidad y precio unitario SIN «por kilo» (S8)',
+    enPedido.unitario === 'US$ 9.00' && !enPedido.unitario.includes('por kilo')
     && enPedido.precio.includes('1.5 kg'), JSON.stringify(enPedido));
   for (const id of ['v1', 'v2', 'b1', 'l1', 'f1']) {
     await comprarPorModal(id);
@@ -691,15 +773,15 @@ const server = http.createServer((req, res) => {
   await cerrarMonto('c1');
 
   /* Editar la cantidad con el producto ya agregado cambia la tarjeta al
-     instante y NO crea un segundo renglón. v1: 3 × 120 Bs. = 360 Bs.
-     → US$ 0.39. */
+     instante y NO crea un segundo renglón. v1: 3 × 2265 Bs. = 6795 Bs.
+     → US$ 7.29. */
   await abrirMonto('v1');
   await page.fill('.monto-modal[data-id="v1"] .monto-campo', '3');
   await page.click('.monto-modal[data-id="v1"] .monto-ok');
   await cerrarMonto('v1');
   txt = await page.locator('.etiqueta[data-id="v1"] .et-precio').innerText();
-  check('editar en la modal recalcula el precio al instante (US$ 0.39)',
-    txt.includes('0.39'), txt.replace(/\n/g, ' | '));
+  check('editar en la modal recalcula el precio al instante (US$ 7.29)',
+    txt.includes('7.29'), txt.replace(/\n/g, ' | '));
   check('editar la cantidad no duplica renglones (sigue en 6)',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
     await page.locator('.panel-gatillo .cuenta').innerText());
@@ -723,8 +805,8 @@ const server = http.createServer((req, res) => {
   await page.click('.monto-modal[data-id="c1"] .monto-ok');
   await cerrarMonto('c1');
   txt = await page.locator('.etiqueta[data-id="c1"] .et-precio').innerText();
-  check('volver a 1.5 kg restaura el total de la tarjeta (US$ 1.43)',
-    txt.includes('1.43'), txt.replace(/\n/g, ' | '));
+  check('volver a 1.5 kg restaura el total de la tarjeta (US$ 13.50)',
+    txt.includes('13.50'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 8. Abrir el panel ---------- */
   await page.click('.panel-gatillo');
@@ -739,8 +821,8 @@ const server = http.createServer((req, res) => {
 
   /* ---------- 9. Renglón del carrito ---------- */
   txt = await page.locator('.renglon[data-id="c1"]').innerText();
-  check('el renglón muestra 1.5 kg y el total en $ (US$ 1.43)',
-    txt.includes('1.5 kg') && txt.includes('1.43'), txt.replace(/\n/g, ' | '));
+  check('el renglón muestra 1.5 kg y el total en $ (US$ 13.50)',
+    txt.includes('1.5 kg') && txt.includes('13.50'), txt.replace(/\n/g, ' | '));
 
   /* ---------- 10. El renglón es de sólo lectura ----------
      La cantidad se fija en la modal de monto de la tarjeta: el talonario
@@ -816,8 +898,9 @@ const server = http.createServer((req, res) => {
     fase1Txt.slice(0, 120).replace(/\n/g, ' | '));
 
   /* ---------- 12a. La modal en formato libro (dos hojas) ----------
-     Modalidad + nombre a la izquierda, dirección + nota a la derecha;
-     el lomo corre de la hoja hasta el pie. */
+     S10: modalidad, nombre y dirección (con su ayuda de Maps) a la
+     izquierda, sólo la nota a la derecha; el lomo corre de la hoja
+     hasta el pie. */
   await page.waitForTimeout(350);                 // dejar terminar la transición
   const libro = await page.evaluate(() => {
     const caja = sel => {
@@ -844,16 +927,18 @@ const server = http.createServer((req, res) => {
       lomoPieX: pieIzqBox ? Math.round(pieIzqBox.right) : 0,
       nombreEnIzq: !!document.querySelector('.pago-pagina-izq #campoNombre'),
       modalidadEnIzq: !!document.querySelector('.pago-pagina-izq #optDelivery'),
-      formEnDer: !!document.querySelector('.pago-pagina-der #campoDireccion'),
+      direccionEnIzq: !!document.querySelector('.pago-pagina-izq #campoDireccion')
+        && !!document.querySelector('.pago-pagina-izq .campo-mapa-nota'),
+      notaEnDer: !!document.querySelector('.pago-pagina-der #campoNota'),
       derEnFila: !!document.querySelector('.pago-libro .pago-pagina-der'),
     };
   });
   check('la modal abre ancha, en formato hoja abierta',
     libro.modal && libro.modal.w >= 900, JSON.stringify(libro.modal));
-  check('la modalidad y el nombre viven en la hoja izquierda (S4)',
-    libro.nombreEnIzq && libro.modalidadEnIzq, JSON.stringify(libro.izq));
-  check('la dirección y la nota viven en la hoja derecha (S4)',
-    libro.formEnDer && libro.derEnFila, JSON.stringify(libro.der));
+  check('la modalidad, el nombre y la dirección con su ayuda de Maps viven en la hoja izquierda (S10)',
+    libro.nombreEnIzq && libro.modalidadEnIzq && libro.direccionEnIzq, JSON.stringify(libro.izq));
+  check('la nota para el local vive en la hoja derecha (S10)',
+    libro.notaEnDer && libro.derEnFila, JSON.stringify(libro.der));
   check('las dos hojas quedan lado a lado, sin superponerse',
     !!libro.izq && !!libro.der && libro.izq.d <= libro.der.i + 1
     && libro.izq.h > 0 && libro.der.h > 0,
@@ -1016,7 +1101,6 @@ const server = http.createServer((req, res) => {
     !!medios && medios.items[1].includes('V-19144828-2')
     && medios.items[2].includes('0412558995'),
     JSON.stringify(medios));
-
   /* La foto vive sólo en la fase de pago (S2). */
   check('la fase 2 ofrece subir la foto del pago (S2)',
     (await page.locator('#capturaPago').count()) === 1);
@@ -1216,6 +1300,12 @@ const server = http.createServer((req, res) => {
   check('el mensaje de pago lleva el link de la factura',
     !!idFactura && cuerpo.includes(`/factura/?i=${idFactura}`),
     (cuerpo.match(/factura\/\?i=[^\s]*/) || ['sin link'])[0]);
+  /* S13: el texto que sale al chat es EL DEL SERVIDOR, byte a byte — el
+     mensaje local sólo se arma cuando la API falla (fallback sin link). */
+  check('el navegador envía EL MENSAJE DEL SERVIDOR, verbatim (S13)',
+    mensajes.length > 0 && cuerpo === mensajes[mensajes.length - 1],
+    cuerpo === (mensajes[mensajes.length - 1] || '')
+      ? 'idéntico' : `distinto:\n${String(cuerpo).slice(0, 200)}`);
   check('el mensaje de pago lleva el peso en kg',
     cuerpo.includes('1.5 kg'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
   const lineaTotalPago = (cuerpo.split('\n').find(l => l.includes('Total')) || '');
@@ -1227,6 +1317,23 @@ const server = http.createServer((req, res) => {
     && cuerpo.includes('Bs./US$') && cuerpo.includes('Medios de pago'));
   check('el mensaje de pago sigue pidiendo la captura en el chat',
     cuerpo.includes('Captura de pago'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
+  /* S12 — una sección por categoría del catálogo, línea en blanco entre
+     secciones y las cifras en la columna fija. El carrito de este envío es
+     c1, v1, v2, b1, l1, f1: cinco categorías en el orden en que entraron. */
+  const lineasMsg = cuerpo.split('\n');
+  const esCabecera = l => /^\*[A-ZÁÉÍÓÚÑ ]+\*$/.test(l) && l !== '*Bodegón MYKS — Pedido*';
+  const cabecerasMsg = lineasMsg.filter(esCabecera);
+  check('el mensaje agrupa los renglones por categoría del catálogo (S12)',
+    JSON.stringify(cabecerasMsg)
+      === JSON.stringify(['*CARNES*', '*VÍVERES*', '*BEBIDAS*', '*LIMPIEZA*', '*FIAMBRES*']),
+    JSON.stringify(cabecerasMsg));
+  check('hay línea en blanco justo antes de cada sección (S12)',
+    cabecerasMsg.every(h => lineasMsg[lineasMsg.indexOf(h) - 1] === ''),
+    JSON.stringify(lineasMsg.slice(0, 6)));
+  const renglonesMsg = lineasMsg.filter(l => l.startsWith('• '));
+  check('las cifras de los renglones arrancan en la columna fija 34 (S12)',
+    renglonesMsg.length === 6 && renglonesMsg.every(l => l.lastIndexOf('Bs. ') === 34),
+    JSON.stringify(renglonesMsg.map(l => l.lastIndexOf('Bs. '))));
   check('el envío exitoso cierra la modal de pago',
     (await page.locator('.pago-modal').count()) === 0);
   check('al enviar se vacía el carrito (contador en 0)',
@@ -1419,7 +1526,7 @@ const server = http.createServer((req, res) => {
   });
   check('en teléfono la modal entra completa en la pantalla',
     !!tel.modal && tel.modal.i >= 0 && tel.modal.d <= 390 && tel.desborde <= 1, JSON.stringify(tel.modal));
-  check('en teléfono las dos hojas se apilan (datos arriba, dirección abajo)',
+  check('en teléfono las dos hojas se apilan (datos arriba, nota abajo)',
     !!tel.izq && !!tel.der && tel.der.t >= tel.izq.a - 1, JSON.stringify({ izq: tel.izq, der: tel.der }));
   check('en teléfono no hay lomo vertical',
     tel.lomo === '0px' || tel.lomo === '', tel.lomo);
@@ -1598,12 +1705,12 @@ const server = http.createServer((req, res) => {
     nota: 'Sin tomate',
     entrega: 'delivery',
     items: [
-      { id: 'c1', nombre: 'Carne molida de res', expresion: '1.5 kg', precio: 890, unidad: 'kilo', total: 1335 },
-      { id: 'v1', nombre: 'Arroz blanco 1 kg', expresion: '3 unidades', precio: 120, unidad: 'bolsa', total: 360 },
+      { id: 'c1', nombre: 'Carne molida de res', expresion: '1.5 kg', precio: 8388, unidad: 'kilo', total: 12582 },
+      { id: 'v1', nombre: 'Arroz blanco 1 kg', expresion: '3 unidades', precio: 2265, unidad: 'bolsa', total: 6795 },
     ],
-    total_bs: 3560,
-    tasa_usd: 934,
-    total_usd: 3.81,
+    total_bs: 19377,
+    tasa_usd: 932,
+    total_usd: 20.79,
     estado: 'en_proceso',
     /* Data URI: la captura se ve de verdad en la captura de pantalla. */
     captura_url: `data:image/png;base64,${png.toString('base64')}`,
@@ -1622,7 +1729,7 @@ const server = http.createServer((req, res) => {
   check('la factura lista los productos que compró',
     facturaTxt.includes('Carne molida de res') && facturaTxt.includes('Arroz blanco 1 kg'));
   check('la factura muestra el total en Bs.',
-    facturaTxt.includes('Bs. 3.560'), (facturaTxt.match(/Bs\.\s*[\d.]+/) || [''])[0]);
+    facturaTxt.includes('Bs. 19.377'), (facturaTxt.match(/Bs\.\s*[\d.]+/) || [''])[0]);
   const srcFoto = await page.locator('.factura-foto img').getAttribute('src');
   check('la factura muestra la captura del pago',
     String(srcFoto).startsWith('data:image/png;base64,'), String(srcFoto).slice(0, 48));

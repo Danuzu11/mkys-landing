@@ -4,73 +4,109 @@
       "id": "c1",
       "nombre": "Carne molida de res",
       "cat": "Carnes",
-      "precio": 890,
+      "precio": 8388,
       "unidad": "por kilo",
-      "stock": 12
+      "stock": 12,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Hackfleisch-1.jpg/960px-Hackfleisch-1.jpg"
     },
     {
       "id": "c2",
       "nombre": "Pechuga de pollo",
       "cat": "Carnes",
-      "precio": 750,
+      "precio": 9320,
       "unidad": "por kilo",
-      "stock": 8
+      "stock": 8,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Raw_chicken_slices.jpg/960px-Raw_chicken_slices.jpg"
     },
     {
       "id": "c3",
       "nombre": "Costilla de res",
       "cat": "Carnes",
-      "precio": 1290,
+      "precio": 7456,
       "unidad": "por kilo",
-      "stock": 3
+      "stock": 3,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Bone-in_chuck_short_ribs.jpg/960px-Bone-in_chuck_short_ribs.jpg"
     },
     {
       "id": "c4",
       "nombre": "Chuleta de cerdo",
       "cat": "Carnes",
-      "precio": 980,
+      "precio": 6990,
       "unidad": "por kilo",
-      "stock": 0
+      "stock": 0,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Close-up_of_raw_pork_chops_on_a_wooden_cutting_board_with_fresh_herbs_ready_for_cooking.jpg/960px-Close-up_of_raw_pork_chops_on_a_wooden_cutting_board_with_fresh_herbs_ready_for_cooking.jpg"
+    },
+    {
+      "id": "c5",
+      "nombre": "Solomo",
+      "cat": "Carnes",
+      "precio": 13980,
+      "unidad": "por kilo",
+      "stock": 6,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Raw_beef_steaks.jpg/960px-Raw_beef_steaks.jpg"
+    },
+    {
+      "id": "c6",
+      "nombre": "Lomito",
+      "cat": "Carnes",
+      "precio": 13980,
+      "unidad": "por kilo",
+      "stock": 5,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Tenderloin_packages.jpg/960px-Tenderloin_packages.jpg"
+    },
+    {
+      "id": "c7",
+      "nombre": "Bisteck",
+      "cat": "Carnes",
+      "precio": 9320,
+      "unidad": "por kilo",
+      "stock": 8,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Rib-steak-raw-MCB.jpg/960px-Rib-steak-raw-MCB.jpg"
     },
     {
       "id": "v1",
       "nombre": "Arroz blanco 1 kg",
       "cat": "Víveres",
-      "precio": 120,
+      "precio": 2265,
       "unidad": "por bolsa",
-      "stock": 40
+      "stock": 40,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Uncooked_ST25_rice_on_bamboo_surface.jpg/960px-Uncooked_ST25_rice_on_bamboo_surface.jpg"
     },
     {
       "id": "v2",
       "nombre": "Aceite vegetal 1 L",
       "cat": "Víveres",
-      "precio": 340,
+      "precio": 4567,
       "unidad": "por botella",
-      "stock": 15
+      "stock": 15,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/Bottle_1_liter_Sunflower_refined_oil.jpg/960px-Bottle_1_liter_Sunflower_refined_oil.jpg"
     },
     {
       "id": "v3",
       "nombre": "Espagueti",
       "cat": "Víveres",
-      "precio": 95,
+      "precio": 1286,
       "unidad": "por paquete",
-      "stock": 22
+      "stock": 22,
+      "img": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQt47i0bImHMylv-7QokYt_A_ZAFqLA6V5PXD8_FwVDyw&s=10"
     },
     {
       "id": "v4",
       "nombre": "Harina de maíz",
       "cat": "Víveres",
-      "precio": 150,
+      "precio": 1118,
       "unidad": "por paquete",
-      "stock": 5
+      "stock": 5,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Polenta_uncooked.jpg/960px-Polenta_uncooked.jpg"
     },
     {
       "id": "f1",
       "nombre": "Jamón de pierna",
       "cat": "Fiambres",
-      "precio": 1150,
+      "precio": 9320,
       "unidad": "por kilo",
-      "stock": 6
+      "stock": 6,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Sliced_cooked_ham.jpg/960px-Sliced_cooked_ham.jpg"
     },
     {
       "id": "f2",
@@ -78,7 +114,8 @@
       "cat": "Fiambres",
       "precio": 980,
       "unidad": "por kilo",
-      "stock": 4
+      "stock": 4,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Queso_fresco.JPG/960px-Queso_fresco.JPG"
     },
     {
       "id": "f3",
@@ -86,7 +123,8 @@
       "cat": "Fiambres",
       "precio": 420,
       "unidad": "por unidad",
-      "stock": 18
+      "stock": 18,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Frankfurter_wurst.JPG/960px-Frankfurter_wurst.JPG"
     },
     {
       "id": "b1",
@@ -94,7 +132,8 @@
       "cat": "Bebidas",
       "precio": 65,
       "unidad": "por botella",
-      "stock": 30
+      "stock": 30,
+      "img": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTPNdw5Doi6A9SjGHsEUZLFSmFDYBX4jC77MBayVKIkoZ-ASlFDTO69dUAH&s=10"
     },
     {
       "id": "b2",
@@ -102,7 +141,8 @@
       "cat": "Bebidas",
       "precio": 280,
       "unidad": "por botella",
-      "stock": 12
+      "stock": 12,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Sodas.JPG/960px-Sodas.JPG"
     },
     {
       "id": "b3",
@@ -110,7 +150,8 @@
       "cat": "Bebidas",
       "precio": 190,
       "unidad": "por botella",
-      "stock": 0
+      "stock": 0,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Close-up_of_a_glass_bottle_of_Ribbon_orange_juice%2C_2016.jpg/960px-Close-up_of_a_glass_bottle_of_Ribbon_orange_juice%2C_2016.jpg"
     },
     {
       "id": "l1",
@@ -118,7 +159,8 @@
       "cat": "Limpieza",
       "precio": 310,
       "unidad": "por paquete",
-      "stock": 9
+      "stock": 9,
+      "img": "https://lh3.googleusercontent.com/XtXq3CevBvw6I1QJuDr-bpfDnDE0m22edSpxXD6P3ceWZzp8Aixd0wOzB99yGEnI2ocE-RO_HgAXpdwkNVS3PDIT7_vVkvsqbaiVtkxfSvynrC_5"
     },
     {
       "id": "l2",
@@ -126,7 +168,8 @@
       "cat": "Limpieza",
       "precio": 240,
       "unidad": "por paquete",
-      "stock": 14
+      "stock": 14,
+      "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Toilet_paper_roll.jpg/960px-Toilet_paper_roll.jpg"
     }
   ],
   "categorias": [

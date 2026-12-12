@@ -85,6 +85,48 @@ panel de acceso directo (chips) y se corrigen cifra repetida y tamaños.
   390px que no desborde la tarjeta — `alto ≤ 500px` y `hueco ≤ 40px` siguen
   vigentes.
 
+### S7 · Precios realistas (Q&A: «Objetivos en $ con tasa 932»)
+> "pon precios mas realistas pollo esta a 10, la carne hay varios tipos solomo y lomito a 15$ son tipos de productos no hace falta categoria extra solo ponlas como otro tipo de carne bisteck a 10$"
+> "harinas arroces etc estan sobre el dolar , buscar precios de mercados gringos o de zuraki https://gruposuraki.com/SURAKIENLINEA/ClassDpto.php?dpto=1"
+
+- `CONFIG.tasaUsd` **no cambia (932)**; `precio_bs = $ × 932`.
+- Pollo → **US$ 10.00/kg** (Bs. 9.320). Solomo → **US$ 15.00** (Bs. 13.980). Lomito → **US$ 15.00** (Bs. 13.980). Bisteck → **US$ 10.00** (Bs. 9.320).
+- Solomo, lomito y bisteck se **agregan como productos** dentro de CARNES (sin categoría nueva), ids nuevos sin tocar los existentes.
+- Abarrotes (harina, arroz, etc.): precio objetivo en **$ de mercado gringo** (web search; si no hay red, línea base: arroz 1,60 · harina 1,20 · azúcar 1,40 · aceite 4,00 · fideos 1,80 · sal 1,00 US$/kg) → `Bs = $ × 932`. Suraki sólo como referencia de surtido.
+- El resto de carnes existentes (molida, costilla, chuleta, jamón) también pasa a precios coherentes de mercado; **se lista cada precio al entregar para revisión**.
+
+### S8 · Quitar «por kilo» de la tarjeta (Q&A: «Sólo de la tarjeta»)
+> "quita esa joda de por kilo de aqui [Image #2]"
+
+- La **tarjeta** no muestra «por kilo» en ningún sitio: sin el `small` del precio ni en la línea `.et-unitario` (con monto se ve sólo la cifra). Modal, talonario y factura **lo conservan**.
+- El check S6 de la suite se sustituye por: la tarjeta no contiene «por kilo» y el precio se ve completo.
+
+### S9 · Imágenes por link (Q&A: «Usa links de internet»)
+> "no podemos ponerle imagenes ya nosotros no importa que sean links de internet"
+
+- Campo `img` en el catálogo con URLs de fuentes libres y estables (Wikimedia Commons u otra); `.ph` renderiza `<img>` con `onerror` → vuelve el placeholder «Foto del producto».
+
+### S10 · UI checkout paso 1
+> "arreglemos esta UI esta feita [Image #1] nombre y direccion a la izquierda y deja nota a la derecha"
+
+- Izquierda: Delivery/Retiro + «Tu nombre» + «Dirección» (con su ayuda de Google Maps). Derecha: «Nota para el local».
+
+### S11 · UI checkout paso 2
+> "total a pagar ponlo mas grande que ocupe todo el recuadro y los datos de pago los pasaremos a la derecha ponlos en negritas para que resalte mas"
+
+- El monto de «TOTAL A PAGAR» más grande, **ocupando todo el recuadro**. «Medios de pago» a la derecha (junto al total), en **negrita**.
+
+### S12 · Mensaje de WhatsApp
+> "el mensaje que enviamos a whatsapp ordemoslo todo por categoria y alineado a la izquierda"
+> "actualmente se ve como todo muy pegado y desordenado"
+
+- Ítems **agrupados por categoría** del catálogo, secciones con línea en blanco entre ellas, etiquetas y cifras **alineadas a la izquierda** en columnas fijas. Sigue en Bs. (contrato transaccional).
+
+### S13 · Link de factura que falló (+ 404/502)
+> "OJO mira que la creacion del luink de factura fallo algo paso ahi" (Q4: «Sí, arréglalo»)
+
+- Investigar por qué el mensaje enviado **no incluye el link de factura** (el cliente arma el mensaje sin link / el insert devolvió 502) y arreglarlo, junto con `catálogo no disponible, upstream: 404` y `502 POST /api/pedido`.
+
 ## Tasks
 - T1 · S1 · src: helpers `enUsd`/`textoMontoUI` + conversión en Catalogo,
   ModalMonto, ControlMonto, Pedido (renglones/total + subtítulo Bs), Pago
@@ -100,8 +142,16 @@ panel de acceso directo (chips) y se corrigen cifra repetida y tamaños.
   DESIGN.md de las secciones afectadas, `npm run build` + `npm test` en
   verde — commit: pendiente
 
+- T5 · S7–S9 · src+styles+tests: precios en $ (pollo/solomo/lomito/bisteck + abarrotes + resto), productos nuevos en CARNES, imágenes por link, «por kilo» fuera de la tarjeta — commit: pendiente
+- T6 · S10–S11 · checkout: paso 1 (nombre+dirección izq., nota der.) y paso 2 (total grande, medios de pago a la derecha en negrita) + tests — commit: pendiente
+- T7 · S12–S13 · mensaje de WhatsApp por categoría y alineado, link de factura, 404 upstream y 502 + tests — commit: pendiente
+- T8 · Review nativa (hy4-flash en pausa) + re-assess del rango completo + push a main — bloqueada
+
 ## Log
 - L1 · **Petición (verbatim):** "bien vamos mejorando pero hagamos algo, pongamos todo en dolares y solo vera el precio el bs en el talonario de la factura , osea vamos a invertir las cosas nuestra moneda principal sera el $ , osea aqui [Image #1] saldra el total en $ y el equivalente en BS como subtitulo debajo y aun falta porque recuerda que el tipo de carne puede ser molida , guisar , etc va por gramos pero falta el panel de acceso directo [Image #3] [Image #4] el 'como lo quieres' no lo pongas pero el acceso directo a los precios los precios si van directos / ojo seguimos con las pestañas de solo peso y monto , para cueantos no lo pongas , / y pon encima de esas pestañas 'Como quieres ordenar?' para que el cliente sepa / y porque aqui salen 2 precios? [Image #2] / [Image #5] aqui alinea el tamaño de esto por kilo debe tener el mismo tamaño del precio aqui" + 5 imágenes de referencia.
 - L2 · **Q&A del usuario:** modo monto → "Todo en $, también el monto" (chips $1/$2/$5/$10); tamaño de «por kilo» → "Tarjeta, en la misma línea".
 - L3 · **Decisión técnica:** tasa estática `CONFIG.tasaUsd` (932) en toda la UI; se retira el fetch en vivo de Pago para que UI, factura y WhatsApp digan lo mismo (la factura ya usa CONFIG en el servidor). `Linea.valor` en modo monto sigue en Bs: sin migración de carritos ni cambios en API.
 - L4 · **Verificación visual del padre (T5):** el worker entregó 217/217, pero la captura a 1440px mostró «por kilo» envuelto a la 2ª línea — el check S6 pasaba en falso porque el `<small>` abarca ambas líneas y su `rect.top` sigue siendo el de la 1ª. Sonda con `document.fonts.ready`: línea = 88px = 2×44 con Barlow cargada; ancho útil 240px < 274px necesarios. **Fix:** `container-type: inline-size` en `.etiqueta` + `font-size: min(clamp(...), (100cqw − 36px)/6.6)` (6,6 = ancho medido por px de font-size con margen), y el check S6 ahora exige `precioAlto ≤ fontSize × 1,4` (detecta wrap de verdad). `coherencia-carrito.js` (fuera de `npm test`) — 2 aserciones pasadas a $ por el padre: 500 Bs → `US$ 0.54`, total → `US$ 2.36`; 8/8.
+- L5 · **Revisión nativa (RDD):** commit `648bdc0` → ASSESS `reviewDue: high` (signal `dangerous_sink` en `test/verificar.js`: el patrón de fixtures/rutas de la suite) → consentimiento concedido por el usuario (bind `c1c72ced…`) → línea `review-254d5395d34ac0f5` (tier high, lentes risk/readability/reliability, corrección 200). Pronóstico relay: 3 corridas, transporte `pi_host_relay`. **Bloqueada en provider-unavailable:** `opencode-go/hy4-flash` devuelve 403 «Model access is disabled» (consola `opencode.ai/console/org_01M597DGMMA23007XNKBB77KB0/go`), sin reintento automático. Tres intentos: los dos primeros «Model access is disabled», el tercero (por «continua» del usuario) cambió a «**for hy4-flash in this workspace**» → acceso de ORG activo, falta el de WORKSPACE. **Push pendiente:** el guard RDD exige la revisión debida resuelta. Nota: los bindings de capture son byte-exactos y la transcripción manual falla; `gentle_review_run` (coordenador) los maneja internamente — usar sólo esa vía para reanudar.
+- L6 · **Q&A del usuario (4 preguntas):** base de precios → "Objetivos en $ con tasa 932" (tasa intacta, `precio_bs = $ × 932`); «por kilo» → "Sólo de la tarjeta"; imágenes → "Usa links de internet"; error del terminal (404 upstream / 502 POST) → "Sí, arréglalo".
+- L7 · **Petición (verbatim):** "y arreglemos esta UI esta feita [Image #1] nombre y direccion a la izquierda y deja nota a la derecha / [Image #2] total a pagar ponlo mas grande que ocupe todo el recuadro y los datos de pago los pasaremos a la derecha ponlos en negritas para que resalte mas / y el mensaje que enviamos a whatsapp ordemoslo todo por categoria y alineado a la izquierda / [Image #3] actualemtn se ve como todo muy pegado y desordenado y OJO mira que la creacion del luink de factura fallo algo paso ahi" + 3 imágenes (checkout paso 1, checkout paso 2, mensaje de WhatsApp).

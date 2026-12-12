@@ -68,9 +68,10 @@ const GUARDADO = JSON.stringify({
   check('descarta los ids que ya no están en el catálogo', noExiste === 0, `encontrados=${noExiste}`);
 
   const total = await page.locator('#totalPedido').innerText();
-  /* Total 2.195 Bs. (1.5·890 + 3·120 + 500) mostrado en $: 2195/932 = US$ 2.36. */
-  check('total recalculado con el catálogo actual (1.5·890 + 3·120 + 500 → US$ 2.36)',
-    total === 'US$ 2.36', total);
+  /* Total 19.877 Bs. (1.5·8388 + 3·2265 + 500) mostrado en $:
+     19877/932 = US$ 21.33. */
+  check('total recalculado con el catálogo actual (1.5·8388 + 3·2265 + 500 → US$ 21.33)',
+    total === 'US$ 21.33', total);
 
   check('sin excepciones de JavaScript', errores.length === 0, errores.join(' | ') || 'ninguna');
 

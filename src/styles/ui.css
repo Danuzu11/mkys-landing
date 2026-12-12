@@ -435,6 +435,9 @@ footer{
   background:var(--verde-alto);
   border:1px solid var(--linea);border-radius:12px;
   padding:14px 16px;margin-bottom:16px;
+  /* Contenedor de consulta (S11): el número mide el ancho de SU caja
+     con cqw para llenarla a cualquier ancho de hoja. */
+  container-type:inline-size;
 }
 .pago-monto-etiq{
   /* Ref `.rs small`: mono 500 11px, ls .14em, --mu */
@@ -443,10 +446,20 @@ footer{
   margin-bottom:6px;
 }
 .pago-monto-main{
-  /* Ref `.rs b`: Barlow Condensed 700 48px/1.1, verde — el total en $ */
+  /* Ref `.rs b`: Barlow Condensed 700, verde — el total en $.
+     S11 («ponlo más grande que ocupe todo el recuadro»): el número
+     MANDA sobre la caja — crece hasta llenar SU ancho útil: 100cqw es
+     la caja de contenido de .pago-monto y 4,4 el ancho medido por px
+     de font-size con margen («US$ 36.09» = 3,78). El clamp sólo pone
+     el suelo en el teléfono y el techo cuando la hoja da más. Sin
+     container (navegador viejo) cqw cae al viewport y queda el clamp
+     nominal. `nowrap` es lo que mantiene la cifra en UNA línea: si
+     envolviera, el total llegaría partido a los tests. */
   font-family:var(--cond);font-weight:700;
-  font-size:clamp(2.5rem,7vw,3rem);line-height:1.1;letter-spacing:0;
+  font-size:min(clamp(4rem,9vw,6rem), calc(100cqw / 4.4));
+  line-height:1.1;letter-spacing:0;
   color:var(--verde);font-variant-numeric:tabular-nums;
+  white-space:nowrap;
 }
 /* El equivalente en Bs.: es el monto que el cliente transfiere (S1). */
 .pago-monto-equiv{
@@ -461,13 +474,15 @@ footer{
   border-left:4px solid var(--verde);
   border-radius:8px;
   padding:12px 16px;margin-bottom:16px;
+  /* S11: a la derecha del total y EN NEGRITA para que resalte. */
+  font-weight:700;
 }
 .pago-medios strong{
   display:block;font-weight:700;font-size:1rem;margin-bottom:4px;
 }
 /* S1: lista ordenada, un dato por renglón, valores desde CONFIG. */
 .pago-medios ol{margin:6px 0 0;padding-left:1.35em;}
-.pago-medios li{font-size:1rem;color:var(--tinta-media);padding:3px 0;}
+.pago-medios li{font-size:1rem;color:var(--tinta);padding:3px 0;}
 
 .pago-captura label{display:block;font-weight:600;font-size:.8125rem;margin-bottom:7px;}
 .pago-captura .oblig{font-weight:400;font-size:.8125rem;color:var(--tinta-media);}
@@ -575,9 +590,12 @@ footer{
 
 /* ============================================================
    El libro abierto — sólo ancho de escritorio (≥761px)
-   Precio y datos de pago en la hoja IZQUIERDA, datos de entrega en la
-   DERECHA. El lomo (2px de tinta) baja por la hoja y el pie lo retoma
-   en la misma coordenada, así las dos mitades se leen como una hoja
+   S10: la fase 1 reparte a la IZQUIERDA modalidad, nombre y dirección
+   (con su ayuda de Maps) y deja sólo la nota a la DERECHA; S11: la
+   fase 2 pone el recuadro del total en la hoja izquierda y los medios
+   de pago — en negrita — arrancando en la de la derecha. El lomo (2px
+   de tinta) baja por la hoja y el pie lo retoma en la misma
+   coordenada, así las dos mitades se leen como una hoja
    abierta y no como una columna de 440px.
    ============================================================ */
 @media (min-width:761px){
@@ -598,6 +616,12 @@ footer{
   /* El borde derecho de la primera celda cae en la misma línea que el
      lomo de las hojas (la caja termina en la columna 1). */
   .pago-pie>*:first-child{border-right:2px solid var(--tinta);}
+  /* S11: la hoja izquierda de la fase 2 es SÓLO el recuadro del total
+     (los medios de pago pasaron a la derecha): la hoja centra el
+     recuadro en su alto para que el número quede a la altura de los
+     datos de pago de la hoja de enfrente. */
+  .pago-con-total{display:flex;flex-direction:column;justify-content:center;}
+  .pago-con-total>.pago-monto{margin-bottom:0;}
 }
 
 /* ============================================================

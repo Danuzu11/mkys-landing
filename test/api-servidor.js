@@ -13,6 +13,15 @@ const RAIZ = path.resolve(__dirname, '..');
 const CATALOGO = require('../src/data/catalogo.json');
 const TASA = 932;
 
+/* Contrato de formato del mensaje (S12): los renglones son
+   `• <etiqueta><relleno><cifra>` con la cifra arrancando SIEMPRE en la
+   columna 34 (2 de «• » + 32 de etiqueta). El relleno es espacio duro
+   (U+00A0): WhatsApp/HTML colapsa los espacios seguidos y la columna se
+   caería. Espejo de src/lib/pedido.ts (`ANCHO_ETIQUETA`). */
+const COL_ETIQUETA = 32;
+const COL_CIFRA = COL_ETIQUETA + 2;
+const RELL = '\u00a0';
+
 const UUID_OK = '7a9e4d12-5c3b-4e8f-9a1b-2d6c8e0f4a71';
 const PNG_1x1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -166,19 +175,21 @@ async function main() {
       }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '20.0.0.1');
       const b = await r.json();
       const fila = mock.inserts.find((f) => f.id === UUID_OK);
-      check('el total_bs manipulado se ignora (servidor calcula 890)',
-        r.status === 200 && b.totalBs === 890 && fila && fila.total_bs === 890,
+      check('el total_bs manipulado se ignora (servidor calcula 8388)',
+        r.status === 200 && b.totalBs === 8388 && fila && fila.total_bs === 8388,
         `status=${r.status} totalBs=${b.totalBs} fila=${fila && fila.total_bs}`);
       /* Pin del mensaje REAL (no del espejo del suite de navegador):
          si cambia el formato de src/lib/whatsapp.ts, falla acá — TASA
          se usa de verdad (hallazgos R3-MOCK-MIRROR / R2-DEAD-TASA). */
+      const etiqueta = '1 kg de Carne molida de res';
       const esperado = [
         '*Bodegón MYKS — Pedido*',
         '',
-        '• 1 kg de Carne molida de res — Bs. 890',
+        '*CARNES*',
+        `• ${etiqueta}${RELL.repeat(COL_ETIQUETA - etiqueta.length)}Bs. 8.388`,
         '',
-        '*Total: Bs. 890*',
-        `Equivalente: US$ 0.95 (tasa ${TASA} Bs./US$)`,
+        '*Total: Bs. 8.388*',
+        `Equivalente: US$ 9.00 (tasa ${TASA} Bs./US$)`,
         'Medios de pago: Cuenta 500000 · Banco Provincial · Cédula/RIF: V-19144828-2 · Número de teléfono: 0412558995',
         'Captura de pago: la adjunto en este chat.',
         '',
@@ -193,6 +204,21 @@ async function main() {
       check('el mensaje REAL coincide exactamente con el formato esperado',
         typeof b.mensaje === 'string' && b.mensaje === esperado,
         b.mensaje === esperado ? 'idéntico' : `distinto:\n${b.mensaje}`);
+      /* Contenido que el contrato transaccional no permite perder al
+         reestructurar el mensaje (S12): link, tasa y total en Bs. */
+      check('el mensaje lleva el link de factura que devuelve el servidor (S13)',
+        typeof b.link === 'string' && b.link.includes(`/factura/?i=${UUID_OK}`)
+          && b.mensaje.includes(b.link),
+        `link=${b.link}`);
+      check('el mensaje conserva la tasa y el total en Bs. (contrato S1)',
+        b.mensaje.includes(`tasa ${TASA} Bs./US$`)
+          && b.mensaje.includes('*Total: Bs. 8.388*')
+          && b.mensaje.includes('Equivalente: US$ 9.00'),
+        (b.mensaje.match(/Equivalente[\s\S]{0,40}/) || ['sin equivalente'])[0]);
+      const renglon = String(b.mensaje).split('\n').find(l => l.startsWith('• ')) || '';
+      check('la cifra del renglón arranca en la columna fija (S12)',
+        renglon.startsWith(`• ${etiqueta}`) && renglon.lastIndexOf('Bs. ') === COL_CIFRA,
+        JSON.stringify(renglon));
     }
 
     /* 2. Idempotencia en el servidor: el mismo uuid otra vez no duplica
@@ -496,6 +522,54 @@ async function main() {
       check('id que la base no conoce -> 400 motivo producto',
         r.status === 400 && b.motivo === 'producto',
         `status=${r.status} motivo=${b.motivo}`);
+    }
+
+    /* 14. S12 — el mensaje agrupa por categoría del catálogo: una sección
+          por categoría en orden de aparición, línea en blanco ENTRE
+          secciones, sin sección repetida (c2 vuelve a Carnes después de
+          Bebidas) y todas las cifras — incluida la del modo monto, que va
+          sin repetir el dinero — en la misma columna. */
+    {
+      const r = await pedido(`${api}/pedido`, {
+        id: '3f6a1b7c-9d2e-4a58-b1c4-0e7f8a9b6c5d',
+        nombre: 'Prueba S12', entrega: 'retiro',
+        items: JSON.stringify([
+          { id: 'c1', modo: 'peso', valor: 1 },
+          { id: 'v1', modo: 'unidad', valor: 2 },
+          { id: 'b1', modo: 'unidad', valor: 1 },
+          { id: 'c2', modo: 'peso', valor: 0.5 },
+          { id: 'f1', modo: 'monto', valor: 500 },
+        ]),
+      }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '74.0.0.1');
+      const b = await r.json();
+      const lineas = String(b.mensaje || '').split('\n');
+      const cabeceras = lineas.filter(l => /^\*[A-ZÁÉÍÓÚÑ ]+\*$/.test(l) && l !== '*Bodegón MYKS — Pedido*');
+      check('secciones en el orden de aparición, sin repetir la categoría',
+        r.status === 200
+          && JSON.stringify(cabeceras)
+            === JSON.stringify(['*CARNES*', '*VÍVERES*', '*BEBIDAS*', '*FIAMBRES*']),
+        JSON.stringify(cabeceras));
+      const blancos = cabeceras.every(h => {
+        const i = lineas.indexOf(h);
+        return i > 0 && lineas[i - 1] === '';
+      });
+      check('hay línea en blanco justo antes de cada sección (S12)',
+        blancos, JSON.stringify(lineas.slice(0, 8)));
+      const renglones = lineas.filter(l => l.startsWith('• '));
+      const columnas = renglones.map(l => l.lastIndexOf('Bs. '));
+      check('todos los renglones dejan la cifra en la columna 34 (S12)',
+        renglones.length === 5 && columnas.every(c => c === COL_CIFRA),
+        JSON.stringify(columnas));
+      const monto = renglones.find(l => l.includes('0.05 kg')) || '';
+      check('el renglón de modo monto lleva el dinero UNA sola vez, en su columna (S12)',
+        monto.endsWith('Bs. 500') && monto.indexOf('Bs. 500') === monto.lastIndexOf('Bs. 500')
+          && monto.lastIndexOf('Bs. 500') === COL_CIFRA,
+        JSON.stringify(monto));
+      check('el mensaje agrupado sigue en Bs. con su tasa y su link (S12/S13)',
+        b.mensaje.includes('*Total: Bs. 18.143*')
+          && b.mensaje.includes(`tasa ${TASA} Bs./US$`)
+          && b.mensaje.includes(`/factura/?i=${b.id}`),
+        (b.mensaje.match(/Total[^\n]*/) || ['sin total'])[0]);
     }
   } finally {
     servidor.kill();

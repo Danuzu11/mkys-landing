@@ -24,15 +24,19 @@ function Etiqueta({ p, num, linea, conMonto, enCarrito, onComprar }: {
 }) {
   const agotado = p.stock <= 0;
   const st = estadoStock(p);
+  /* S9: la foto viene del catálogo (`img`); si la URL falla, la tarjeta
+     vuelve al placeholder «Foto del producto». */
+  const [fotoOk, setFotoOk] = useState(true);
 
-  /* Jerarquía: sin monto elegido EL PRECIO POR KILO es el número
-     principal —es lo que el cliente compara— y no aparece una cantidad
-     que nadie eligió. Con monto, manda el total y el renglón chico dice
-     la cantidad. Con "Por monto" el total ES el monto, así que abajo
-     van los kilos: nunca la misma cifra dos veces. Todo en $ (S1). */
+  /* Jerarquía: sin monto elegido EL PRECIO UNITARIO es el número
+     principal —es lo que el cliente compara— y NO aparece la unidad
+     (S8: la tarjeta nunca dice «por kilo»). Con monto, manda el total y
+     el renglón chico dice la cantidad. Con "Por monto" el total ES el
+     monto, así que abajo van los kilos: nunca la misma cifra dos veces.
+     Todo en $ (S1). */
   const principal = conMonto ? enUsd(totalDe(p, linea)) : enUsd(p.precio);
   const chico = !conMonto
-    ? p.unidad
+    ? null
     : linea.modo === 'monto'
       ? `≈ ${fmtKg(kilosDe(p, linea))} kg`
       : textoMontoUI(p, linea);
@@ -45,15 +49,32 @@ function Etiqueta({ p, num, linea, conMonto, enCarrito, onComprar }: {
       <div class="troquel" aria-hidden="true" />
       {/* Ref `.sb`: tira de categoría mono con línea punteada inferior */}
       <div class="et-cat">N.º {num} · {p.cat}</div>
-      {/* Ref `.ph`: hueco de foto rayado (el catálogo no trae fotos) */}
-      <div class="ph" aria-hidden="true">Foto del producto</div>
+      {/* Ref `.ph`: hueco de foto. Con `img` en el catálogo va la foto
+          (S9); sin ella — o si la URL falla — queda el placeholder. */}
+      <div class="ph" aria-hidden="true">
+        {p.img && fotoOk ? (
+          <img
+            class="ph-img"
+            src={p.img}
+            alt=""
+            onError={() => setFotoOk(false)}
+          />
+        ) : (
+          'Foto del producto'
+        )}
+      </div>
       <div class="tb2">
         <h3 class="et-nom">{p.nombre}</h3>
-        <div class="et-precio">{principal} <small>{chico}</small></div>
-        {/* Ref `.un`: la info de unidad va DEBAJO de la cifra grande,
-            nunca encima (la referencia la pone tras `.pr`). */}
+        {/* S8: la tarjeta no muestra «por kilo» en ningún sitio — sólo
+            la cifra; con monto, la cantidad como renglón chico. */}
+        <div class="et-precio">
+          {principal}
+          {chico && <small>{chico}</small>}
+        </div>
+        {/* Ref `.un`: con monto, el precio unitario va DEBAJO de la
+            cifra grande, sólo la cifra — sin la unidad (S8). */}
         {conMonto && (
-          <div class="et-unitario">{enUsd(p.precio)} {p.unidad}</div>
+          <div class="et-unitario">{enUsd(p.precio)}</div>
         )}
         {/* Ref: la línea de stock SIEMPRE está (en agotados con el
             texto "Sin existencias hoy"); el sello sobre la foto no la

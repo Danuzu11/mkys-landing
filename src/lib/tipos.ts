@@ -7,9 +7,13 @@ export interface Producto {
   id: string;
   nombre: string;
   cat: string;
+  /** Precio en Bs. a tasa estática: $ × CONFIG.tasaUsd (932) — S7. */
   precio: number;
   unidad: string;
   stock: number;
+  /** URL directa de una imagen libre (S9). Sin ella — o si falla al
+      cargar — la tarjeta muestra el placeholder «Foto del producto». */
+  img?: string;
 }
 
 /** Una línea del carrito o un borrador de la etiqueta: {modo, valor}. */
