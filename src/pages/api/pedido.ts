@@ -39,6 +39,7 @@ const ID_PRODUCTO = /^[a-z0-9]{1,20}$/;
 const TOPE_RENGLONES = 50;
 const TOPE_VALOR = 1e7; // tope de abuso por renglón (≈10 M Bs.): nadie compra eso de verdad
 const TOPE_NOMBRE = { min: 2, max: 120 };
+const TOPE_TELEFONO = 30;   // longitud razonable de un número escrito a mano
 const TOPE_TEXTO = 500; // sanción de abuso, no de negocio: el formulario no limita
 const TOPE_PEDIDOS = 10; // por IP y minuto — la S5 anti-script
 
@@ -137,12 +138,23 @@ export const POST: APIRoute = async (ctx) => {
   const nombre = String(fd.get('nombre') ?? '').trim();
   const direccion = String(fd.get('direccion') ?? '').trim();
   const nota = String(fd.get('nota') ?? '').trim();
+  const telefono = String(fd.get('telefono') ?? '').trim();
   const entrega = String(fd.get('entrega') ?? '');
   const captura = fd.get('captura');
 
   if (!ES_UUID_V4.test(id)) return json(400, { ok: false, motivo: 'id' });
   if (nombre.length < TOPE_NOMBRE.min || nombre.length > TOPE_NOMBRE.max) {
     return json(400, { ok: false, motivo: 'nombre' });
+  }
+  /* S2: el teléfono es un dato EXIGIDO del pedido — mismo formato que el
+     formulario (dígitos con espacios, +, - y paréntesis) y al menos 7
+     dígitos. Lo que falta o no pasa no llega ni a subir la foto. */
+  {
+    const digitos = telefono.replace(/\D/g, '');
+    if (!telefono || telefono.length > TOPE_TELEFONO
+      || !/^[0-9+\-()\s]+$/.test(telefono) || digitos.length < 7) {
+      return json(400, { ok: false, motivo: 'telefono' });
+    }
   }
   if (direccion.length > TOPE_TEXTO || nota.length > TOPE_TEXTO) return json(400, { ok: false, motivo: 'largos' });
   if (entrega !== 'delivery' && entrega !== 'retiro') return json(400, { ok: false, motivo: 'entrega' });
@@ -226,6 +238,7 @@ export const POST: APIRoute = async (ctx) => {
     nombre,
     direccion: direccion || null,
     nota: nota || null,
+    telefono,
     entrega,
     items: itemsParaGuardar(items),
     total_bs: total,
@@ -245,7 +258,7 @@ export const POST: APIRoute = async (ctx) => {
   const origenLink = (request.headers.get('origin') || new URL(request.url).origin).replace(/\/+$/, '');
   const link = `${origenLink}/factura/?i=${id}`;
   const mensaje = armarMensaje(
-    { nombre, direccion, nota },
+    { nombre, direccion, nota, telefono },
     items,
     total,
     entrega as Entrega,

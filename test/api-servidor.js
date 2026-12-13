@@ -176,6 +176,7 @@ async function main() {
         nombre: 'Prueba T6',
         direccion: '',
         nota: '',
+        telefono: '0412 123 4567',
         entrega: 'retiro',
         items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
         total_bs: '999999',           // el ataque clásico: se ignora
@@ -203,6 +204,7 @@ async function main() {
         '',
         'Entrega: Retiro en el local',
         'Cliente: Prueba T6',
+        'Teléfono: 0412 123 4567',
         '',
         'Tu factura (con el estado de tu pedido):',
         b.link,
@@ -227,6 +229,44 @@ async function main() {
       check('la cifra del renglón arranca en la columna fija (S12)',
         renglon.startsWith(`• ${etiqueta}`) && renglon.lastIndexOf('Bs. ') === COL_CIFRA,
         JSON.stringify(renglon));
+      /* S2: el teléfono viaja del formulario a la fila insertada. */
+      check('el teléfono del formulario queda guardado en la fila (S2)',
+        !!fila && fila.telefono === '0412 123 4567',
+        `fila=${fila && fila.telefono}`);
+    }
+
+    /* 1b. S2 — el teléfono es un dato EXIGIDO del pedido: sin el campo,
+          con menos de 7 dígitos o con caracteres fuera del formato
+          (dígitos, espacios, +, - y paréntesis) no pasa, y ningún
+          rechazo inserta fila. */
+    {
+      const casos = [
+        { id: '2b7c9d40-5a1e-4c3b-9f21-9a6d0e7b3c11', extra: {},
+          nombreCaso: 'sin el campo' },
+        { id: '3c8d0e51-6b2f-4d4c-8a32-ab7e1f8c4d22', extra: { telefono: '0412 12' },
+          nombreCaso: 'con 6 dígitos' },
+        { id: '4d9e1f62-7c3a-4e5d-9b43-bc8f2a9d5e33', extra: { telefono: 'llama al 04121234567' },
+          nombreCaso: 'con letras' },
+      ];
+      const rechazos = [];
+      for (let i = 0; i < casos.length; i++) {
+        const { id, extra, nombreCaso } = casos[i];
+        const r = await pedido(`${api}/pedido`, {
+          id,
+          nombre: 'Prueba T6',
+          entrega: 'retiro',
+          items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+          ...extra,
+        }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), `20.0.1.${i + 1}`);
+        const b = await r.json();
+        rechazos.push(`teléfono ${nombreCaso}: status=${r.status} motivo=${b.motivo}`);
+        check(`teléfono ${nombreCaso} -> 400 motivo telefono (S2)`,
+          r.status === 400 && b.motivo === 'telefono',
+          `status=${r.status} motivo=${b.motivo}`);
+      }
+      const filas = casos.filter(c => mock.inserts.some(f => f.id === c.id));
+      check('ningún pedido con teléfono inválido insertó fila (S2)',
+        filas.length === 0, `filas=${filas.length}`);
     }
 
     /* 2. Idempotencia en el servidor: el mismo uuid otra vez no duplica
@@ -236,6 +276,7 @@ async function main() {
       const r = await pedido(`${api}/pedido`, {
         id: UUID_OK,
         nombre: 'Prueba T6',
+        telefono: '0412 123 4567',
         entrega: 'retiro',
         items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
       }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '20.0.0.2');
@@ -292,21 +333,21 @@ async function main() {
     {
       const r1 = await pedido(`${api}/pedido`, {
         id: '5f2b8c33-6d4e-4a91-8b7c-3e1f5a9d0c22',
-        nombre: 'Prueba T6', entrega: 'retiro',
+        nombre: 'Prueba T6', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
       }, new File(['hola'], 'nota.txt', { type: 'text/plain' }), '40.0.0.1');
       const b1 = await r1.json();
       const grande = new File([Buffer.alloc(11 * 1024 * 1024)], 'g.png', { type: 'image/png' });
       const r2 = await pedido(`${api}/pedido`, {
         id: '6c3d9a44-7e5f-4b02-9c8d-4f2a6b1e3d55',
-        nombre: 'Prueba T6', entrega: 'retiro',
+        nombre: 'Prueba T6', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
       }, grande, '40.0.0.2');
       const b2 = await r2.json();
       const mediano = new File([Buffer.alloc(10 * 1024 * 1024 + 512 * 1024)], 'm.png', { type: 'image/png' });
       const r3 = await pedido(`${api}/pedido`, {
         id: '7d4e0b55-8f6a-4c23-bd1e-5a3c9e0f6b44',
-        nombre: 'Prueba T6', entrega: 'retiro',
+        nombre: 'Prueba T6', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
       }, mediano, '40.0.0.3');
       const b3 = await r3.json();
@@ -323,7 +364,7 @@ async function main() {
     {
       const r = await pedido(`${api}/pedido`, {
         id: '8e5f1b66-9a7c-4d13-ae92-6b4d8f2c7e11',
-        nombre: 'Prueba T6', entrega: 'retiro',
+        nombre: 'Prueba T6', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([
           { id: 'c3', modo: 'peso', valor: 2 },
           { id: 'c3', modo: 'peso', valor: 2 },
@@ -345,7 +386,7 @@ async function main() {
       mock.estado.catalogoCaido = true;
       const r = await pedido(`${api}/pedido`, {
         id,
-        nombre: 'Prueba T6', entrega: 'retiro',
+        nombre: 'Prueba T6', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
       }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '50.0.0.2');
       const b = await r.json();
@@ -544,7 +585,7 @@ async function main() {
     {
       const r = await pedido(`${api}/pedido`, {
         id: '9d8e7f60-1a2b-4c3d-8e4f-5a6b7c8d9e0f',
-        nombre: 'Prueba T10', entrega: 'retiro',
+        nombre: 'Prueba T10', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([{ id: 'zzz', modo: 'peso', valor: 1 }]),
       }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '73.0.0.1');
       const b = await r.json();
@@ -561,7 +602,7 @@ async function main() {
     {
       const r = await pedido(`${api}/pedido`, {
         id: '3f6a1b7c-9d2e-4a58-b1c4-0e7f8a9b6c5d',
-        nombre: 'Prueba S12', entrega: 'retiro',
+        nombre: 'Prueba S12', telefono: '0412 123 4567', entrega: 'retiro',
         items: JSON.stringify([
           { id: 'c1', modo: 'peso', valor: 1 },
           { id: 'v1', modo: 'unidad', valor: 2 },

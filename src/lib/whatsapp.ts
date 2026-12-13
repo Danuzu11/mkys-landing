@@ -57,6 +57,8 @@ export function armarMensaje(
     '',
     `Entrega: ${textoEntrega(entrega, d.direccion)}`,
     `Cliente: ${d.nombre}`,
+    /* S2: el teléfono viaja justo debajo del nombre (S12 lo pinea). */
+    `Teléfono: ${d.telefono}`,
   );
   if (d.nota) partes.push(`Nota: ${d.nota}`);
   /* El link sólo viaja si la factura quedó registrada: un enlace roto en el

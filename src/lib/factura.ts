@@ -144,6 +144,7 @@ export interface PedidoAGuardar {
   nombre: string;
   direccion: string;
   nota: string;
+  telefono: string;
   entrega: Entrega;
   items: ItemIntencion[];
   archivo: File;
@@ -174,6 +175,7 @@ async function guardar(p: PedidoAGuardar): Promise<ResultadoGuardado> {
   fd.append('nombre', p.nombre);
   fd.append('direccion', p.direccion);
   fd.append('nota', p.nota);
+  fd.append('telefono', p.telefono);
   fd.append('entrega', p.entrega);
   fd.append('items', JSON.stringify(p.items));
   fd.append('captura', captura, nombreArchivo);

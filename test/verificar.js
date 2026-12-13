@@ -231,6 +231,7 @@ const server = http.createServer((req, res) => {
       '',
       entrega === 'delivery' ? `Delivery — ${d.direccion}` : 'Retiro en el local',
       `Cliente: ${d.nombre}`,
+      `Teléfono: ${d.telefono}`,
     );
     if (d.nota) partes.push(`Nota: ${d.nota}`);
     partes.push('', 'Tu factura (con el estado de tu pedido):', factura,
@@ -279,6 +280,7 @@ const server = http.createServer((req, res) => {
       const nombre = String(fd.get('nombre') ?? '');
       const direccion = String(fd.get('direccion') ?? '');
       const nota = String(fd.get('nota') ?? '');
+      const telefono = String(fd.get('telefono') ?? '');
       const entrega = String(fd.get('entrega') ?? '');
       const items = JSON.parse(String(fd.get('items') ?? '[]'));
       pedidos.push({ id, campos: [...fd.keys()], items,
@@ -293,6 +295,7 @@ const server = http.createServer((req, res) => {
       if (idsVistos.has(id)) duplicados += 1; else idsVistos.add(id);
       subidas.push(`/storage/v1/object/capturas-pago/${id}.${ext}`);
       const fila = { id, nombre, direccion: direccion || null, nota: nota || null,
+        telefono: telefono || null,
         entrega, items: renglones.map(({ p, l }) => ({ id: p.id, total: totalDe(p, l) })),
         total_bs: total, tasa_usd: TASA,
         captura_path: `capturas-pago/${id}.${ext}`, estado: 'pendiente' };
@@ -300,7 +303,7 @@ const server = http.createServer((req, res) => {
 
       const link = `${u.origin}/factura/?i=${id}`;
       const mensaje = armarMensaje(
-        { nombre, direccion, nota }, renglones, total, entrega,
+        { nombre, direccion, nota, telefono }, renglones, total, entrega,
         { usd: total / TASA, tasa: TASA }, link,
       );
       mensajes.push(mensaje);
@@ -916,9 +919,9 @@ const server = http.createServer((req, res) => {
     fase1Txt.slice(0, 120).replace(/\n/g, ' | '));
 
   /* ---------- 12a. La modal en formato libro (dos hojas) ----------
-     S10: modalidad, nombre y dirección (con su ayuda de Maps) a la
-     izquierda, sólo la nota a la derecha; el lomo corre de la hoja
-     hasta el pie. */
+     S1: modalidad y nota para el local a la izquierda; «Escribe tus
+     datos» con nombre, dirección y teléfono a la derecha; el lomo
+     corre de la hoja hasta el pie. */
   await page.waitForTimeout(350);                 // dejar terminar la transición
   const libro = await page.evaluate(() => {
     const caja = sel => {
@@ -943,20 +946,25 @@ const server = http.createServer((req, res) => {
       lomo: izqEl ? getComputedStyle(izqEl).borderRightWidth : '',
       lomoPie: pieIzqEl ? getComputedStyle(pieIzqEl).borderRightWidth : '',
       lomoPieX: pieIzqBox ? Math.round(pieIzqBox.right) : 0,
-      nombreEnIzq: !!document.querySelector('.pago-pagina-izq #campoNombre'),
       modalidadEnIzq: !!document.querySelector('.pago-pagina-izq #optDelivery'),
-      direccionEnIzq: !!document.querySelector('.pago-pagina-izq #campoDireccion')
-        && !!document.querySelector('.pago-pagina-izq .campo-mapa-nota'),
-      notaEnDer: !!document.querySelector('.pago-pagina-der #campoNota'),
+      notaEnIzq: !!document.querySelector('.pago-pagina-izq #campoNota'),
+      titEnDer: /Escribe tus datos/.test(
+        document.querySelector('.pago-pagina-der')?.textContent || ''),
+      nombreEnDer: !!document.querySelector('.pago-pagina-der #campoNombre'),
+      direccionEnDer: !!document.querySelector('.pago-pagina-der #campoDireccion')
+        && !!document.querySelector('.pago-pagina-der .campo-mapa-nota'),
+      telefonoEnDer: !!document.querySelector('.pago-pagina-der #campoTelefono'),
+      izqEnFila: !!document.querySelector('.pago-libro .pago-pagina-izq'),
       derEnFila: !!document.querySelector('.pago-libro .pago-pagina-der'),
     };
   });
   check('la modal abre ancha, en formato hoja abierta',
     libro.modal && libro.modal.w >= 900, JSON.stringify(libro.modal));
-  check('la modalidad, el nombre y la dirección con su ayuda de Maps viven en la hoja izquierda (S10)',
-    libro.nombreEnIzq && libro.modalidadEnIzq && libro.direccionEnIzq, JSON.stringify(libro.izq));
-  check('la nota para el local vive en la hoja derecha (S10)',
-    libro.notaEnDer && libro.derEnFila, JSON.stringify(libro.der));
+  check('la modalidad y la nota para el local viven en la hoja izquierda (S1)',
+    libro.modalidadEnIzq && libro.notaEnIzq && libro.izqEnFila, JSON.stringify(libro.izq));
+  check('«Escribe tus datos» y los campos nombre, dirección y teléfono viven en la hoja derecha (S1)',
+    libro.titEnDer && libro.nombreEnDer && libro.direccionEnDer && libro.telefonoEnDer
+    && libro.derEnFila, JSON.stringify(libro.der));
   check('las dos hojas quedan lado a lado, sin superponerse',
     !!libro.izq && !!libro.der && libro.izq.d <= libro.der.i + 1
     && libro.izq.h > 0 && libro.der.h > 0,
@@ -1025,6 +1033,66 @@ const server = http.createServer((req, res) => {
   check('corregir el nombre limpia la marca de inválido',
     (await page.getAttribute('#campoNombre', 'aria-invalid')) === 'false');
 
+  /* ---------- 12b2. Teléfono en el paso 1 (S1, S2) ----------
+     El campo vive en la hoja derecha, después de la dirección: mismo
+     aviso modal que el nombre, con el foco cayendo en el campo. */
+  const telCampo = await page.evaluate(() => {
+    const el = document.getElementById('campoTelefono');
+    const lab = document.querySelector('label[for="campoTelefono"]');
+    return el
+      ? { tipo: el.type, id: el.id, nombre: el.name, auto: el.autocomplete,
+          modo: el.getAttribute('inputmode'), placeholder: el.placeholder,
+          etiqueta: lab ? lab.textContent.replace(/\s+/g, ' ').trim() : '' }
+      : null;
+  });
+  check('el campo de teléfono trae type tel, autocomplete tel, inputmode tel y su placeholder (S2)',
+    !!telCampo && telCampo.tipo === 'tel' && telCampo.id === 'campoTelefono'
+    && telCampo.nombre === 'telefono' && telCampo.auto === 'tel'
+    && telCampo.modo === 'tel' && telCampo.placeholder === 'Ej.: 0412 123 4567',
+    JSON.stringify(telCampo));
+  check('la etiqueta del teléfono dice Teléfono (obligatorio) (S1/S2)',
+    !!telCampo && telCampo.etiqueta === 'Teléfono (obligatorio)',
+    String(telCampo && telCampo.etiqueta));
+  check('el teléfono va en la hoja derecha, después de la dirección (S1)',
+    await page.evaluate(() => {
+      const tel = document.getElementById('campoTelefono');
+      const dir = document.getElementById('campoDireccion');
+      return !!tel && !!dir && !!(dir.compareDocumentPosition(tel)
+        & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+
+  /* Sin teléfono el paso 1 no avanza: el aviso apunta al campo (S2). */
+  await page.fill('#campoTelefono', '');
+  await page.click('#btnAvanzar');
+  await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
+  await page.waitForTimeout(400);
+  avisoTxt = await page.locator('dialog.aviso-modal').innerText();
+  check('sin teléfono el aviso del paso 1 lo pide (S2)',
+    /teléfono/i.test(avisoTxt), avisoTxt.replace(/\n/g, ' | '));
+  check('el campo de teléfono queda marcado como inválido',
+    (await page.getAttribute('#campoTelefono', 'aria-invalid')) === 'true');
+  await page.click('.aviso-entender');
+  await page.waitForTimeout(250);
+  const focoTel = await page.evaluate(() => document.activeElement?.id || 'ninguno');
+  check('al cerrar el aviso el foco cae en #campoTelefono',
+    focoTel === 'campoTelefono', focoTel);
+
+  /* Menos de 7 dígitos no pasa (S2). */
+  await page.fill('#campoTelefono', '0412 12');
+  await page.click('#btnAvanzar');
+  await page.waitForSelector('dialog.aviso-modal[open]', { timeout: 3000 });
+  await page.waitForTimeout(400);
+  avisoTxt = await page.locator('dialog.aviso-modal').innerText();
+  check('un teléfono con menos de 7 dígitos no avanza (S2)',
+    /teléfono/i.test(avisoTxt), avisoTxt.replace(/\n/g, ' | '));
+  await page.click('.aviso-entender');
+  await page.waitForTimeout(250);
+
+  /* Formato válido: dígitos con espacios, +, - y paréntesis (S2). */
+  await page.fill('#campoTelefono', '+58 (0412) 123-4567');
+  check('corregir el teléfono limpia la marca de inválido (S2)',
+    (await page.getAttribute('#campoTelefono', 'aria-invalid')) === 'false');
+
   /* ---------- 12c. Limpiar el pedido pide confirmación ----------
      La modal se cierra para volver a interactuar con el panel; los datos
      persisten en el padre y se retoman al reabrir (S5). */
@@ -1058,6 +1126,7 @@ const server = http.createServer((req, res) => {
   check('los datos persisten al cerrar y reabrir la modal (S5)',
     (await page.inputValue('#campoNombre')) === 'María Pérez'
     && (await page.inputValue('#campoDireccion')) === 'Calle 5, casa 12'
+    && (await page.inputValue('#campoTelefono')) === '+58 (0412) 123-4567'
     && (await page.inputValue('#campoNota')) === 'Sin tomate');
   const reabiertaTxt = await page.locator('.pago-modal').innerText();
   check('la fase 1 reabierta sigue sin mostrar el pago (S4)',
@@ -1222,7 +1291,7 @@ const server = http.createServer((req, res) => {
   const campos = pedidos[0] ? pedidos[0].campos : [];
   check('el navegador envía sólo la intención (id, datos, entrega, items, captura)',
     JSON.stringify([...new Set(campos)].sort())
-      === JSON.stringify(['captura', 'direccion', 'entrega', 'id', 'items', 'nombre', 'nota']),
+      === JSON.stringify(['captura', 'direccion', 'entrega', 'id', 'items', 'nombre', 'nota', 'telefono']),
     JSON.stringify(campos));
   check('el navegador no envía precios ni totales: los calcula el servidor',
     pedidos.length === 1 && campos.every(c => !/precio|total|tasa/i.test(c)), JSON.stringify(campos));
@@ -1255,6 +1324,7 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   await page.fill('#campoNombre', 'María Pérez');   // los datos de la fase 1 viajan al mensaje
   await page.fill('#campoDireccion', 'Calle 5, casa 12');
+  await page.fill('#campoTelefono', '0412 123 4567');   // el teléfono viaja al mensaje (S2)
   await page.click('#btnAvanzar');            // fase 1 → fase 2 (los datos persisten)
   await page.waitForTimeout(400);
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });
@@ -1333,6 +1403,12 @@ const server = http.createServer((req, res) => {
   check('el mensaje de pago incluye nombre, dirección y la tasa',
     cuerpo.includes('María Pérez') && cuerpo.includes('Calle 5, casa 12')
     && cuerpo.includes('Bs./US$') && cuerpo.includes('Medios de pago'));
+  /* S2: la línea Teléfono queda justo después de Cliente:. */
+  const lineasTel = cuerpo.split('\n');
+  const iClienteMsg = lineasTel.findIndex(l => l.startsWith('Cliente:'));
+  check('el mensaje lleva la línea Teléfono justo después de Cliente (S2)',
+    iClienteMsg > -1 && lineasTel[iClienteMsg + 1] === 'Teléfono: 0412 123 4567',
+    JSON.stringify(lineasTel.slice(Math.max(0, iClienteMsg), iClienteMsg + 3)));
   check('el mensaje de pago sigue pidiendo la captura en el chat',
     cuerpo.includes('Captura de pago'), cuerpo.slice(0, 140).replace(/\n/g, ' | '));
   /* S12 — una sección por categoría del catálogo, línea en blanco entre
@@ -1425,7 +1501,8 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   check('al enviar se borran los datos del formulario',
     (await page.inputValue('#campoNombre')) === ''
-    && (await page.inputValue('#campoDireccion')) === '');
+    && (await page.inputValue('#campoDireccion')) === ''
+    && (await page.inputValue('#campoTelefono')) === '');
   await page.keyboard.press('Escape');          // cerrar la modal
   await page.waitForTimeout(350);
   await page.keyboard.press('Escape');          // cerrar el panel
@@ -1544,7 +1621,7 @@ const server = http.createServer((req, res) => {
   });
   check('en teléfono la modal entra completa en la pantalla',
     !!tel.modal && tel.modal.i >= 0 && tel.modal.d <= 390 && tel.desborde <= 1, JSON.stringify(tel.modal));
-  check('en teléfono las dos hojas se apilan (datos arriba, nota abajo)',
+  check('en teléfono las dos hojas se apilan (modalidad y nota arriba, datos abajo)',
     !!tel.izq && !!tel.der && tel.der.t >= tel.izq.a - 1, JSON.stringify({ izq: tel.izq, der: tel.der }));
   check('en teléfono no hay lomo vertical',
     tel.lomo === '0px' || tel.lomo === '', tel.lomo);
@@ -1560,6 +1637,7 @@ const server = http.createServer((req, res) => {
      a la vista sin bajar (S1) — el Continuar de 48px también (S3). */
   await page.fill('#campoNombre', 'María Pérez');
   await page.fill('#campoDireccion', 'Calle 5, casa 12');
+  await page.fill('#campoTelefono', '0412 123 4567');
   await page.click('#btnAvanzar');
   await page.waitForTimeout(400);                 // entrar la diapositiva
   const tel2 = await page.evaluate(() => {
@@ -1655,7 +1733,8 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   check('Limpiar borra los datos del formulario',
     (await page.inputValue('#campoNombre')) === ''
-    && (await page.inputValue('#campoDireccion')) === '');
+    && (await page.inputValue('#campoDireccion')) === ''
+    && (await page.inputValue('#campoTelefono')) === '');
   await page.keyboard.press('Escape');          // cerrar la modal
   await page.waitForTimeout(350);
 
@@ -1676,6 +1755,7 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('.pago-modal', { timeout: 3000 });
   await page.fill('#campoNombre', 'Ana Pérez');
   await page.fill('#campoDireccion', 'Calle 7, casa 3');
+  await page.fill('#campoTelefono', '0412 123 4567');
   await page.click('#btnAvanzar');              // fase 1 → fase 2
   await page.waitForTimeout(400);
   await page.setInputFiles('#capturaPago', { name: 'pago.png', mimeType: 'image/png', buffer: png });

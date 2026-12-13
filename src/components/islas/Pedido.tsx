@@ -52,7 +52,9 @@ export default function Pedido() {
 
   /* Los datos viven en el padre: si el usuario cierra la modal sin enviar,
      se retoman al reabrir (S5) y se borran con Limpiar y con el envío. */
-  const [datos, setDatos] = useState<DatosPedido>({ nombre: '', direccion: '', nota: '' });
+  const [datos, setDatos] = useState<DatosPedido>({
+    nombre: '', direccion: '', nota: '', telefono: '',
+  });
   const [pago, setPago] = useState(false);
 
   const fondoRef = useRef<HTMLDivElement>(null);
@@ -157,7 +159,7 @@ export default function Pedido() {
     limpiarCarrito();
     /* Carrito vacío = identidad de factura nueva para el próximo pedido. */
     olvidarFactura();
-    setDatos({ nombre: '', direccion: '', nota: '' });
+    setDatos({ nombre: '', direccion: '', nota: '', telefono: '' });
     setEntrega('delivery');
   };
 
@@ -209,7 +211,7 @@ export default function Pedido() {
     setPago(false);
     limpiarCarrito();
     olvidarFactura();
-    setDatos({ nombre: '', direccion: '', nota: '' });
+    setDatos({ nombre: '', direccion: '', nota: '', telefono: '' });
     setEntrega('delivery');
     mostrarAviso(
       link
@@ -320,7 +322,6 @@ export default function Pedido() {
         ref={gatilloRef}
       >
         <svg aria-hidden="true"><use href="#i-bolsa" /></svg>
-        <span class="gatillo-txt">Tu pedido</span>
         <span class="cuenta" id="cuentaCarrito">{n}</span>
       </button>
     </>

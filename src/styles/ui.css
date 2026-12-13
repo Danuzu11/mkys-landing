@@ -92,7 +92,10 @@
   display:inline-flex;align-items:center;gap:10px;
   background:var(--verde-accion);color:#fff;
   font-weight:700;font-size:1.0625rem;
-  min-height:58px;padding:0 20px;border-radius:6px;
+  min-height:58px;padding:0 20px;
+  /* Píldora, igual que el botón del navbar (S3): el texto ya no va acá,
+     sólo la bolsita y el contador, porque arriba ya está con texto. */
+  border-radius:999px;
   box-shadow:0 10px 26px rgba(26,24,21,.34);
   transition:background .18s ease,transform .18s ease;
 }
@@ -107,10 +110,6 @@
 
 @media (max-width:520px){
   .panel-gatillo{right:12px;bottom:12px;padding:0 16px;min-width:58px;justify-content:center;}
-  .gatillo-txt{
-    position:absolute;width:1px;height:1px;overflow:hidden;
-    clip:rect(0 0 0 0);white-space:nowrap;
-  }
 }
 
 .talonario{
@@ -590,8 +589,9 @@ footer{
 
 /* ============================================================
    El libro abierto — sólo ancho de escritorio (≥761px)
-   S10: la fase 1 reparte a la IZQUIERDA modalidad, nombre y dirección
-   (con su ayuda de Maps) y deja sólo la nota a la DERECHA; S11: la
+   S1 (checkout-datos-telefono): la fase 1 reparte a la IZQUIERDA la
+   modalidad y la nota, y deja a la DERECHA el titular «Escribe tus datos»
+   con nombre, dirección (con su ayuda de Maps) y teléfono; S11: la
    fase 2 pone el recuadro del total en la hoja izquierda y los medios
    de pago — en negrita — arrancando en la de la derecha. El lomo (2px
    de tinta) baja por la hoja y el pie lo retoma en la misma
@@ -610,9 +610,13 @@ footer{
   .pago-pagina-izq{border-right:2px solid var(--tinta);}
   .pago-pie{
     display:grid;grid-template-columns:var(--paginas);gap:0;
-    align-items:center;padding:14px 0 16px;
+    align-items:center;padding:16px 0 20px;
   }
   .pago-pie>*{padding:0 20px;}
+  /* La acción principal no se pega al borde de la modal (S3): el ancho
+     pasa a `auto` —la celda la estira, con margen— en vez de llenar la
+     caja y arrastrar el relleno hacia el borde. */
+  .pago-pie .btn-enviar{width:auto;margin:0 20px;}
   /* El borde derecho de la primera celda cae en la misma línea que el
      lomo de las hojas (la caja termina en la columna 1). */
   .pago-pie>*:first-child{border-right:2px solid var(--tinta);}
@@ -631,20 +635,23 @@ footer{
 @media (max-width:760px){
   .pago-modal{width:calc(100% - 16px);max-height:calc(100dvh - 16px);}
   .pago-cab{padding:12px 14px 10px;}
-  .pago-cuerpo{padding:14px;}
+  .pago-cuerpo{padding:10px;}
   .pago-pie{padding:10px 14px 12px;}
   .pago-pagina-izq{
     border-bottom:2px dashed var(--linea);
-    padding-bottom:10px;margin-bottom:10px;
+    padding-bottom:6px;margin-bottom:6px;
   }
-  /* La fase 1 entra COMPLETA sin scroll en el teléfono: modalidad en dos
-     columnas y formulario apretado (S4). */
-  .pago-cuerpo .modalidad{margin-bottom:12px;}
-  .pago-cuerpo .campos{padding:12px;}
-  .pago-cuerpo .campo{margin-bottom:12px;}
-  .pago-cuerpo .campo label{font-size:.9375rem;margin-bottom:5px;}
-  .pago-cuerpo .campo textarea{min-height:56px;}
+  /* La fase 1 entró a apretarse desde que la hoja derecha ganó el
+     titular «Escribe tus datos» y el campo Teléfono (S1/S2): el sobrante
+     se saca del espaciado, nunca de los campos ni de sus etiquetas. */
+  .pago-cuerpo .modalidad{margin-bottom:8px;}
+  .pago-cuerpo .campos{padding:8px;}
+  .pago-cuerpo .campo{margin-bottom:9px;}
+  .pago-cuerpo .campo label{font-size:.9375rem;margin-bottom:4px;}
+  .pago-cuerpo .campo textarea{min-height:46px;}
   .pago-cuerpo .campo-mapa-nota{font-size:.8125rem;margin-top:4px;}
+  /* El titular de la hoja derecha no necesita el aire del talonario. */
+  .pago-pagina-der .talon-tit{padding:6px 0;font-size:.9375rem;}
 }
 
 /* ============================================================

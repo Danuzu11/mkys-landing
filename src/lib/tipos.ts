@@ -45,6 +45,7 @@ export interface DatosPedido {
   nombre: string;
   direccion: string;
   nota: string;
+  telefono: string;
 }
 
 export type EstadoCatalogo = 'cargando' | 'listo' | 'error';

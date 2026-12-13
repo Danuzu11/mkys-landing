@@ -103,8 +103,9 @@
 }
 .pedido-btn:hover{background:var(--verde-hondo);}
 .pedido-btn .cuenta{
-  /* Ref `.bd`: badge dorado píldora */
-  background:var(--oro);color:#3D2E00;
+  /* Ref `.bd`: badge BLANCO píldora (S3 — el amarillo se cayó a pedido
+     del usuario: «blanco no amarillo que se ve feo»). */
+  background:#fff;color:var(--verde);
   font-family:var(--cuerpo);font-weight:700;font-size:.75rem;
   min-width:22px;height:22px;border-radius:999px;
   display:inline-flex;align-items:center;justify-content:center;

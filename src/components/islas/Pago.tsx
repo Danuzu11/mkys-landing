@@ -38,10 +38,11 @@ ${enlace ? `<p style="margin:20px 0 0"><a href="${enlace}" style="display:inline
 
 /* Modal de compra en TRES FASES, en FORMATO LIBRO: una sola modal que
    avanza como una diapositiva (nunca modales apiladas — S4).
-   fase 1 «Datos para la entrega» (S10) — hoja IZQUIERDA con la
-   modalidad, el nombre y la dirección (manual, sin geolocalización)
-   con su ayuda de Maps debajo; hoja DERECHA sólo con la nota para el
-   local;
+   fase 1 «Datos para la entrega» (S1, S10) — hoja IZQUIERDA con la
+   modalidad y, debajo, la nota para el local; hoja DERECHA con el
+   titular «Escribe tus datos» y, debajo, el nombre, la dirección
+   (sólo en delivery, manual sin geolocalización, con su ayuda de
+   Maps) y el teléfono;
    fase 2 «Pagar pedido» (S11) — hoja izquierda con el recuadro del
    total, cuyo número manda sobre la caja; hoja derecha, a la altura
    del total, con los medios de pago en negrita y la foto obligatoria;
@@ -62,7 +63,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
      al avanzar y desde la izquierda al volver (null = primera apertura,
      que ya anima con modal-entra). */
   const [dir, setDir] = useState<'adelante' | 'atras' | null>(null);
-  const [invalidos, setInvalidos] = useState({ nombre: false, direccion: false });
+  const [invalidos, setInvalidos] = useState({ nombre: false, direccion: false, telefono: false });
   const dialogRef = useRef<HTMLDivElement>(null);
   const titRef = useRef<HTMLHeadingElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -126,7 +127,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
     onDato(campo, valor);
     /* Corregir el campo apaga su marca roja al instante: el aviso ya
        dijo qué faltaba, no hace falta volver a fallar para verlo. */
-    if (campo === 'nombre' || campo === 'direccion') {
+    if (campo === 'nombre' || campo === 'direccion' || campo === 'telefono') {
       setInvalidos(prev => ({ ...prev, [campo]: false }));
     }
   };
@@ -146,20 +147,32 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
   };
 
   /* Fase 1 → fase 2: sin datos completos no hay pago que mostrar.
-     La foto se pide recién en la fase 2 (S2). */
+     La foto se pide recién en la fase 2 (S2). El teléfono es obligatorio
+     (S2): vacío o con menos de 7 dígitos el paso 1 no avanza. */
   const alAvanzar = () => {
     limpiarAviso();
-    setInvalidos({ nombre: false, direccion: false });
+    setInvalidos({ nombre: false, direccion: false, telefono: false });
     if (!datos.nombre) {
       mostrarAviso('Pon tu nombre para saber quién hace el pedido.', { foco: '#campoNombre' });
-      setInvalidos({ nombre: true, direccion: false });
+      setInvalidos({ nombre: true, direccion: false, telefono: false });
       document.getElementById('campoNombre')?.focus();
       return;
     }
     if (entrega === 'delivery' && !datos.direccion) {
       mostrarAviso('Pon tu dirección para que te lo podamos llevar.', { foco: '#campoDireccion' });
-      setInvalidos({ nombre: false, direccion: true });
+      setInvalidos({ nombre: false, direccion: true, telefono: false });
       document.getElementById('campoDireccion')?.focus();
+      return;
+    }
+    /* Formato aceptado: dígitos con espacios, +, - y paréntesis, con
+       AL MENOS 7 dígitos (la misma regla que aplica el servidor). */
+    const digitos = datos.telefono.replace(/\D/g, '');
+    if (!datos.telefono || !/^[0-9+\-()\s]+$/.test(datos.telefono) || digitos.length < 7) {
+      mostrarAviso(
+        'Pon tu teléfono con al menos 7 dígitos (puedes usar espacios, +, - y paréntesis).',
+        { foco: '#campoTelefono' });
+      setInvalidos({ nombre: false, direccion: false, telefono: true });
+      document.getElementById('campoTelefono')?.focus();
       return;
     }
     irAPaso(2);
@@ -232,6 +245,7 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
         nombre: datos.nombre,
         direccion: datos.direccion,
         nota: datos.nota,
+        telefono: datos.telefono,
         entrega,
         /* Sólo la intención: id, modo y valor por renglón. Precios, total,
            mensaje y link los calcula el servidor (S2). */
@@ -369,34 +383,13 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
                     </button>
                   </div>
 
+                  {/* S1/S10: la nota para el local queda en la hoja
+                      izquierda, debajo de la modalidad. */}
                   <div class="campo">
-                    <label for="campoNombre">Tu nombre <span class="oblig">(obligatorio)</span></label>
-                    <input type="text" id="campoNombre" name="nombre" autocomplete="name"
-                           placeholder="Ej.: María Pérez" value={datos.nombre}
-                           aria-invalid={invalidos.nombre ? 'true' : 'false'}
-                           onInput={e => cambiarDato('nombre', (e.currentTarget as HTMLInputElement).value)} />
-                  </div>
-
-                  {/* S10: la dirección vive bajo el nombre, en la MISMA
-                      hoja, con su ayuda de Google Maps debajo. */}
-                  <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
-                    <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
-                    <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
-                           placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
-                           required={entrega === 'delivery'}
-                           aria-invalid={invalidos.direccion ? 'true' : 'false'}
-                           onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
-                    {esLinkMaps && (
-                      <div class="campo-mapa">
-                        <span class="chip-maps" role="status">
-                          <svg aria-hidden="true"><use href="#i-check" /></svg>
-                          Enlace de Google Maps
-                        </span>
-                      </div>
-                    )}
-                    <p class="campo-mapa-nota">
-                      También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
-                    </p>
+                    <label for="campoNota">Nota para el local <span class="oblig">(opcional)</span></label>
+                    <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
+                              value={datos.nota}
+                              onInput={e => cambiarDato('nota', (e.currentTarget as HTMLTextAreaElement).value)} />
                   </div>
                 </form>
               )}
@@ -439,12 +432,50 @@ export default function Pago({ total, items, datos, onDato, onCerrar, onEnviado 
             <div class="pago-pagina pago-pagina-der">
               {paso === 1 && (
                 <form class="campos" noValidate onSubmit={e => { e.preventDefault(); alAvanzar(); }}>
-                  {/* S10: la hoja derecha queda sólo con la nota. */}
+                  {/* S1: «Escribe tus datos» abre la hoja derecha; los
+                      campos van debajo y el teléfono cierra el bloque,
+                      después de la dirección. El titular reutiliza
+                      .talon-tit: la clase de titular con estilo ya
+                      definida en ui.css (mono, versalitas, regla). */}
+                  <h3 class="talon-tit">Escribe tus datos</h3>
                   <div class="campo">
-                    <label for="campoNota">Nota para el local <span class="oblig">(opcional)</span></label>
-                    <textarea id="campoNota" name="nota" placeholder="Ej.: Sin tomate, llamar antes de llegar"
-                              value={datos.nota}
-                              onInput={e => cambiarDato('nota', (e.currentTarget as HTMLTextAreaElement).value)} />
+                    <label for="campoNombre">Tu nombre <span class="oblig">(obligatorio)</span></label>
+                    <input type="text" id="campoNombre" name="nombre" autocomplete="name"
+                           placeholder="Ej.: María Pérez" value={datos.nombre}
+                           aria-invalid={invalidos.nombre ? 'true' : 'false'}
+                           onInput={e => cambiarDato('nombre', (e.currentTarget as HTMLInputElement).value)} />
+                  </div>
+
+                  {/* S10: la dirección vive bajo el nombre, con su ayuda
+                      de Google Maps debajo; sólo en delivery. */}
+                  <div class="campo" id="campoDireccionWrap" hidden={entrega === 'retiro'}>
+                    <label for="campoDireccion">Dirección <span class="oblig">(obligatorio)</span></label>
+                    <input type="text" id="campoDireccion" name="direccion" autocomplete="street-address"
+                           placeholder="Ej.: Calle 5, casa 12" value={datos.direccion}
+                           required={entrega === 'delivery'}
+                           aria-invalid={invalidos.direccion ? 'true' : 'false'}
+                           onInput={e => cambiarDato('direccion', (e.currentTarget as HTMLInputElement).value)} />
+                    {esLinkMaps && (
+                      <div class="campo-mapa">
+                        <span class="chip-maps" role="status">
+                          <svg aria-hidden="true"><use href="#i-check" /></svg>
+                          Enlace de Google Maps
+                        </span>
+                      </div>
+                    )}
+                    <p class="campo-mapa-nota">
+                      También puedes abrir Google Maps, compartir tu ubicación y pegar el enlace acá.
+                    </p>
+                  </div>
+
+                  {/* S2: el teléfono es un dato del pedido: obligatorio,
+                      con foco e inputmode de teclado numérico. */}
+                  <div class="campo">
+                    <label for="campoTelefono">Teléfono <span class="oblig">(obligatorio)</span></label>
+                    <input type="tel" id="campoTelefono" name="telefono" autocomplete="tel"
+                           inputmode="tel" placeholder="Ej.: 0412 123 4567" value={datos.telefono}
+                           aria-invalid={invalidos.telefono ? 'true' : 'false'}
+                           onInput={e => cambiarDato('telefono', (e.currentTarget as HTMLInputElement).value)} />
                   </div>
                 </form>
               )}
