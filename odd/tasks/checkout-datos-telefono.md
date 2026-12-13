@@ -46,15 +46,16 @@ pasa a ser un dato del pedido: formulario, mensaje de WhatsApp, API y base.
 
 ## Tasks
 - T1 · S1–S2 · src: columnas del paso 1, campo teléfono, `DatosPedido`,
-  validación, mensaje de WhatsApp y `POST /api/pedido` — commit: pendiente
+  validación, mensaje de WhatsApp y `POST /api/pedido` — commit: `451d5b8`
 - T2 · S2 · tests: `test/verificar.js` y `test/api-servidor.js` (campos, pins
-  del mensaje, `motivo:'telefono'`) + `ALTER TABLE` para el usuario — commit: pendiente
+  del mensaje, `motivo:'telefono'`) + `ALTER TABLE` para el usuario — commit: `451d5b8`
 - T3 · S3 · src/styles + src/components/islas/Pedido.tsx: gatillo sin texto,
-  píldora, contador blanco y margen del «Continuar» — commit: pendiente
+  píldora, contador blanco y margen del «Continuar» — commit: `451d5b8`
 - T4 · Verificación: `npm run typecheck`, `npm run build`, `npm test`,
   `npm run test:api`, `npm run test:coherencia`, `npm run test:home` + commit y
-  push a `main` — commit: pendiente
+  push a `main` — commit: `451d5b8`
 
 ## Log
 - L1 · **Petición (verbatim):** "bien quedo perfecta solo un pequeño ajsute mas [Image #1] pasemos el notas para el local a la izquierda y los datos a la derecha y ponle un escribe tus datos , tambien agrega el input de enumero de telefono, agregalo a la DB tambien de ser necesario y mira esto [Image #2] no seas cochino y metele margin al boton no seas asi cmo lo vas a dejar pegado a la modal del resto todo perfecto ah bueno y aqui [Image #3] en ves de tu pedido pon solo la bolsita y el numero porque aqui arriba ya lo tenemos [Image #4] y ojo quitale rounded a ese boton no me gusta pon igaul que como esta aqui [Image #5] y blanco no amarrillo que se ve feo y no se si los ultimos cambios estan ya subidos asi que arreglemos esto, comiteemos y push con eso a la rama main , ojo todo debe estar alineado a la rama main ya sin features por fuera o stageados" + 5 imágenes (paso 1 del checkout, pie con «Continuar» pegado, gatillo flotante, botón del navbar).
 - L2 · **Q&A del usuario (4 preguntas):** forma del gatillo → **«Mismo que el de arriba (píldora)»**; contador → **«Blanco en los dos»**; teléfono → **«Obligatorio»**; ramas → **«Bórralas (local y remota)»** (`flujo-compra`, `refactor/interfaz-referencia`).
+- L3 · **Entregado y subido (`451d5b8` en `main`):** `npm run typecheck` ✅ · `npm test` **235/235** · `test:api` **39/39** · `test:coherencia` **8/8** · `test:home` **48/51** (las 3 fallas son previas, reproducidas en worktree limpio de `7d433b9`). La fase 1 en teléfono desbordaba 42px tras ganar el titular y el teléfono: se compactó el espaciado (no los campos) en `ui.css` hasta `scrollCuerpo === 0`. Ramas `flujo-compra` y `refactor/interfaz-referencia` borradas en local y en GitHub; `main` sincronizada con `origin/main`, sin nada en staging ni stash. **Pendiente del usuario:** correr en el SQL Editor de Supabase `alter table public.transacciones add column telefono text;`.
