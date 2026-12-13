@@ -679,21 +679,39 @@ const server = http.createServer((req, res) => {
   check('el stepper ± sigue en Bs. y sólo se convierte al pintar (10 → 10.9 → 10)',
     trasMas === '10.9' && trasMenos === '10', JSON.stringify({ trasMas, trasMenos }));
 
+  /* Los chips son un atajo del campo: van DEBAJO de `.monto-fila` y
+     traen UN sólo renglón (un hijo), sin segunda línea de precio (L4). */
+  const formaChips = await page.$$eval('.monto-modal[data-id="c1"] .acceso button',
+    bs => bs.map(b => ({ hijos: b.children.length,
+      precio: b.querySelector('.acceso-precio')?.textContent ?? '' })));
+  check('cada chip es un solo renglón con la cantidad, sin línea de precio (L4)',
+    formaChips.length === 4 && formaChips.every(c => c.hijos === 1 && c.precio === ''),
+    JSON.stringify(formaChips));
+  const ordenAcceso = await page.$eval('.monto-modal[data-id="c1"] .monto-cuerpo', c => {
+    const fila = c.querySelector('.monto-fila');
+    const acceso = c.querySelector('.acceso');
+    return { fila: !!fila, acceso: !!acceso,
+      despues: !!(fila && acceso
+        && (fila.compareDocumentPosition(acceso) & Node.DOCUMENT_POSITION_FOLLOWING)) };
+  });
+  check('el acceso directo vive debajo del campo de cantidad (L4)',
+    ordenAcceso.fila && ordenAcceso.acceso && ordenAcceso.despues,
+    JSON.stringify(ordenAcceso));
+
   await page.click('.monto-modal[data-id="c1"] [data-modo="peso"]');
   const chipsPeso = await page.$$eval('.monto-modal[data-id="c1"] .acceso button',
     bs => bs.map(b => ({
-      cant: b.querySelector('.acceso-cant')?.textContent ?? '',
-      precio: b.querySelector('.acceso-precio')?.textContent ?? '',
+      txt: b.textContent.trim(),
+      hijos: b.children.length,
       chip: b.getAttribute('data-chip'),
       on: b.getAttribute('aria-pressed'),
     })));
-  check('en «Por peso» el acceso directo trae 250 g…2 kg con su precio en $ (S2)',
-    JSON.stringify(chipsPeso.map(c => c.cant))
+  check('en «Por peso» el acceso directo trae 250 g…2 kg en un renglón (S2/L4)',
+    JSON.stringify(chipsPeso.map(c => c.txt))
       === JSON.stringify(['250 g', '500 g', '1 kg', '2 kg'])
+    && chipsPeso.every(c => c.hijos === 1)
     && JSON.stringify(chipsPeso.map(c => c.chip))
-      === JSON.stringify(['0.25', '0.5', '1', '2'])
-    && JSON.stringify(chipsPeso.map(c => c.precio))
-      === JSON.stringify(['US$ 2.25', 'US$ 4.50', 'US$ 9.00', 'US$ 18.00']),
+      === JSON.stringify(['0.25', '0.5', '1', '2']),
     JSON.stringify(chipsPeso));
   await page.click('.monto-modal[data-id="c1"] .acceso button[data-chip="0.5"]');
   check('el chip 500 g fija 0.5 kg en el input',
@@ -1179,7 +1197,7 @@ const server = http.createServer((req, res) => {
      va directo al chat (sin la página intermedia de wa.me). */
   const enlaceBloqueo = await page.locator('dialog.aviso-modal .aviso-factura').getAttribute('href');
   check('el aviso de bloqueo ofrece un enlace directo al chat',
-    !!enlaceBloqueo && enlaceBloqueo.includes('web.whatsapp.com/send?phone=584247146194'),
+    !!enlaceBloqueo && enlaceBloqueo.includes('web.whatsapp.com/send?phone=584124058285'),
     String(enlaceBloqueo));
   check('con el envío fallido el carrito sigue intacto',
     (await page.locator('.panel-gatillo .cuenta').innerText()) === '6',
@@ -1279,7 +1297,7 @@ const server = http.createServer((req, res) => {
     respuestas.length === 2 && respuestas.every(x => x.ok && x.id === idFactura),
     JSON.stringify(respuestas));
   check('el envío intenta la app primero (whatsapp:// con el número de la empresa)',
-    whats.length >= 1 && whats[0].includes('whatsapp://send?phone=584247146194'),
+    whats.length >= 1 && whats[0].includes('whatsapp://send?phone=584124058285'),
     whats[0] || 'ninguno');
   /* Sin app instalada la navegación no va a ninguna parte y la ventana se
      queda donde estaba: a los 1,4 s cae sola al chat directo (sin la
@@ -1288,11 +1306,11 @@ const server = http.createServer((req, res) => {
   const whatsDespues = await page.evaluate(() => window.__whats);
   check('si la app no responde, la ventana cae sola al chat de WhatsApp Web',
     whatsDespues.length === 2
-    && whatsDespues[1].includes('web.whatsapp.com/send?phone=584247146194'),
+    && whatsDespues[1].includes('web.whatsapp.com/send?phone=584124058285'),
     JSON.stringify(whatsDespues));
   check('el placeholder de la ventana trae el enlace de respaldo al chat',
     await page.evaluate(() =>
-      window.__ph.some(t => t.includes('web.whatsapp.com/send?phone=584247146194'))),
+      window.__ph.some(t => t.includes('web.whatsapp.com/send?phone=584124058285'))),
     await page.evaluate(() => JSON.stringify(window.__ph.map(t => t.slice(0, 70)))));
   check('el envío nunca pasa por la hoja de compartir del sistema',
     share.length === 0, JSON.stringify(share));
@@ -1673,7 +1691,7 @@ const server = http.createServer((req, res) => {
   const cuerpoFallo = whatsFallo[0]
     ? decodeURIComponent(whatsFallo[0].split('text=')[1] || '') : '';
   check('con la API caída el pedido sale igual por WhatsApp (S6)',
-    whatsFallo.length >= 1 && whatsFallo[0].includes('whatsapp://send?phone=584247146194'),
+    whatsFallo.length >= 1 && whatsFallo[0].includes('whatsapp://send?phone=584124058285'),
     whatsFallo[0] || 'ninguno');
   check('el mensaje de fallback NO lleva link de factura',
     cuerpoFallo.includes('Total') && !cuerpoFallo.includes('/factura/?i='),

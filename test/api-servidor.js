@@ -48,6 +48,10 @@ function libre() {
 function mockSupabase() {
   const subidos = new Set();
   const inserts = [];      // cuerpo de cada POST /rest/v1/transacciones
+  /* La tabla `productos` no existe todavía (el usuario la quitó: por ahora
+     la validación de precios es contra el JSON del servidor). El test la
+     apaga para probar el respaldo del endpoint. */
+  const estado = { catalogoCaido: false };
   const servidor = http.createServer((req, res) => {
     let cuerpo = '';
     req.on('data', (d) => { cuerpo += d; });
@@ -57,6 +61,10 @@ function mockSupabase() {
         res.end(JSON.stringify(obj));
       };
       if (req.method === 'GET' && req.url.startsWith('/rest/v1/productos')) {
+        if (estado.catalogoCaido) {
+          return enviar(404, { code: 'PGRST205',
+            message: 'relation "public.productos" does not exist' });
+        }
         return enviar(200, CATALOGO.productos);
       }
       if (req.method === 'POST' && req.url.startsWith('/storage/v1/object/')) {
@@ -79,7 +87,7 @@ function mockSupabase() {
       return enviar(404, { error: 'ruta del mock no implementada: ' + req.url });
     });
   });
-  return { servidor, subidos, inserts };
+  return { servidor, subidos, inserts, estado };
 }
 
 function pedido(url, campos, archivo, xff) {
@@ -325,6 +333,27 @@ async function main() {
       check('dos renglones de c3 (2+2) contra stock 3 -> 400 stock agregado',
         r.status === 400 && b.motivo === 'stock',
         `status=${r.status} motivo=${b.motivo} msg=${b.msg || ''}`);
+    }
+
+    /* 5b. La tabla `productos` no existe todavía: el servidor no puede
+          leerla, pero el pedido NO se cae en 502 — valida contra el JSON
+          embebido (`src/data/catalogo.json`), que es lo mismo que pinta
+          el front. La consulta al upstream se sigue haciendo primero, así
+          que cuando vuelva la tabla manda la tabla. */
+    {
+      const id = 'b1f7d0c4-3a2e-4b96-8c11-2f5e6a7d8b90';
+      mock.estado.catalogoCaido = true;
+      const r = await pedido(`${api}/pedido`, {
+        id,
+        nombre: 'Prueba T6', entrega: 'retiro',
+        items: JSON.stringify([{ id: 'c1', modo: 'peso', valor: 1 }]),
+      }, new File([PNG_1x1], 'p.png', { type: 'image/png' }), '50.0.0.2');
+      const b = await r.json();
+      const fila = mock.inserts.find((f) => f.id === id);
+      mock.estado.catalogoCaido = false;
+      check('catálogo remoto caído -> el pedido sale con el JSON embebido (sin 502)',
+        r.status === 200 && b.ok === true && fila && fila.total_bs === 8388,
+        `status=${r.status} motivo=${b.motivo || 'ninguno'} total=${fila && fila.total_bs}`);
     }
 
     /* 6. S1 — el navegador no recibe credenciales: barrido de dist/client. */

@@ -451,32 +451,24 @@ h2{
 .monto-modos button:hover{background:rgba(31,107,58,.1);}
 .monto-modos button[aria-pressed="true"]{background:var(--verde);color:#fff;}
 /* Acceso directo a los precios (S2): píldoras con el MISMO lenguaje de
-   los filtros — fondo --verde-alto, activo en --verde. Dos renglones:
-   la cantidad y su precio en $. Sin text-transform (los tests leen el
-   innerText literal). */
-.acceso{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+   los filtros — fondo --verde-alto, activo en --verde. Van DEBAJO del
+   campo que llenan y son UN renglón de cuatro de igual ancho: son el
+   atajo del campo, no una segunda tabla de precios (L4). Sin
+   text-transform (los tests leen el innerText literal). */
+.acceso{display:flex;gap:6px;margin-top:8px;}
 .acceso button{
-  min-height:48px;padding:5px 9px;
+  flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;
   border:0;border-radius:999px;
   background:var(--verde-alto);color:var(--verde-hondo);
-  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
-  line-height:1.2;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--cuerpo);font-weight:600;font-size:.875rem;
+  line-height:1.2;white-space:nowrap;cursor:pointer;
   transition:background .2s ease,color .2s ease;
 }
 .acceso button:hover{background:var(--verde-bajo);}
 .acceso button[aria-pressed="true"]{background:var(--verde);color:#fff;}
-.acceso-cant{
-  font-family:var(--cuerpo);font-weight:600;font-size:.9375rem;
-}
-.acceso-precio{
-  /* El precio del chip es un dato impreso → mono (Receipt Rule). */
-  font-family:var(--mono);font-weight:500;font-size:.6875rem;
-  font-variant-numeric:tabular-nums;
-}
-/* En «Por monto» el precio ES la etiqueta del chip: sube al tamaño
-   principal para que «US$ 1.00» se lea de un vistazo. */
-.acceso-precio.acceso-precio--solo{
-  font-family:var(--cuerpo);font-weight:600;font-size:.875rem;
+.acceso-txt{
+  overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;
 }
 .monto-fila{display:flex;gap:8px;align-items:stretch;min-width:0;}
 .monto-fila .ctrl{flex:none;}

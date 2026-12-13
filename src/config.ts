@@ -4,8 +4,8 @@ export const CONFIG = {
   nombre:   "Bodegón MYKS",
   direccion:"Av. Principal, Urbanización Don Perucho",
   rif:      "V-19144828-2",
-  whatsapp: "584247146194",            // +58 424-7146194
-  whatsappVisible: "+58 424 7146194",
+  whatsapp: "584124058285",            // +58 412-4058285
+  whatsappVisible: "+58 412 4058285",
   mapsQuery:"Urbanización Don Perucho, Venezuela",
   horarios: "De 8:30 a.m. a 7:30 p.m.",
   /* DATOS FICTICIOS — reemplazar por los reales antes de compartir la página. */

@@ -10,7 +10,8 @@ export const CATEGORIAS: string[] = datos.categorias;
    usuario no quiere gastar la API en leerlo (cambio de alcance del
    2026-12-05 — con esto la tienda también renderiza SIN credenciales,
    como al inicio). La autoridad de precios NO vive acá: al guardar, el
-   servidor recalcula contra la tabla `productos`. */
+   servidor recalcula contra la tabla `productos` o, si esa tabla aún no
+   existe, contra este mismo JSON embebido. */
 export async function cargarCatalogo(): Promise<Producto[]> {
   return datos.productos as Producto[];
 }

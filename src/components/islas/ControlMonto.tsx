@@ -5,9 +5,11 @@ import { aModo, enUsd, esFlexible, estadoMonto, fmtKg, pasoDe } from '../../lib/
 
 const normalizar = (v: number) => String(Math.round(v * 100) / 100);
 
-/* Acceso directo (S2): cantidades fijas bajo las pestañas. En «Por peso»
-   el valor se fija en kg; en «Por monto» en Bs. (= n × tasa del negocio),
-   con la etiqueta ya convertida a $ (decisión del usuario, L2). */
+/* Acceso directo (S2): cantidades fijas. En «Por peso» el valor se fija
+   en kg; en «Por monto» en Bs. (= n × tasa del negocio), con la etiqueta
+   ya convertida a $ (decisión del usuario, L2).
+   Un SOLO renglón por chip y sólo la cantidad — es un atajo del campo de
+   arriba, no una tabla de precios: el precio vive en el TOTAL (L4). */
 const CHIPS_PESO = [0.25, 0.5, 1, 2];
 const CHIPS_MONTO = [1, 2, 5, 10];
 const etiquetaPeso = (kg: number) =>
@@ -86,16 +88,12 @@ export default function ControlMonto({ producto, linea, ctx, onChange }: Props) 
   };
 
   /* El set de chips depende del modo activo: kg en «Por peso»,
-     equivalentes en $ en «Por monto». El precio del chip siempre se
-     calcula en Bs. (peso × precio) y se pinta con `enUsd`. */
-  const chips: { valor: number; cant: string | null; precio: string }[] =
+     equivalentes en $ en «Por monto». Un solo texto por chip — el mismo
+     que escribe en el campo — para que se lea de un vistazo. */
+  const chips: { valor: number; etiqueta: string }[] =
     linea.modo === 'monto'
-      ? CHIPS_MONTO.map(n => ({
-          valor: n * tasa, cant: null as string | null, precio: enUsd(n * tasa),
-        }))
-      : CHIPS_PESO.map(kg => ({
-          valor: kg, cant: etiquetaPeso(kg), precio: enUsd(kg * producto.precio),
-        }));
+      ? CHIPS_MONTO.map(n => ({ valor: n * tasa, etiqueta: enUsd(n * tasa) }))
+      : CHIPS_PESO.map(kg => ({ valor: kg, etiqueta: etiquetaPeso(kg) }));
 
   return (
     <div class="monto">
@@ -114,26 +112,6 @@ export default function ControlMonto({ producto, linea, ctx, onChange }: Props) 
               Por monto
             </button>
           </div>
-          {/* S2: acceso directo a los precios — sólo con pestañas. */}
-          <div class="acceso" role="group" aria-label={`Acceso directo de ${producto.nombre}`}>
-            {chips.map(chip => (
-                <button
-                  key={chip.valor}
-                  type="button"
-                  data-chip={chip.valor}
-                  data-ctx={ctx}
-                  data-id={producto.id}
-                  aria-pressed={Math.abs(linea.valor - chip.valor)
-                    <= (linea.modo === 'monto' ? 1 : 0.01)}
-                  onClick={() => alChip(chip.valor)}
-                >
-                  {chip.cant && <span class="acceso-cant">{chip.cant}</span>}
-                  <span class={chip.cant ? 'acceso-precio' : 'acceso-precio acceso-precio--solo'}>
-                    {chip.precio}
-                  </span>
-                </button>
-              ))}
-          </div>
         </>
       )}
       <div class="monto-fila">
@@ -150,6 +128,26 @@ export default function ControlMonto({ producto, linea, ctx, onChange }: Props) 
                 aria-label={`Más ${producto.nombre}`} onClick={() => alPulsar(1)}>+</button>
         <span class="monto-unidad">{unidad}</span>
       </div>
+      {/* S2: el acceso directo va DEBAJO del campo que llena — un solo
+          renglón, cuatro de igual ancho, sólo la cantidad. */}
+      {flexible && (
+        <div class="acceso" role="group" aria-label={`Acceso directo de ${producto.nombre}`}>
+          {chips.map(chip => (
+              <button
+                key={chip.valor}
+                type="button"
+                data-chip={chip.valor}
+                data-ctx={ctx}
+                data-id={producto.id}
+                aria-pressed={Math.abs(linea.valor - chip.valor)
+                  <= (linea.modo === 'monto' ? 1 : 0.01)}
+                onClick={() => alChip(chip.valor)}
+              >
+                <span class="acceso-txt">{chip.etiqueta}</span>
+              </button>
+            ))}
+        </div>
+      )}
       <p class="monto-ayuda" data-ayuda data-estado={est.ok ? 'ok' : 'error'}>{est.msg}</p>
     </div>
   );

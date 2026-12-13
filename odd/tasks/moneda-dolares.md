@@ -40,18 +40,30 @@ panel de acceso directo (chips) y se corrigen cifra repetida y tamaños.
 ### S2 · Panel de acceso directo (chips)
 > "aun falta porque recuerda que el tipo de carne puede ser molida , guisar , etc va por gramos pero falta el panel de acceso directo [Image #3] [Image #4] el 'como lo quieres' no lo pongas pero el acceso directo a los precios los precios si van directos"
 
-- Debajo de las pestañas, chips de acceso directo — sólo cuando hay
-  pestañas (producto flexible):
+> **L9 (cambio):** "los accedos diretos actuales son una mierda mira como deberian ser [Image #1] y mira como estan puestos aqui [Image #2] horribles , acomodalos para que sepas de donde viene"
+
+- Los chips van **DEBAJO del campo de cantidad** que llenan (`.monto-fila`),
+  entre el campo y la ayuda — son el atajo del campo, no una fila suelta
+  entre las pestañas y el campo. Sólo cuando hay pestañas (flexible).
+- **Un solo renglón por chip y sólo la cantidad**: sin la segunda línea de
+  precio; el precio vive en el TOTAL.
   - **Por peso**: `250 g`, `500 g`, `1 kg`, `2 kg` — fijan `valor` en kg
-    (0.25 / 0.5 / 1 / 2); cada chip muestra el peso y su precio en $
-    (`enUsd(peso × p.precio)`), como la referencia.
-  - **Por monto**: `US$ 1`, `US$ 2`, `US$ 5`, `US$ 10` — fijan
-    `valor = n × CONFIG.tasaUsd` en Bs. Etiqueta con `moneyUsd`
-    (2 decimales: `US$ 1.00` …).
+    (0.25 / 0.5 / 1 / 2).
+  - **Por monto**: `US$ 1.00`, `US$ 2.00`, `US$ 5.00`, `US$ 10.00` — fijan
+    `valor = n × CONFIG.tasaUsd` en Bs. Etiqueta con `enUsd`.
+- Cuatro de **igual ancho** (`flex: 1 1 0`, sin `flex-wrap`) que reparten el
+  ancho del cuerpo de la modal, en una sola fila.
 - Chip activo resaltado cuando `valor` coincide (tolerancia 0,01 kg / 1 Bs),
   con el mismo lenguaje visual de las pestañas (`aria-pressed`).
 - **NO** se añade la sección «¿Cómo lo quieres?» (Entera / Fileteada /
   Picada) ni «Nota para el carnicero».
+
+### S14 · Número de contacto de WhatsApp
+> "y pon el numero +584124058285 de contacto en whatsapp"
+
+- `CONFIG.whatsapp` → `584124058285` y `CONFIG.whatsappVisible` →
+  `+58 412 4058285`: sale en «Dónde estamos», en el pie y en todos los
+  `wa.me` / `web.whatsapp.com` del checkout y de la factura.
 
 ### S3 · Pestañas
 > "ojo seguimos con las pestañas de solo peso y monto , para cueantos no lo pongas"
@@ -155,3 +167,6 @@ panel de acceso directo (chips) y se corrigen cifra repetida y tamaños.
 - L5 · **Revisión nativa (RDD):** commit `648bdc0` → ASSESS `reviewDue: high` (signal `dangerous_sink` en `test/verificar.js`: el patrón de fixtures/rutas de la suite) → consentimiento concedido por el usuario (bind `c1c72ced…`) → línea `review-254d5395d34ac0f5` (tier high, lentes risk/readability/reliability, corrección 200). Pronóstico relay: 3 corridas, transporte `pi_host_relay`. **Bloqueada en provider-unavailable:** `opencode-go/hy4-flash` devuelve 403 «Model access is disabled» (consola `opencode.ai/console/org_01M597DGMMA23007XNKBB77KB0/go`), sin reintento automático. Tres intentos: los dos primeros «Model access is disabled», el tercero (por «continua» del usuario) cambió a «**for hy4-flash in this workspace**» → acceso de ORG activo, falta el de WORKSPACE. **Push pendiente:** el guard RDD exige la revisión debida resuelta. Nota: los bindings de capture son byte-exactos y la transcripción manual falla; `gentle_review_run` (coordenador) los maneja internamente — usar sólo esa vía para reanudar.
 - L6 · **Q&A del usuario (4 preguntas):** base de precios → "Objetivos en $ con tasa 932" (tasa intacta, `precio_bs = $ × 932`); «por kilo» → "Sólo de la tarjeta"; imágenes → "Usa links de internet"; error del terminal (404 upstream / 502 POST) → "Sí, arréglalo".
 - L7 · **Petición (verbatim):** "y arreglemos esta UI esta feita [Image #1] nombre y direccion a la izquierda y deja nota a la derecha / [Image #2] total a pagar ponlo mas grande que ocupe todo el recuadro y los datos de pago los pasaremos a la derecha ponlos en negritas para que resalte mas / y el mensaje que enviamos a whatsapp ordemoslo todo por categoria y alineado a la izquierda / [Image #3] actualemtn se ve como todo muy pegado y desordenado y OJO mira que la creacion del luink de factura fallo algo paso ahi" + 3 imágenes (checkout paso 1, checkout paso 2, mensaje de WhatsApp).
+- L9 · **Petición (verbatim):** "los accedos diretos actuales son una mierda mira como deberian ser [Image #1] y mira como estan puestos aqui [Image #2] horribles , acomodalos para que sepas de donde viene / y pon el numero +584124058285 de contacto en whatsapp / tambien hay un error con la factura no se crean no se si es por crearla de lcoalhost [Image #1]" + 2 imágenes (modal de referencia con los chips bajo el campo; aviso «Se abrió WhatsApp» con «Esta vez no pudimos crear tu factura en línea»). **S2 reescrito** (chips debajo del campo, un renglón, sólo la cantidad) + **S14** (WhatsApp `584124058285`). `npm test` 226/226, `test:api` 33/33, `test:coherencia` 8/8; `test:home` 48/51 — las 3 fallas son **previas** (reproducidas en worktree limpio de `7d433b9`: cargador del home, navbar de cristal y vídeo con movimiento reducido).
+- L8 · **T5–T7 completados y commiteados (`7d433b9`, 13 archivos, +560/−175):** precios $ (pollo US$10 → Bs. 9.320; solomo/lomito US$15 → Bs. 13.980 nuevos c5/c6; bisteck US$10 → Bs. 9.320; abarrotes a precio de mercado gringo), 19 fotos (6 curadas + 3 links del usuario l1/v3/b1 verificados 200 y cargando), tarjeta sin «por kilo», checkout S10/S11, WhatsApp por categoría (S12) y diagnóstico S13: URL Supabase viva (401 PostgREST sin key) → **404 = tabla `productos` no expuesta**, 502 = mismo fallo antes del insert; el mensaje sin link venía del fallback por el 502 (el del servidor sí lo trae). Suites del padre: **224/224 + api 33/33 + coherencia 8/8**. **Pendiente del usuario:** (1) ejecutar `C:/Users/AMD/AppData/Local/Temp/seed-productos.sql` (19 filas, ON CONFLICT) en el SQL Editor de Supabase; (2) activar `hy4-flash` a nivel workspace en opencode.ai. Luego T8: re-assess + review + push de `648bdc0` y `7d433b9`.
+- L10 · **Diagnóstico y fix de la factura (S13/L9):** el fallo NO era por localhost — sonda contra `localhost:4321`: `POST /api/factura` con uuid inválido → `400 motivo:id` (hay config: no es `sin-config`) y con uuid válido → `404 no_existe` (la Edge Function `factura` está desplegada y lee `transacciones`). Ya no aplica el paso pendiente de L8 (`seed-productos.sql`): el usuario quitó la tabla `productos` a propósito — «la validación del precio se hará contra el front … la factura agarra POR AHORA los productos del front como si fuera data quemada … no elimines lo otro». Causa raíz: `POST /api/pedido` devolvía `502 motivo:'catalogo'` al no poder leer la tabla → sin `link` → «Esta vez no pudimos crear tu factura en línea». **Fix:** el handler consulta el upstream PRIMERO (cuando vuelva la tabla manda la tabla) y, si no devuelve productos, valida contra el JSON embebido `src/data/catalogo.json` — el mismo que pinta el front, pero leído por el servidor, así que el cliente sigue sin poder falsear precios; el 502 queda sólo como caso defensivo. Test nuevo `5b` en `test/api-servidor.js` (mock con `estado.catalogoCaido`), que estaba en RED (`status=502 motivo=catalogo`) antes del fix. **Evidencia real:** pedido de prueba `5c7bd8e1-7b6f-42dc-aa02-a155853210f3` → `200 {ok:true}` con link, `/api/factura` → `200` con la fila, `/factura/?i=…` → 200 (queda en Supabase como prueba: «Prueba manual»). Nota de entorno: `node_modules` quedó incompleto (faltaban `.bin` y `@astrojs/compiler-binding`) y se reparó con `npm install` — `package-lock.json` sin cambios.

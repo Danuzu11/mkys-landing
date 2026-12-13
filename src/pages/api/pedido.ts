@@ -10,6 +10,9 @@
 import type { APIRoute } from 'astro';
 import type { Entrega, Item, Linea, Modo, Producto } from '../../lib/tipos';
 import { CONFIG } from '../../config';
+/* Respaldo: el mismo JSON que pinta el front, para cuando la tabla
+   `productos` no existe todavía en Supabase (S13). */
+import catalogoLocal from '../../data/catalogo.json';
 import { esFlexible, fmtKg, itemsParaGuardar, kilosDe, totalDe } from '../../lib/pedido';
 import { armarMensaje } from '../../lib/whatsapp';
 import {
@@ -164,10 +167,23 @@ export const POST: APIRoute = async (ctx) => {
      los dos: la fila nunca existe sin foto y el total exige el catálogo.
      Un pedido rechazado después (stock) puede dejar la foto huérfana en el
      bucket — ruido invisible que anon no puede ver ni listar. */
-  const [productos, subida] = await Promise.all([
+  const [remoto, subida] = await Promise.all([
     traerCatalogo(cfg),
     subirCaptura(cfg, id, ext, captura),
   ]);
+  /* Primero el upstream, sin saltearlo: cuando vuelva la tabla `productos`
+     manda la tabla. Si no devuelve nada (tabla quitada / vacía), el
+     respaldo es el JSON embebido — el mismo que pinta el front. El 502
+     queda sólo para el caso defensivo en que NI el upstream NI el JSON
+     aportan productos (S13: el cliente no debe perder la factura en línea). */
+  let productos: Producto[] | null = remoto && remoto.length > 0 ? remoto : null;
+  if (!productos) {
+    const local = catalogoLocal.productos as Producto[];
+    if (local.length > 0) {
+      productos = local;
+      console.error('[mkys] catálogo remoto no disponible: el pedido se validó contra el JSON embebido (src/data/catalogo.json)');
+    }
+  }
   if (!productos) return json(502, { ok: false, motivo: 'catalogo' });
   if (subida === 'fallo') return json(502, { ok: false, motivo: 'subida' });
 
